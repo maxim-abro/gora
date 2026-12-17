@@ -63,7 +63,9 @@ jobs:
           fi
 
           test -s "$RUNNER_TEMP/dist/index.html"
-          rsync -a --delete --exclude=.git --exclude=CNAME "$RUNNER_TEMP/dist/" ./
+          # Files from checkout and the artifact can have equal sizes and timestamps.
+          rsync -a --checksum --delete --exclude=.git --exclude=CNAME "$RUNNER_TEMP/dist/" ./
+          cmp "$RUNNER_TEMP/dist/index.html" index.html
           touch .nojekyll
           git add -A
           if ! git diff --cached --quiet; then
