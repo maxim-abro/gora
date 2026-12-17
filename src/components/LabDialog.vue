@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { X } from '@lucide/vue'
+import { Swords, X } from '@lucide/vue'
 import type { Project } from '../projects'
 import Quiz from './Quiz.vue'
 import Reaction from './Reaction.vue'
 import ColorMix from './ColorMix.vue'
 import Memory from './Memory.vue'
+import HeroRgb from './hero-rgb/HeroRgb.vue'
+import SiteVersion from './SiteVersion.vue'
 
 const props = defineProps<{ project: Project | 'about' }>()
 const isStart = computed(() => props.project !== 'about' && props.project.id === 'start')
+const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
 defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
 onMounted(() => dialog.value?.showModal())
@@ -19,7 +22,7 @@ onMounted(() => dialog.value?.showModal())
     ref="dialog"
     aria-labelledby="dialog-title"
     class="m-auto max-h-[90dvh] w-[min(34rem,92vw)] overscroll-contain rounded-2xl border border-white/15 bg-panel text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
-    :class="{ 'race-dialog': isStart }"
+    :class="{ 'race-dialog': isStart, 'hero-dialog': isHero }"
     @close="$emit('close')"
     @click.self="dialog?.close()"
   >
@@ -29,10 +32,15 @@ onMounted(() => dialog.value?.showModal())
           <span class="race-number">4</span> Roxy Racing
           <span class="sr-only">Старт Формулы-1 на реакцию</span>
         </h2>
-        <h2 v-else class="text-xl" id="dialog-title">{{ project === 'about' ? 'О лаборатории' : project.title }}</h2>
+        <h2 v-else class="flex items-center gap-3 text-xl" id="dialog-title">
+          <Swords v-if="isHero" class="text-accent" :size="23" />
+          {{ project === 'about' ? 'О лаборатории' : project.title }}
+        </h2>
+        <SiteVersion v-if="isHero" class="ml-auto text-xs sm:text-sm" />
         <button class="icon-btn -mr-2" aria-label="Закрыть" @click="dialog?.close()"><X :size="21" /></button>
       </header>
       <Reaction v-if="isStart" />
+      <HeroRgb v-else-if="isHero" />
       <div v-else class="space-y-5 p-5 leading-relaxed sm:p-7">
         <template v-if="project === 'about'">
           <img class="w-full rounded-xl" src="/art/mountain.webp" alt="Лаборатория на горной вершине" />
@@ -49,6 +57,23 @@ onMounted(() => dialog.value?.showModal())
 </template>
 
 <style scoped>
+.hero-dialog {
+  width: min(96vw, 64rem);
+  max-width: none;
+  max-height: 96dvh;
+  background: #10131a;
+}
+.hero-dialog header { padding-block: .6rem; }
+.hero-dialog h2 { font-size: 1.45rem; }
+@media (max-width: 760px) {
+  .hero-dialog header { padding: .28rem 1.15rem; }
+  .hero-dialog h2 { font-size: 1.17rem; }
+  .hero-dialog { width: min(96vw, 32rem); }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero-dialog { width: min(96vw, 48rem); }
+  .hero-dialog header { padding-block: .22rem; }
+}
 .race-dialog {
   --mint: #53efbe;
   width: min(94vw, 850px);

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { colorAccuracy } from './rgb'
 
 const channels = ['Красный', 'Зелёный', 'Синий']
-const maxDifference = 255 * channels.length
 const randomColor = () => channels.map(() => Math.floor(Math.random() * 256))
 const goal = ref(randomColor())
 const mix = ref([128, 128, 128])
@@ -11,9 +11,7 @@ const score = ref<number | null>(null)
 function check() {
   if (score.value !== null) return
 
-  const difference = goal.value.reduce((sum, value, i) => sum + Math.abs(value - mix.value[i]), 0)
-  // Even a one-step error should stay below 100%.
-  score.value = Math.round((maxDifference - difference) * 1000 / maxDifference) / 10
+  score.value = colorAccuracy(goal.value, mix.value)
 }
 
 function next() {

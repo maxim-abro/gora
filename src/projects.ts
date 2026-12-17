@@ -2,6 +2,12 @@ import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router
 
 export const projects = [
   {
+    id: 'hero-rgb',
+    title: 'Герой RGB',
+    section: 'games',
+    description: 'Помнишь цвет меча Артаса? Подбери оттенки для восьми героев из игр.',
+  },
+  {
     id: 'museum',
     title: 'Музей интернета',
     section: 'museum',
