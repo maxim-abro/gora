@@ -1,10 +1,95 @@
 type Option = { id: string, text: string }
-type Dilemma = { id: string, prompt: string, options: [Option, Option] }
+type Dilemma = { id: string, prompt: string, options: [Option, Option], intimate?: boolean }
+
+export const openingQuestions: Dilemma[] = [
+  {
+    id: 'pet-lifetime',
+    prompt: 'Твой питомец может прожить столько же, сколько ты. Но за это придётся отдать десять лет своей жизни.',
+    options: [
+      { id: 'share', text: 'Отдать десять лет' },
+      { id: 'keep', text: 'Оставить всё как есть' },
+    ],
+  },
+  {
+    id: 'salary',
+    prompt: 'Вы с коллегами делаете одну и ту же работу. Какую зарплату в месяц выберешь?',
+    options: [
+      { id: 'higher', text: 'Тебе 500 тысяч, коллегам по миллиону' },
+      { id: 'ahead', text: 'Тебе 350 тысяч, коллегам по 100 тысяч' },
+    ],
+  },
+  {
+    id: 'back-to-2010',
+    prompt: 'Если вернёшься в 2010 год, сохранишь все свои знания, но можешь больше не встретить близких. Рискнёшь?',
+    options: [
+      { id: 'rewind', text: 'Вернуться в 2010 год' },
+      { id: 'stay', text: 'Остаться в настоящем и получить 10 миллионов рублей' },
+    ],
+  },
+  {
+    id: 'last-day',
+    prompt: 'Ты можешь узнать одну вещь о собственной смерти. Что выберешь?',
+    options: [
+      { id: 'date', text: 'Точную дату' },
+      { id: 'cause', text: 'Точную причину' },
+    ],
+  },
+  {
+    id: 'mind-reading',
+    prompt: 'Тебя прокляли. Снять проклятие нельзя, но можно выбрать, как оно будет работать.',
+    options: [
+      { id: 'broadcast', text: 'Все слышат твои мысли' },
+      { id: 'listen', text: 'Ты постоянно слышишь мысли всех вокруг' },
+    ],
+  },
+  {
+    id: 'wrongful-conviction',
+    prompt: 'Ты отсидел десять лет за чужое преступление. На свободе выяснилось, что виноват твой родной брат.',
+    options: [
+      { id: 'report', text: 'Сдать брата и вернуть себе доброе имя' },
+      { id: 'protect', text: 'Промолчать, пусть все считают меня виновным' },
+    ],
+  },
+  {
+    id: 'public-restroom',
+    prompt: 'Каждый раз, когда ты заходишь в общественный туалет, на всё здание включаются динамики. Что звучит?',
+    options: [
+      { id: 'anthem', text: 'Гимн России на полной громкости' },
+      { id: 'commentator', text: 'Спортивный репортаж о происходящем' },
+    ],
+  },
+  {
+    id: 'entertainment-buyout',
+    prompt: 'Тебе заплатят 100 миллионов рублей, если ты навсегда откажешься от одного развлечения. От какого?',
+    options: [
+      { id: 'games', text: 'От всех видеоигр' },
+      { id: 'movies', text: 'От всех фильмов и сериалов' },
+    ],
+  },
+  {
+    id: 'immortal-snail',
+    prompt: 'Тебе дают миллиард долларов и бессмертие. Но за тобой вечно ползёт неубиваемая улитка. Она всегда знает, где ты. Одно касание — и ты мёртв.',
+    options: [
+      { id: 'accept', text: 'Беру миллиард. Выпускайте улитку' },
+      { id: 'decline', text: 'Продолжу жить как раньше' },
+    ],
+  },
+  {
+    id: 'last-human',
+    prompt: 'Все люди на Земле исчезли. У тебя есть один шанс вернуть их. Как поступишь?',
+    options: [
+      { id: 'everyone', text: 'Вернуть всех, но исчезнуть самому' },
+      { id: 'five', text: 'Остаться и вернуть пятерых на свой выбор' },
+    ],
+  },
+]
 
 // Vote identifiers stay independent of copy and screen position.
 export const questions: Dilemma[] = [
+  ...openingQuestions,
   {
     id: 'body-swap',
+    intimate: true,
     prompt: 'Твоя мать и твоя девушка поменялись телами. С кем переспишь?',
     options: [
       { id: 'mother', text: 'С матерью в теле девушки' },
@@ -29,6 +114,7 @@ export const questions: Dilemma[] = [
   },
   {
     id: 'soundtrack',
+    intimate: true,
     prompt: 'Каждый раз, когда вы занимаетесь сексом, вы оба будете слышать одно и то же. Что выберешь?',
     options: [
       { id: 'commentary', text: 'Спортивный комментарий в прямом эфире' },
@@ -45,6 +131,7 @@ export const questions: Dilemma[] = [
   },
   {
     id: 'honest-night',
+    intimate: true,
     prompt: 'Вы с девушкой должны честно ответить на один и тот же вопрос. Какой выберешь?',
     options: [
       { id: 'best', text: '«С кем у тебя был лучший секс?»' },
@@ -61,6 +148,7 @@ export const questions: Dilemma[] = [
   },
   {
     id: 'unwanted-talent',
+    intimate: true,
     prompt: 'С завтрашнего дня у тебя появится суперспособность. Отключить её нельзя. Какую берёшь?',
     options: [
       { id: 'listen', text: 'Слышать всё, что о тебе думают во время секса' },
