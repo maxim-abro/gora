@@ -26,20 +26,50 @@ jobs:
       - run: npm run build
         env:
           VITE_BUILD_NUMBER: ${{ github.run_number }}
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
-          path: dist
+          name: site
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
 
-  deploy:
+  publish:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v5
+      - uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: ${{ runner.temp }}/dist
+      - name: Update the GitHub Pages branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          # Do not let a rerun of an older commit overwrite a newer release.
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/master" --jq .object.sha)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is already on master."
+            exit 0
+          fi
+
+          test -s "$RUNNER_TEMP/dist/index.html"
+          rsync -a --delete --exclude=.git --exclude=CNAME "$RUNNER_TEMP/dist/" ./
+          touch .nojekyll
+          git add -A
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Publish GORA Labs build $GITHUB_RUN_NUMBER from $GITHUB_SHA"
+            git push origin HEAD:gh-pages
+          fi
+
+          # Pushes made with GITHUB_TOKEN need an explicit Pages build request.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
