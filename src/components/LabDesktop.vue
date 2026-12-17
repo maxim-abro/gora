@@ -2,6 +2,7 @@
 import { ref, onUnmounted } from 'vue'
 import { LogOut } from '@lucide/vue'
 import { projects, type Project } from '../projects'
+import SiteVersion from './SiteVersion.vue'
 
 defineEmits<{ open: [project: Project], exit: [] }>()
 const clock = new Intl.DateTimeFormat('ru', { hour: '2-digit', minute: '2-digit' })
@@ -25,7 +26,10 @@ onUnmounted(() => clearInterval(timer))
     </div>
     <div class="sticky bottom-0 flex items-center justify-between gap-2 border-t border-white/15 bg-slate-950/85 px-4 py-3 backdrop-blur">
       <button class="btn secondary" @click="$emit('exit')"><LogOut :size="17" />Выйти из GORA OS</button>
-      <time class="font-mono">{{ time }}</time>
+      <div class="flex flex-col items-end gap-x-4 sm:flex-row sm:items-center">
+        <SiteVersion />
+        <time class="font-mono">{{ time }}</time>
+      </div>
     </div>
   </main>
 </template>

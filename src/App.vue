@@ -7,6 +7,7 @@ import {
 import { categories, projects, type Category, type Project } from './projects'
 import LabDialog from './components/LabDialog.vue'
 import LabDesktop from './components/LabDesktop.vue'
+import SiteVersion from './components/SiteVersion.vue'
 
 const filter = ref<Category | 'Избранное'>('Все')
 const activeProject = ref<Project | 'about' | null>(null)
@@ -189,7 +190,10 @@ onUnmounted(() => window.removeEventListener('scroll', updateNavigation))
     </main>
     <footer>
       <div class="shell flex flex-wrap items-center justify-between gap-5 py-8">
-        <span>© Gora digital</span>
+        <div class="flex items-center gap-3">
+          <span>© Gora digital</span>
+          <SiteVersion />
+        </div>
         <div class="flex flex-wrap gap-6">
           <button @click="openAbout">О лаборатории</button>
           <a class="flex items-center gap-2" href="https://github.com/maxim-abro/gora/tree/master" target="_blank" rel="noopener">
