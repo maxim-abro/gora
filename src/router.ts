@@ -2,7 +2,6 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import HomePage from './pages/HomePage.vue'
 import CatalogPage from './pages/CatalogPage.vue'
 import MuseumPage from './pages/MuseumPage.vue'
-import LabDesktop from './components/LabDesktop.vue'
 import { projects } from './projects'
 
 export const router = createRouter({
@@ -14,7 +13,6 @@ export const router = createRouter({
     { path: '/games/:project?', name: 'games', component: CatalogPage, meta: { title: 'Мини-игры' } },
     { path: '/museum', name: 'museum', component: MuseumPage, meta: { title: 'Музей интернета' } },
     { path: '/favorites/:project?', name: 'favorites', component: CatalogPage, meta: { title: 'Избранное' } },
-    { path: '/os/:project?', name: 'desktop', component: LabDesktop, meta: { title: 'GORA OS' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
   scrollBehavior(to, from, savedPosition) {
@@ -28,7 +26,7 @@ router.beforeEach(to => {
   if (!to.params.project) return
   const project = projects.find(item => item.id === to.params.project)
   if (!project || project.id === 'museum') return { name: to.name, params: { project: '' } }
-  if (to.name !== 'favorites' && to.name !== 'desktop' && to.name !== project.section) {
+  if (to.name !== 'favorites' && to.name !== project.section) {
     return { name: project.section, params: { project: project.id } }
   }
 })

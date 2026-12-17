@@ -1,21 +1,31 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
+
 const channels = ['Красный', 'Зелёный', 'Синий']
+const maxDifference = 255 * channels.length
+const randomColor = () => channels.map(() => Math.floor(Math.random() * 256))
+const goal = ref(randomColor())
 const mix = ref([128, 128, 128])
-const goal = ref([39, 150, 12])
-const checked = ref(false)
-const difference = computed(() =>
-  goal.value.reduce((sum, channel, i) => sum + Math.abs(channel - mix.value[i]), 0),
-)
+const score = ref<number | null>(null)
+
+function check() {
+  if (score.value !== null) return
+
+  const difference = goal.value.reduce((sum, value, i) => sum + Math.abs(value - mix.value[i]), 0)
+  // Even a one-step error should stay below 100%.
+  score.value = Math.round((maxDifference - difference) * 1000 / maxDifference) / 10
+}
+
 function next() {
-  checked.value = false
+  if (score.value === null) return
+  goal.value = randomColor()
   mix.value = [128, 128, 128]
-  goal.value = channels.map(() => Math.floor(Math.random() * 256))
+  score.value = null
 }
 </script>
 
 <template>
-  <p>Подбери пропорции RGB, чтобы повторить цвет слева.</p>
+  <p>Повтори цвет слева с помощью ползунков. На каждый оттенок — одна попытка.</p>
   <div class="grid grid-cols-2 gap-3">
     <div v-for="(rgb, i) in [goal, mix]" :key="i">
       <div class="mb-2 h-20 rounded-xl border border-white/20" :style="{ backgroundColor: 'rgb(' + rgb.join(',') + ')' }"></div>
@@ -24,15 +34,17 @@ function next() {
   </div>
   <label v-for="(label, i) in channels" :key="label" class="flex items-center gap-3 text-sm">
     <span class="w-20">{{ label }}</span>
-    <input v-model.number="mix[i]" class="min-w-0 flex-1 accent-accent" type="range" min="0" max="255" @input="checked = false" />
+    <input v-model.number="mix[i]" class="min-w-0 flex-1 accent-accent" type="range" min="0" max="255" :disabled="score !== null" />
     <output class="w-7 text-right tabular-nums">{{ mix[i] }}</output>
   </label>
-  <p v-if="checked" class="text-accent" role="status">
-    {{ difference ? 'Суммарная ошибка — ' + difference + ' из 765.' : 'Точное совпадение!' }}
-    RGB ({{ goal.join(', ') }})
-  </p>
-  <div class="flex flex-wrap gap-3">
-    <button class="btn primary" @click="checked = true">Проверить</button>
-    <button class="btn secondary" @click="next">Другой цвет</button>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="empty:hidden" role="status" aria-atomic="true">
+      <template v-if="score !== null">
+        <span class="block text-sm text-muted">{{ score === 100 ? 'Точное совпадение!' : 'Точность' }}</span>
+        <strong class="block text-3xl leading-tight font-bold text-accent tabular-nums">{{ score.toLocaleString('ru') }}%</strong>
+      </template>
+    </div>
+    <button v-if="score === null" class="btn primary w-full" @click="check">Проверить</button>
+    <button v-else class="btn primary w-full sm:w-auto" @click="next">Следующий цвет</button>
   </div>
 </template>

@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { Check, X } from '@lucide/vue'
+import { Check, RotateCcw, X } from '@lucide/vue'
 import SiteVersion from '../SiteVersion.vue'
 import { useChoices } from './useChoices'
 
 defineEmits<{ close: [] }>()
-const { current, selected, choose } = useChoices()
+const { current, selected, choose, restart } = useChoices()
 const dialog = ref<HTMLDialogElement>()
 const heading = ref<HTMLHeadingElement>()
 
 function onKey(event: KeyboardEvent) {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (!current.value || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   if (event.repeat && ['1', '2', 'Enter', ' '].includes(event.key)) {
     event.preventDefault()
     return
@@ -53,27 +53,38 @@ watch(current, () => {
         </div>
       </header>
 
-      <h3 :key="current.id" ref="heading" class="prompt" tabindex="-1" autofocus>
-        <span>{{ current.prompt }}</span>
-      </h3>
-      <div class="split" :class="{ locked: selected !== null }">
-        <button
-          v-for="(option, side) in current.options" :key="side"
-          class="option"
-          :class="{ picked: selected === side }"
-          :aria-keyshortcuts="String(side + 1)"
-          :aria-disabled="selected !== null"
-          @click="choose(side)"
-        >
-          <span class="portal" aria-hidden="true"></span>
-          <span class="answer" :key="option.id">{{ option.text }}</span>
-          <kbd aria-hidden="true">{{ side + 1 }}</kbd>
-        </button>
-        <span class="or" aria-hidden="true">
-          <Check v-if="selected !== null" :size="28" :stroke-width="3" />
-          <template v-else>или</template>
-        </span>
-      </div>
+      <template v-if="current">
+        <h3 :key="current.id" ref="heading" class="prompt" tabindex="-1" autofocus>
+          <span>{{ current.prompt }}</span>
+        </h3>
+        <div class="split" :class="{ locked: selected !== null }">
+          <button
+            v-for="(option, side) in current.options" :key="side"
+            class="option"
+            :class="{ picked: selected === side }"
+            :aria-keyshortcuts="String(side + 1)"
+            :aria-disabled="selected !== null"
+            @click="choose(side)"
+          >
+            <span class="portal" aria-hidden="true"></span>
+            <span class="answer" :key="option.id">{{ option.text }}</span>
+            <kbd aria-hidden="true">{{ side + 1 }}</kbd>
+          </button>
+          <span class="or" aria-hidden="true">
+            <Check v-if="selected !== null" :size="28" :stroke-width="3" />
+            <template v-else>или</template>
+          </span>
+        </div>
+      </template>
+      <section v-else class="finish">
+        <div class="finish-check" aria-hidden="true"><Check :size="42" :stroke-width="3" /></div>
+        <h3 ref="heading" tabindex="-1" autofocus>Всё пройдено!</h3>
+        <p>При новой игре вопросы перемешаются.</p>
+        <div class="mt-7 flex flex-wrap justify-center gap-3">
+          <button class="btn primary" @click="restart"><RotateCcw :size="18" /> Сыграть заново</button>
+          <button class="btn secondary" @click="dialog?.close()">Выйти</button>
+        </div>
+      </section>
     </div>
   </dialog>
 </template>
@@ -113,6 +124,30 @@ h2 { gap: .75rem; font-size: 1.16rem; font-weight: 730; letter-spacing: -.025em;
 .tools { gap: 1.45rem; }
 .tools button { background: #ffffff0d; border: 1px solid #ffffff1a; }
 h3:focus { outline: none; }
+.finish {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  padding: 2rem 1rem;
+  text-align: center;
+  background: linear-gradient(#080a124d, #080a12e6 57%, var(--night) 92%),
+    url('/art/choices.webp') center / cover;
+}
+.finish-check {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  aspect-ratio: 1;
+  margin-bottom: 1.25rem;
+  color: var(--color-accent);
+  border: 2px solid;
+  border-radius: 50%;
+  background: var(--night);
+  box-shadow: 0 0 2.5rem #80ed452e;
+}
+.finish h3 { font-size: clamp(2rem, 5vw, 3.75rem); letter-spacing: -.05em; line-height: 1.15; }
+.finish p { margin-top: .75rem; font-size: clamp(1rem, 2vw, 1.25rem); color: #d3d6e2; }
 .prompt {
   padding: clamp(1rem, 4vh, 3rem) 5vw 0;
   text-align: center;

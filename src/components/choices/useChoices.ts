@@ -1,31 +1,28 @@
-import { onUnmounted, ref, shallowRef } from 'vue'
+import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
 import { openingQuestions, questions } from './questions'
 
 const byId = new Map(questions.map(q => [q.id, q]))
-const storageKey = 'gora.choices.v2'
+const sessionKey = 'gora.choices.v2'
+const progressKey = 'gora.choices.completed.v1'
 
 type Session = {
   order: string[]
-  cursor: number
   votes: Record<string, string>
 }
 
-export function nextOrder(previous: string[] = []): string[] {
+export function nextOrder(): string[] {
   const shuffled = [...questions]
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
   }
 
-  // Open with fresh topics and keep the last few prompts away from the next start.
-  const recent = new Set(previous.slice(-5))
   const regular = shuffled.filter(q => !q.intimate)
-  const first = regular.filter(q => previous.length ? !recent.has(q.id) : openingQuestions.includes(q)).slice(0, 5)
+  const first = regular.filter(q => openingQuestions.includes(q)).slice(0, 5)
   const deck = [...first, ...regular.filter(q => !first.includes(q))]
 
   // Space out intimate questions, with some variation in their positions.
   const intimate = shuffled.filter(q => q.intimate)
-    .sort((a, b) => Number(recent.has(a.id)) - Number(recent.has(b.id)))
   intimate.forEach((q, i) => {
     const end = Math.floor((i + 1) * questions.length / intimate.length)
     deck.splice(end - 1 - Math.floor(Math.random() * 2), 0, q)
@@ -35,54 +32,78 @@ export function nextOrder(previous: string[] = []): string[] {
 
 function openSession(): Session {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? 'null')
+    const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null')
     if (Array.isArray(saved?.order) && saved.order.length === byId.size
       && new Set(saved.order).size === byId.size && saved.order.every((id: string) => byId.has(id))
-      && Number.isInteger(saved.cursor) && saved.cursor >= 0 && saved.cursor < byId.size
       && saved.votes && typeof saved.votes === 'object' && !Array.isArray(saved.votes)) {
       return saved
     }
   } catch {
     // Invalid or unavailable session storage.
   }
-  return { order: nextOrder(), cursor: 0, votes: {} }
+  return { order: nextOrder(), votes: {} }
 }
 
-function persist(session: Session) {
+function readCompleted(session: Session) {
   try {
-    sessionStorage.setItem(storageKey, JSON.stringify(session))
+    const ids = JSON.parse(localStorage.getItem(progressKey) ?? 'null')
+    if (Array.isArray(ids)) return new Set<string>(ids.filter(id => byId.has(id)))
   } catch {
-    // Keep playing in memory.
+    // Fall back to the votes in this tab.
   }
+  // The previous endless version reshuffled after the last vote and reset its cursor.
+  return new Set(session.order.filter(id => byId.get(id)?.options.some(o => o.id === session.votes[id])))
 }
 
 export function useChoices() {
-  const session = openSession()
-  const atCursor = () => byId.get(session.order[session.cursor])!
-  const current = shallowRef(atCursor())
+  let session = openSession()
+  let completed = readCompleted(session)
+  const nextQuestion = () => {
+    const id = session.order.find(id => !completed.has(id))
+    return id ? byId.get(id) : undefined
+  }
+  const current = shallowRef(nextQuestion())
   const selected = ref<number | null>(null)
   let timer: number
-  persist(session)
+
+  function persist() {
+    // Only question IDs persist across visits. Answers stay in this tab.
+    try { sessionStorage.setItem(sessionKey, JSON.stringify(session)) } catch { /* in memory */ }
+    try { localStorage.setItem(progressKey, JSON.stringify([...completed])) } catch { /* tab only */ }
+  }
 
   function choose(side: number) {
     const question = current.value
-    if (selected.value !== null || !question.options[side]) return
+    if (selected.value !== null || !question?.options[side]) return
     selected.value = side
-
-    // Keep one vote per dilemma, even after many passes through the deck.
     session.votes[question.id] = question.options[side].id
-    session.cursor++
-    if (session.cursor === session.order.length) {
-      session.order = nextOrder(session.order)
-      session.cursor = 0
-    }
-    persist(session)
+    completed.add(question.id)
+    persist()
     timer = window.setTimeout(() => {
-      current.value = atCursor()
+      current.value = nextQuestion()
       selected.value = null
     }, 600)
   }
 
-  onUnmounted(() => window.clearTimeout(timer))
-  return { current, selected, choose }
+  function restart() {
+    if (current.value) return
+    session = { order: nextOrder(), votes: {} }
+    completed.clear()
+    persist()
+    current.value = nextQuestion()
+  }
+
+  function syncProgress(event: StorageEvent) {
+    if (event.key !== progressKey) return
+    completed = readCompleted(session)
+    if (selected.value === null) current.value = nextQuestion()
+  }
+
+  persist()
+  onMounted(() => window.addEventListener('storage', syncProgress))
+  onUnmounted(() => {
+    window.clearTimeout(timer)
+    window.removeEventListener('storage', syncProgress)
+  })
+  return { current, selected, choose, restart }
 }

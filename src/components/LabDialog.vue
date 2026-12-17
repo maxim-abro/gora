@@ -37,7 +37,7 @@ onMounted(() => dialog.value?.showModal())
         <template v-if="project === 'about'">
           <img class="w-full rounded-xl" src="/art/mountain.webp" alt="Лаборатория на горной вершине" />
           <p>Привет! Я Макс, разработчик и автор GORA Labs. В свободное время пишу код для удовольствия. Так здесь оказались и музей интернета, и стартовая решётка Формулы-1.</p>
-          <p class="text-muted">Сердечко сохранит проект в этом браузере. А кнопка GORA OS превратит коллекцию в рабочий стол.</p>
+          <p class="text-muted">Нажми на сердечко, чтобы сохранить проект в избранном в этом браузере.</p>
           <a class="btn secondary" href="https://maxim-abro.github.io/max-landing/" target="_blank" rel="noopener">Мой сайт</a>
         </template>
         <Quiz v-else-if="project.id === 'cinema' || project.id === 'raid'" :mode="project.id" />

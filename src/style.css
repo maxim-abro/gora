@@ -52,9 +52,6 @@ button, a, input { touch-action: manipulation; }
 .favorite-count {
   @apply absolute -right-0.5 top-0 grid size-[1.1rem] place-items-center rounded-full bg-accent text-xs font-bold text-black;
 }
-.os-switch {
-  @apply inline-flex h-10 items-center justify-center gap-2 rounded-[10px] border border-white/15 bg-white/4 px-4 text-sm font-bold tracking-wide transition-colors hover:border-accent/70;
-}
 .nav-toggle { display: none; }
 
 .hero {
@@ -216,7 +213,6 @@ footer :is(a,button):hover { color: white; }
 @media (max-width: 680px) {
   :root { --header: 4.1rem; }
   .brand { width: clamp(7rem, 35vw, 9.3rem); }
-  .os-switch { padding-inline: .6rem; font-size: .79rem; gap: .3rem; height: 2.25rem; }
   .nav-toggle { margin-right: -.55rem; }
   .hero { min-height: 0; background: #030916; }
   .hero-art {
@@ -242,7 +238,6 @@ footer :is(a,button):hover { color: white; }
 @media (max-width: 380px) {
   .hero-actions .btn { padding-inline: .6rem; }
   .hero-actions svg { display: none; }
-  .os-switch svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }

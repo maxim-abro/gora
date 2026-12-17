@@ -38,7 +38,7 @@ export const projects = [
     id: 'color',
     title: 'Колба RGB',
     section: 'games',
-    description: 'Смешай три цвета и попробуй попасть в оттенок с точностью до единицы.',
+    description: 'Повтори случайный оттенок за одну попытку. Получится попасть на 100%?',
   },
   {
     id: 'memory',
@@ -56,9 +56,8 @@ export function isAdult(project: Project) {
 
 export function projectTarget(project: Project, from: RouteLocationNormalizedLoaded): RouteLocationRaw {
   if (project.id === 'museum') return { name: 'museum' }
-  const inCollection = from.name === 'desktop' || from.name === 'favorites'
   return {
-    name: inCollection ? from.name : project.section,
+    name: from.name === 'favorites' ? 'favorites' : project.section,
     params: { project: project.id },
     query: from.name === 'tests' ? from.query : {},
     state: { openedFromList: true },
