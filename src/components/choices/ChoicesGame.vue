@@ -7,7 +7,7 @@ import { useChoices } from './useChoices'
 defineEmits<{ close: [] }>()
 const { current, selected, choose, restart } = useChoices()
 const dialog = ref<HTMLDialogElement>()
-const heading = ref<HTMLHeadingElement>()
+const stage = ref<HTMLElement>()
 
 function onKey(event: KeyboardEvent) {
   if (!current.value || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -24,7 +24,7 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => dialog.value?.showModal())
 watch(current, () => {
   if (dialog.value) dialog.value.scrollTop = 0
-  heading.value?.focus({ preventScroll: true })
+  stage.value?.focus({ preventScroll: true })
 }, { flush: 'post' })
 </script>
 
@@ -53,33 +53,38 @@ watch(current, () => {
         </div>
       </header>
 
-      <template v-if="current">
-        <h3 :key="current.id" ref="heading" class="prompt" tabindex="-1" autofocus>
-          <span>{{ current.prompt }}</span>
-        </h3>
-        <div class="split" :class="{ locked: selected !== null }">
-          <button
-            v-for="(option, side) in current.options" :key="side"
-            class="option"
-            :class="{ picked: selected === side }"
-            :aria-keyshortcuts="String(side + 1)"
-            :aria-disabled="selected !== null"
-            @click="choose(side)"
-          >
-            <span class="portal" aria-hidden="true"></span>
-            <span class="answer" :key="option.id">{{ option.text }}</span>
-            <kbd aria-hidden="true">{{ side + 1 }}</kbd>
-          </button>
-          <span class="or" aria-hidden="true">
-            <Check v-if="selected !== null" :size="28" :stroke-width="3" />
-            <template v-else>или</template>
-          </span>
-        </div>
-      </template>
+      <div
+        v-if="current"
+        :key="current.id"
+        ref="stage"
+        class="split"
+        :class="{ locked: selected !== null }"
+        role="group"
+        :aria-label="current.options.map(option => option.text).join(' или ')"
+        tabindex="-1"
+        autofocus
+      >
+        <button
+          v-for="(option, side) in current.options" :key="option.id"
+          class="option"
+          :class="{ picked: selected === side }"
+          :aria-keyshortcuts="String(side + 1)"
+          :aria-disabled="selected !== null"
+          @click="choose(side)"
+        >
+          <span class="portal" aria-hidden="true"></span>
+          <span class="answer">{{ option.text }}</span>
+          <kbd aria-hidden="true">{{ side + 1 }}</kbd>
+        </button>
+        <span class="or" aria-hidden="true">
+          <Check v-if="selected !== null" :size="28" :stroke-width="3" />
+          <template v-else>или</template>
+        </span>
+      </div>
       <section v-else class="finish">
         <div class="finish-check" aria-hidden="true"><Check :size="42" :stroke-width="3" /></div>
-        <h3 ref="heading" tabindex="-1" autofocus>Всё пройдено!</h3>
-        <p>При новой игре вопросы перемешаются.</p>
+        <h3 ref="stage" tabindex="-1" autofocus>Всё пройдено!</h3>
+        <p>В новой игре пары перемешаются.</p>
         <div class="mt-7 flex flex-wrap justify-center gap-3">
           <button class="btn primary" @click="restart"><RotateCcw :size="18" /> Сыграть заново</button>
           <button class="btn secondary" @click="dialog?.close()">Выйти</button>
@@ -123,7 +128,7 @@ h2 { gap: .75rem; font-size: 1.16rem; font-weight: 730; letter-spacing: -.025em;
 .age { font-size: .79rem; border: 1px solid #ffffff38; border-radius: .35rem; padding: .15rem .32rem; color: #c1c5d2; }
 .tools { gap: 1.45rem; }
 .tools button { background: #ffffff0d; border: 1px solid #ffffff1a; }
-h3:focus { outline: none; }
+h3:focus, .split:focus { outline: none; }
 .finish {
   display: grid;
   flex: 1;
@@ -148,17 +153,6 @@ h3:focus { outline: none; }
 }
 .finish h3 { font-size: clamp(2rem, 5vw, 3.75rem); letter-spacing: -.05em; line-height: 1.15; }
 .finish p { margin-top: .75rem; font-size: clamp(1rem, 2vw, 1.25rem); color: #d3d6e2; }
-.prompt {
-  padding: clamp(1rem, 4vh, 3rem) 5vw 0;
-  text-align: center;
-  font-size: clamp(1.6rem, min(2.85vw, 4.6vh), 3rem);
-  font-weight: 730;
-  line-height: 1.23;
-  letter-spacing: -.04em;
-  text-wrap: balance;
-  z-index: 1;
-}
-.prompt > span { display: block; max-width: 27em; margin: auto; }
 .split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -186,7 +180,6 @@ h3:focus { outline: none; }
   z-index: -1;
   overflow: hidden;
   background: var(--tint);
-  mask-image: linear-gradient(transparent, #000 22%, #000 90%, transparent);
   transition: filter .25s, opacity .28s;
 }
 .portal::before {
@@ -196,13 +189,13 @@ h3:focus { outline: none; }
   height: 100%;
   left: 50%;
   transform: translateX(calc(-1 * var(--center)));
-  background: url('/art/choices.webp') center / 100% 100% no-repeat;
+  background: url('/art/choices.webp') var(--center) center / cover no-repeat;
 }
 .portal::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(transparent 46%, #08091236 55%, #080912df 76%, #08091273);
+  background: linear-gradient(transparent 42%, #08091280 62%, #080912ed 83%, var(--night));
 }
 .answer {
   max-width: 17em;
@@ -212,7 +205,7 @@ h3:focus { outline: none; }
   place-items: center;
   color: #fff;
   text-shadow: 0 2px 12px #000;
-  font-size: clamp(1.5rem, min(2.45vw, 4.2dvh), 2.75rem);
+  font-size: clamp(1.5rem, min(2.7vw, 4.5dvh), 3rem);
   font-weight: 740;
   line-height: 1.22;
   letter-spacing: -.035em;
@@ -230,7 +223,7 @@ kbd {
 }
 .or {
   position: absolute;
-  top: 44%;
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   display: grid;
@@ -259,7 +252,11 @@ kbd {
 .picked .portal { filter: brightness(1.3); }
 .picked .answer { color: var(--light); }
 @keyframes arrive { from { opacity: .3; transform: translateY(4px); } }
-.prompt > span, .answer { animation: arrive .23s ease-out; }
+.answer { animation: arrive .23s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .answer { animation: none; }
+  .portal { transition: none; }
+}
 @media (max-width: 850px) {
   .game-bar { padding: .65rem 4vw; }
   h2 { gap: .4rem; font-size: 1rem; }
@@ -268,22 +265,16 @@ kbd {
   .tools button { width: 2.25rem; height: 2.25rem; }
 }
 @media (orientation: portrait), (max-width: 600px) and (min-height: 550px) {
-  .prompt { font-size: clamp(1.2rem, 5vw, 1.75rem); padding: 1.15rem 5% .75rem; }
   .split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; min-height: 20rem; }
   .option { padding: 0 6% 1.6rem; }
   .option:first-child { padding-bottom: 2.3rem; }
-  .portal { mask-image: linear-gradient(transparent, #000 16%); }
-  .option + .option .portal { mask-image: none; }
-  .portal::before { height: 114%; top: -12%; }
   .portal::after { background: linear-gradient(transparent 35%, #0407158c 56%, #060812f5 86%); }
   .answer { font-size: clamp(1.22rem, 5vw, 1.75rem); }
-  .or { top: 50%; width: 2.85rem; font-size: .77rem; }
+  .or { width: 2.85rem; font-size: .77rem; }
   kbd { display: none; }
 }
 @media (max-height: 560px) and (orientation: landscape) {
   .game-bar { padding-block: .3rem; }
-  .prompt { font-size: clamp(1.05rem, 4.5vh, 1.4rem); padding: .5rem 5% 0; }
-  .prompt > span { max-width: 40em; }
   .split { min-height: 11rem; }
   .option { padding-bottom: .8rem; }
   .answer { font-size: clamp(1rem, 4.25vh, 1.35rem); }
@@ -297,7 +288,6 @@ kbd {
 }
 @media (max-height: 690px) and (orientation: portrait) {
   .game-bar { padding-block: .4rem; }
-  .prompt { font-size: 1.06rem; padding-block: .65rem .45rem; }
   .or { width: 2.4rem; font-size: .72rem; }
   .answer { font-size: 1.06rem; text-shadow: 0 1px 5px #000; }
   .option { padding-bottom: .9rem; }

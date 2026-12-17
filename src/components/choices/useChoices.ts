@@ -1,5 +1,5 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { openingQuestions, questions } from './questions'
+import { questions } from './questions'
 
 const byId = new Map(questions.map(q => [q.id, q]))
 const sessionKey = 'gora.choices.v2'
@@ -11,23 +11,13 @@ type Session = {
 }
 
 export function nextOrder(): string[] {
-  const shuffled = [...questions]
+  const shuffled = questions.map(q => q.id)
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
   }
 
-  const regular = shuffled.filter(q => !q.intimate)
-  const first = regular.filter(q => openingQuestions.includes(q)).slice(0, 5)
-  const deck = [...first, ...regular.filter(q => !first.includes(q))]
-
-  // Space out intimate questions, with some variation in their positions.
-  const intimate = shuffled.filter(q => q.intimate)
-  intimate.forEach((q, i) => {
-    const end = Math.floor((i + 1) * questions.length / intimate.length)
-    deck.splice(end - 1 - Math.floor(Math.random() * 2), 0, q)
-  })
-  return deck.map(q => q.id)
+  return shuffled
 }
 
 function openSession(): Session {
@@ -51,7 +41,6 @@ function readCompleted(session: Session) {
   } catch {
     // Fall back to the votes in this tab.
   }
-  // The previous endless version reshuffled after the last vote and reset its cursor.
   return new Set(session.order.filter(id => byId.get(id)?.options.some(o => o.id === session.votes[id])))
 }
 
