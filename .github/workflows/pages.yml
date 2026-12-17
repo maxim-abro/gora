@@ -36,7 +36,9 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     permissions:
+      actions: read
       contents: write
       pages: write
     steps:
@@ -71,5 +73,30 @@ jobs:
             git push origin HEAD:gh-pages
           fi
 
-          # Pushes made with GITHUB_TOKEN need an explicit Pages build request.
-          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          # Pages can queue a deployment on push. Request one only if needed.
+          revision=$(git rev-parse HEAD)
+          runs="repos/$GITHUB_REPOSITORY/actions/runs?branch=gh-pages&head_sha=$revision"
+          pages_status() {
+            gh api "$runs" --jq '
+              [.workflow_runs[] | select(.event == "dynamic")]
+              | max_by(.id) | .conclusion // .status // "missing"'
+          }
+
+          sleep 8
+          case "$(pages_status)" in
+            missing|failure|cancelled)
+              gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+              sleep 5
+              ;;
+          esac
+
+          # Keep the release job open until this exact revision goes live.
+          while true; do
+            status=$(pages_status)
+            echo "GitHub Pages ($revision): $status"
+            case "$status" in
+              success) exit 0 ;;
+              queued|in_progress|waiting|pending|requested|missing) sleep 5 ;;
+              *) exit 1 ;;
+            esac
+          done
