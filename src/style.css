@@ -144,17 +144,21 @@ h2 { font-size: clamp(1.65rem, 2.3vw, 2.15rem); font-weight: 750; line-height: 1
   box-shadow: .40em 0 var(--color-base);
 }
 .filters { @apply flex flex-wrap items-center gap-2; }
-.filters button {
+.filters a {
   @apply inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line bg-panel px-4 text-sm font-semibold text-[#b8bbc5] transition-colors hover:border-white/25 hover:text-white;
 }
-.filters button[aria-pressed='true'] {
+.filters a[aria-current='true'] {
   @apply border-accent/35 bg-accent/10 text-accent;
 }
 .project-card {
   @apply relative overflow-hidden rounded-2xl border border-line bg-panel transition-colors hover:border-white/30;
 }
 .project-card:focus-within { outline: 2px solid var(--color-accent); outline-offset: 3px; }
-.project-card > button:first-child { display: flex; flex-direction: column; }
+.page-title { @apply flex items-center gap-3 text-3xl font-bold tracking-tight sm:text-4xl; }
+.page-title svg { @apply size-8 shrink-0 text-accent; }
+.card-title { @apply text-[1.3rem] font-bold leading-normal tracking-tight; }
+.cover img { @apply h-full w-full object-cover transition-transform duration-500; }
+.project-card:hover .cover img { transform: scale(1.05); }
 .cover { aspect-ratio: 1.85; width: 100%; overflow: hidden; }
 .save-btn {
   @apply absolute right-3 top-3 size-9 border border-white/20 bg-black/50 backdrop-blur-md;
@@ -180,7 +184,7 @@ footer :is(a,button):hover { color: white; }
 @media (max-width: 1150px) {
   .shell { width: 90%; }
   .main-nav { gap: 1.6rem; }
-  .filters button { padding-inline: .8rem; }
+  .filters a { padding-inline: .8rem; }
   .hero-art { left: 0; background-position: 70% center; }
   .hero-copy p { max-width: 24em; }
   .hero::before {
@@ -230,7 +234,10 @@ footer :is(a,button):hover { color: white; }
   .hero-actions svg { width: 1.15rem; }
   .catalog { padding-bottom: 3rem; }
   .catalog-header { margin-bottom: 1.25rem; gap: 1.2rem; }
-  .filters button { flex-grow: 1; justify-content: center; padding-inline: .65rem; }
+  .filters { width: 100%; }
+  .filters a { flex-grow: 1; justify-content: center; padding-inline: .65rem; }
+  .page-title { font-size: clamp(1.5rem, 7vw, 1.875rem); gap: .6rem; }
+  .page-title svg { width: 1em; }
 }
 @media (max-width: 380px) {
   .hero-actions .btn { padding-inline: .6rem; }

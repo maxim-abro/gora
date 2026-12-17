@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { Clapperboard, Gamepad2, Grid2x2, Heart, Zap } from '@lucide/vue'
+import { projects, projectTarget } from '../projects'
+import { favorites } from '../favorites'
+import FavoriteButton from '../components/FavoriteButton.vue'
+
+const route = useRoute()
+const topics = [
+  { id: '', title: 'Все', icon: Grid2x2 },
+  { id: 'games', title: 'Игры', icon: Gamepad2 },
+  { id: 'cinema', title: 'Кино', icon: Clapperboard },
+]
+const selected = computed(() => topics.find(topic => topic.id === route.query.topic)?.id ?? '')
+const visible = computed(() => projects.filter(project => {
+  if (route.name === 'favorites') return favorites.value.includes(project.id)
+  if (project.section === 'tests') {
+    return route.name === 'tests' && (!selected.value || project.topic === selected.value)
+  }
+  return project.section === route.name
+}))
+</script>
+
+<template>
+  <section class="shell catalog" aria-labelledby="catalog-title">
+    <div class="catalog-header">
+      <h1 class="page-title" id="catalog-title">
+        <Zap v-if="route.name === 'tests'" />
+        <Heart v-else-if="route.name === 'favorites'" />
+        <Gamepad2 v-else />
+        {{ route.meta.title }}
+      </h1>
+      <nav v-if="route.name === 'tests'" class="filters" aria-label="Темы тестов">
+        <RouterLink
+          v-for="topic in topics" :key="topic.id"
+          :to="{ path: '/tests', query: topic.id ? { topic: topic.id } : {} }"
+          :aria-current-value="selected === topic.id ? 'true' : 'false'"
+        >
+          <component :is="topic.icon" :size="16" />{{ topic.title }}
+        </RouterLink>
+      </nav>
+    </div>
+
+    <div
+      v-if="visible.length"
+      class="grid gap-5 sm:grid-cols-2 xl:gap-6"
+      :class="{ 'lg:grid-cols-3': route.name !== 'tests' }"
+    >
+      <article v-for="project in visible" :key="project.id" class="project-card group">
+        <RouterLink class="block h-full" :to="projectTarget(project, route)">
+          <div class="cover">
+            <img :src="'./art/' + project.id + '.webp'" alt="" width="685" height="378" />
+          </div>
+          <div class="card-copy">
+            <h2 class="card-title">{{ project.title }}</h2>
+            <p>{{ project.description }}</p>
+          </div>
+        </RouterLink>
+        <FavoriteButton :project="project" />
+      </article>
+    </div>
+    <div v-else class="empty flex flex-col items-center gap-4 py-16 text-center">
+      <Heart class="text-accent" :size="32" />
+      <h2 class="card-title">Здесь появятся любимые проекты</h2>
+      <p>Нажми на сердечко на обложке, чтобы сохранить проект в этом браузере.</p>
+      <RouterLink class="btn secondary" to="/">К разделам</RouterLink>
+    </div>
+  </section>
+</template>
