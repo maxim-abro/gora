@@ -22,6 +22,13 @@ export const projects = [
     description: 'Собери группу, переживи пару вайпов и узнай свою роль в мире WoW.',
   },
   {
+    id: 'choices',
+    title: 'Сложные выборы',
+    section: 'games',
+    adult: true,
+    description: 'Десять неудобных вопросов. Два варианта ответа. Отсидеться не выйдет.',
+  },
+  {
     id: 'start',
     title: 'Старт Формулы-1',
     section: 'games',
@@ -42,6 +49,10 @@ export const projects = [
 ] as const
 
 export type Project = typeof projects[number]
+
+export function isAdult(project: Project) {
+  return 'adult' in project && project.adult
+}
 
 export function projectTarget(project: Project, from: RouteLocationNormalizedLoaded): RouteLocationRaw {
   if (project.id === 'museum') return { name: 'museum' }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
 import { Dices, Gamepad2, Monitor, Zap } from '@lucide/vue'
-import { projects, projectTarget } from '../projects'
+import { isAdult, projects, projectTarget } from '../projects'
 
 const route = useRoute()
 const router = useRouter()
@@ -12,7 +12,7 @@ const sections = [
   },
   {
     to: '/games', title: 'Мини-игры', icon: Gamepad2, cover: 'memory',
-    description: 'Проверь реакцию на старте Формулы-1, потренируй память и поиграй с цветом.',
+    description: 'Решись на сложный выбор, проверь реакцию на старте Формулы-1 и потренируй память.',
   },
   {
     to: '/museum', title: 'Музей интернета', icon: Monitor, cover: 'museum',
@@ -20,8 +20,9 @@ const sections = [
   },
 ]
 
+const randomPool = projects.filter(project => !isAdult(project))
 function openRandom() {
-  const project = projects[Math.floor(Math.random() * projects.length)]
+  const project = randomPool[Math.floor(Math.random() * randomPool.length)]
   router.push(projectTarget(project, route))
 }
 </script>

@@ -5,6 +5,7 @@ import { Heart, Menu, SquareTerminal, Terminal, X } from '@lucide/vue'
 import { projects } from './projects'
 import { favorites } from './favorites'
 import LabDialog from './components/LabDialog.vue'
+import ChoicesGame from './components/choices/ChoicesGame.vue'
 import SiteVersion from './components/SiteVersion.vue'
 
 const router = useRouter()
@@ -98,5 +99,6 @@ function closeDialog() {
     </footer>
   </div>
 
-  <LabDialog v-if="activeProject || aboutOpen" :key="activeProject?.id" :project="activeProject ?? 'about'" @close="closeDialog" />
+  <ChoicesGame v-if="activeProject?.id === 'choices'" @close="closeDialog" />
+  <LabDialog v-else-if="activeProject || aboutOpen" :key="activeProject?.id" :project="activeProject ?? 'about'" @close="closeDialog" />
 </template>

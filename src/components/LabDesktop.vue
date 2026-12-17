@@ -2,7 +2,7 @@
 import { ref, onUnmounted } from 'vue'
 import { LogOut } from '@lucide/vue'
 import { useRoute, useRouter } from 'vue-router'
-import { projects, projectTarget } from '../projects'
+import { isAdult, projects, projectTarget } from '../projects'
 import SiteVersion from './SiteVersion.vue'
 
 const route = useRoute()
@@ -29,7 +29,7 @@ onUnmounted(() => clearInterval(timer))
         :to="projectTarget(item, route)"
       >
         <img :src="'./art/' + item.id + '.webp'" alt="" class="h-16 w-16 rounded-lg border border-white/40 object-cover" />
-        {{ item.title }}
+        {{ item.title }}{{ isAdult(item) ? ' 18+' : '' }}
       </RouterLink>
     </div>
     <div class="sticky bottom-0 flex items-center justify-between gap-2 border-t border-white/15 bg-slate-950/85 px-4 py-3 backdrop-blur">

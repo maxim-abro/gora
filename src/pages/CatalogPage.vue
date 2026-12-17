@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { Clapperboard, Gamepad2, Grid2x2, Heart, Zap } from '@lucide/vue'
-import { projects, projectTarget } from '../projects'
+import { isAdult, projects, projectTarget } from '../projects'
 import { favorites } from '../favorites'
 import FavoriteButton from '../components/FavoriteButton.vue'
 
@@ -45,12 +45,13 @@ const visible = computed(() => projects.filter(project => {
     <div
       v-if="visible.length"
       class="grid gap-5 sm:grid-cols-2 xl:gap-6"
-      :class="{ 'lg:grid-cols-3': route.name !== 'tests' }"
+      :class="{ 'lg:grid-cols-3': route.name === 'favorites', 'lg:grid-cols-4': route.name === 'games' }"
     >
       <article v-for="project in visible" :key="project.id" class="project-card group">
         <RouterLink class="block h-full" :to="projectTarget(project, route)">
           <div class="cover">
             <img :src="'./art/' + project.id + '.webp'" alt="" width="685" height="378" />
+            <span v-if="isAdult(project)" class="absolute top-3 left-3 rounded-md border border-white/30 bg-black/75 px-2 py-1 text-sm font-bold">18+</span>
           </div>
           <div class="card-copy">
             <h2 class="card-title">{{ project.title }}</h2>
