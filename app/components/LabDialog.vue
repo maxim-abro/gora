@@ -1,0 +1,125 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { Swords, X } from '@lucide/vue'
+import type { Project } from '#shared/projects'
+import Quiz from './Quiz.vue'
+import Reaction from './Reaction.vue'
+import ColorMix from './ColorMix.vue'
+import Memory from './Memory.vue'
+import HeroRgb from './hero-rgb/HeroRgb.vue'
+import SiteVersion from './SiteVersion.vue'
+
+const props = defineProps<{ project: Project | 'about' }>()
+const isStart = computed(() => props.project !== 'about' && props.project.id === 'start')
+const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
+defineEmits<{ close: [] }>()
+const dialog = ref<HTMLDialogElement>()
+// A drag from a range input onto the backdrop can emit a click on the dialog.
+let backdropPointer: number | null = null
+
+function trackBackdrop(event: PointerEvent) {
+  if (!event.isPrimary) return
+  if (event.type === 'pointerdown') {
+    backdropPointer = event.target === dialog.value && event.button === 0 ? event.pointerId : null
+  } else if (event.pointerId !== backdropPointer || event.target !== dialog.value) {
+    backdropPointer = null
+  }
+}
+
+onMounted(() => dialog.value?.showModal())
+</script>
+
+<template>
+  <dialog
+    ref="dialog"
+    aria-labelledby="dialog-title"
+    class="m-auto max-h-[90dvh] w-[min(34rem,92vw)] overscroll-contain rounded-2xl border border-white/15 bg-panel text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+    :class="{ 'race-dialog': isStart, 'hero-dialog': isHero }"
+    @close="$emit('close')"
+    @pointerdown.capture="trackBackdrop"
+    @pointerup.capture="trackBackdrop"
+    @pointercancel="backdropPointer = null"
+    @click.self="backdropPointer !== null && dialog?.close()"
+  >
+    <div>
+      <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-7">
+        <h2 v-if="isStart" class="race-head" id="dialog-title">
+          <span class="race-number">4</span> Roxy Racing
+          <span class="sr-only">Старт Формулы-1 на реакцию</span>
+        </h2>
+        <h2 v-else class="flex items-center gap-3 text-xl" id="dialog-title">
+          <Swords v-if="isHero" class="text-accent" :size="23" />
+          {{ project === 'about' ? 'О лаборатории' : project.title }}
+        </h2>
+        <SiteVersion v-if="isHero" class="ml-auto text-xs sm:text-sm" />
+        <button class="icon-btn -mr-2" aria-label="Закрыть" @click="dialog?.close()"><X :size="21" /></button>
+      </header>
+      <Reaction v-if="isStart" />
+      <HeroRgb v-else-if="isHero" />
+      <div v-else class="space-y-5 p-5 leading-relaxed sm:p-7">
+        <template v-if="project === 'about'">
+          <img class="w-full rounded-xl" src="/art/mountain.webp" alt="Лаборатория на горной вершине" />
+          <p>Привет! Я Макс, разработчик и автор GORA Labs. В свободное время пишу код для удовольствия. Так здесь оказались и музей интернета, и стартовая решётка Формулы-1.</p>
+          <p class="text-muted">Нажми на сердечко, чтобы сохранить проект в избранном в этом браузере.</p>
+          <a class="btn secondary" href="https://maxim-abro.github.io/max-landing/" target="_blank" rel="noopener">Мой сайт</a>
+        </template>
+        <Quiz v-else-if="project.id === 'cinema' || project.id === 'raid'" :mode="project.id" />
+        <ColorMix v-else-if="project.id === 'color'" />
+        <Memory v-else-if="project.id === 'memory'" />
+      </div>
+    </div>
+  </dialog>
+</template>
+
+<style scoped>
+.hero-dialog {
+  width: min(96vw, 64rem);
+  max-width: none;
+  max-height: 96dvh;
+  background: #10131a;
+}
+.hero-dialog header { padding-block: .6rem; }
+.hero-dialog h2 { font-size: 1.45rem; }
+@media (max-width: 760px) {
+  .hero-dialog header { padding: .28rem 1.15rem; }
+  .hero-dialog h2 { font-size: 1.17rem; }
+  .hero-dialog { width: min(96vw, 32rem); }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .hero-dialog { width: min(96vw, 48rem); }
+  .hero-dialog header { padding-block: .22rem; }
+}
+.race-dialog {
+  --mint: #53efbe;
+  width: min(94vw, 850px);
+  max-height: 94dvh;
+  background: #0b131e;
+  border-color: #304457;
+  color: #f6f9fc;
+  border-radius: 1.35rem;
+}
+.race-head {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  font-size: clamp(1.05rem, 4vw, 1.6rem);
+  font-weight: 800;
+  font-style: italic;
+  text-transform: uppercase;
+  letter-spacing: -.055em;
+}
+.race-number {
+  display: grid;
+  place-items: center;
+  transform: skewX(-11deg);
+  font-style: normal;
+  width: 1.75em;
+  height: 1.3em;
+  background: var(--mint);
+  color: #08241f;
+  border-radius: .3rem;
+}
+@media (max-height: 540px) {
+  .race-dialog header { padding-block: .35rem; }
+}
+</style>

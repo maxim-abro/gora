@@ -9,3 +9,8 @@ dist/
 .idea/
 .vscode/
 /creds.txt
+
+.nuxt/
+.output/
+.nitro/
+.data/

@@ -1,27 +1,29 @@
 {
   "name": "gora-digital",
   "private": true,
-  "version": "0.10.0",
+  "version": "0.11.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc --noEmit && vite build",
-    "postbuild": "node -e \"require('node:fs').copyFileSync('dist/index.html','dist/404.html')\"",
-    "preview": "vite preview"
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "start": "node .output/server/index.mjs",
+    "typecheck": "nuxt typecheck",
+    "check:ssr": "node scripts/check-ssr.mjs"
   },
   "dependencies": {
     "@fontsource-variable/montserrat": "^5.3.1",
     "@fontsource/press-start-2p": "^5.3.1",
     "@lucide/vue": "^1.94.0",
+    "nuxt": "^4.7.1",
     "vue": "^3.5.0",
-    "vue-router": "^4.6.5"
+    "vue-router": "^5.5.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@vitejs/plugin-vue": "^6.0.0",
+    "@types/node": "^24.0.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~5.9.3",
-    "vite": "^7.3.0",
     "vue-tsc": "^3.1.0"
   }
 }

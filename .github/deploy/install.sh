@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# GORA static frontend on Ubuntu 26.04. Run once from a root shell on the VPS.
+# GORA Nuxt frontend on Ubuntu 26.04. Run once from a root shell on the VPS.
 set -euo pipefail
 umask 022
-export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH=/opt/gora-node/bin:/usr/sbin:/usr/bin:/sbin:/bin
+here=$(cd "$(dirname "$0")" && pwd)
 die() { printf 'GORA: %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID == 0 ]] || die 'Запусти установщик от root.'
@@ -19,97 +20,47 @@ if [[ -e $site ]] && ! grep -qxF '# Managed by GORA' "$site"; then
   die "Файл $site уже существует. Проверь его перед установкой."
 fi
 
-export DEBIAN_FRONTEND=noninteractive
-apt-get -o Acquire::Retries=3 update
-apt-get -o DPkg::Lock::Timeout=180 install -y --no-install-recommends \
-  ca-certificates curl git nginx certbot python3 iproute2
+[[ -x /opt/gora-node/bin/node && -x /opt/gora-node/bin/npm ]] || die 'Установи Node.js 24 в /opt/gora-node.'
+if ! command -v nginx >/dev/null || ! command -v certbot >/dev/null; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get -o Acquire::Retries=3 update
+  apt-get -o DPkg::Lock::Timeout=180 install -y --no-install-recommends \
+    ca-certificates curl git nginx certbot python3 iproute2
+fi
 if ! id -u gora-web >/dev/null 2>&1; then
   useradd --system --user-group --no-create-home --home-dir /var/lib/gora-web \
     --shell /usr/sbin/nologin gora-web
 fi
 
 install -d -m 0755 /usr/local/libexec "$webroot/.well-known/acme-challenge"
-cat > /usr/local/libexec/gora-update <<'UPDATE'
-#!/usr/bin/env bash
-# Executed by systemd as gora-web. Do not build or run code from the branch.
-set -euo pipefail
-cd /var/lib/gora-web
-repo=https://github.com/maxim-abro/gora.git
-branch=gh-pages
-head=$(git ls-remote --exit-code --refs "$repo" "refs/heads/$branch" | cut -f1)
-[[ $head =~ ^[0-9a-f]{40}$ ]] || exit 1
-current=$(readlink current || true)
-target=releases/$head
-if [[ $current == "$target" && -s current/index.html ]]; then
-  exit 0
-fi
-
-mkdir -p releases
-stage=$(mktemp -d .incoming-XXXXXXXX)
-trap 'rm -rf -- "$stage"' EXIT
-git clone --quiet --depth 1 --single-branch --no-tags --branch "$branch" "$repo" "$stage/site"
-[[ $(git -C "$stage/site" rev-parse HEAD) == "$head" ]] || {
-  echo 'The branch changed during download. Will retry on the next run.' >&2
-  exit 1
-}
-rm -rf -- "$stage/site/.git"
-
-# Reject incomplete builds and symlinks before making anything public.
-python3 - "$stage/site" <<'CHECK'
-from html.parser import HTMLParser
-from pathlib import Path
-import sys
-
-root = Path(sys.argv[1])
-if any(p.is_symlink() for p in root.rglob('*')):
-    sys.exit('Symlink in release')
-class Assets(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.kinds = set()
-
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag == 'script' and attrs.get('src'):
-            url = attrs['src']
-        elif tag == 'link' and attrs.get('rel') == 'stylesheet':
-            url = attrs.get('href', '')
-        else:
-            return
-        path = (root / url.lstrip('/').split('?')[0]).resolve()
-        if not path.is_relative_to(root.resolve()) or not path.is_file() or not path.stat().st_size:
-            sys.exit(f'Missing or invalid asset: {url}')
-        self.kinds.add(tag)
-
-assets = Assets()
-assets.feed((root / 'index.html').read_text(encoding='utf-8'))
-if assets.kinds != {'script', 'link'}:
-    sys.exit('No JS or CSS in index.html')
-CHECK
-
-if [[ ! -d $target ]]; then
-  mv -T "$stage/site" "$target"
-fi
-if [[ $current =~ ^releases/[0-9a-f]{40}$ ]]; then
-  ln -s "$current" "$stage/previous"
-  mv -Tf "$stage/previous" previous
-fi
-ln -s "$target" "$stage/current"
-mv -Tf "$stage/current" current
-echo "GORA is serving $head"
-for old in releases/*; do
-  if [[ $old =~ ^releases/[0-9a-f]{40}$ && $old != "$target" && $old != "$current" ]]; then
-    rm -rf -- "$old"
-  fi
+home=/var/lib/gora-web
+install -d -m 0755 -o gora-web -g gora-web "$home" "$home/runtime" "$home/nuxt"
+install -d /etc/gora-web
+backup=$(mktemp -d /root/gora-pre-nuxt-XXXXXXXX)
+echo "Backup $backup"
+for f in "$site" /usr/local/libexec/gora-update /etc/systemd/system/gora-update.{timer,service} \
+    /etc/gora-web/ecosystem.config.js /etc/systemd/system/pm2-gora-web.service; do
+  if [[ -f $f ]]; then cp -p "$f" "$backup/"; fi
 done
-UPDATE
-chmod 0755 /usr/local/libexec/gora-update
+
+# The user running Nuxt has its own PM2 daemon and no API environment.
+(
+  cd "$home"
+  runuser -u gora-web -- env -i HOME="$home" PATH=/opt/gora-node/bin:/usr/bin:/bin \
+    npm install --prefix "$home/runtime" --ignore-scripts --no-fund --no-audit --save-exact pm2@7.1.4
+)
+if systemctl is-active --quiet gora-update.timer; then systemctl stop gora-update.timer; fi
+systemctl stop gora-update.service 2>/dev/null || true
+install -m 0755 "$here/update.sh" /usr/local/libexec/gora-update
+install -m 0644 "$here/ecosystem.config.js" /etc/gora-web/
+install -m 0644 "$here/pm2-gora-web.service" /etc/systemd/system/
 
 cat > /etc/systemd/system/gora-update.service <<'UNIT'
 [Unit]
 Description=Publish the latest GORA frontend
 Wants=network-online.target
-After=network-online.target
+After=network-online.target pm2-gora-web.service
+Requires=pm2-gora-web.service
 
 [Service]
 Type=oneshot
@@ -141,14 +92,20 @@ WantedBy=timers.target
 TIMER
 
 systemctl daemon-reload
+if [[ ! -s $home/nuxt/current/server/index.mjs ]]; then
+  (cd "$home" && runuser -u gora-web -- env -i /usr/local/libexec/gora-update --prepare)
+fi
+systemctl enable --now pm2-gora-web.service
 if ! systemctl start gora-update.service; then
   journalctl -u gora-update.service -n 18 --no-pager >&2
   die 'Не удалось получить сборку с GitHub.'
 fi
-systemctl enable --now gora-update.timer
-
 work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
+trap 'find "$work" -depth -delete' EXIT
+curl -fsS --retry 6 --retry-connrefused --retry-delay 1 --max-time 5 \
+  http://127.0.0.1:3200/games/choices -o "$work/probe"
+grep -q 'application/ld+json' "$work/probe" || die 'Nuxt не вернул HTML игры.'
+systemctl enable --now gora-update.timer
 
 listen_port() {
   printf '    listen %s;\n' "$1"
@@ -180,30 +137,7 @@ HTTP
     ssl_protocols TLSv1.2 TLSv1.3;
 TLS
   fi
-  cat <<'STATIC'
-    root /var/lib/gora-web/current;
-    index index.html;
-    server_tokens off;
-    gzip on;
-    gzip_types text/css application/javascript image/svg+xml;
-    add_header X-Content-Type-Options nosniff always;
-    location ~ /\. { return 404; }
-    location = /index.html {
-        etag off;
-        if_modified_since off;
-        expires -1;
-    }
-    location /assets/ {
-        expires 30d;
-        try_files $uri @previous;
-    }
-    location @previous {
-        root /var/lib/gora-web/previous;
-        try_files $uri =404;
-    }
-    location / { try_files $uri $uri/ =404; }
-}
-STATIC
+  cat "$here/nuxt.conf"
 }
 
 activate_site() {
@@ -224,13 +158,18 @@ verify_site() {
   local scheme=$1 port=$2
   for attempt in {1..10}; do
     if curl -fsS --max-time 5 --noproxy '*' --resolve "$domain:$port:127.0.0.1" \
-      "$scheme://$domain/" -o "$work/index.html" &&
-      cmp -s "$work/index.html" /var/lib/gora-web/current/index.html; then
+      "$scheme://$domain/games/choices" -o "$work/index.html" &&
+      grep -q 'application/ld+json' "$work/index.html" &&
+      grep -q '<h1' "$work/index.html"; then
       return 0
     fi
     sleep 1
   done
-  die "Nginx не вернул сборку по $scheme. Проверь nginx -T."
+  if [[ -f $work/before ]]; then
+    install -m 0644 "$work/before" "$site"
+    nginx -t && systemctl reload nginx
+  fi
+  die "Nginx не вернул SSR по $scheme. Проверь nginx -T."
 }
 
 if [[ ! -s $cert/fullchain.pem || ! -s $cert/privkey.pem ]]; then

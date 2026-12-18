@@ -1,0 +1,26 @@
+[Unit]
+Description=PM2 for GORA Nuxt
+After=network.target
+
+[Service]
+Type=forking
+User=gora-web
+Group=gora-web
+Environment=HOME=/var/lib/gora-web
+Environment=PM2_HOME=/var/lib/gora-web/.pm2
+Environment=PATH=/opt/gora-node/bin:/usr/bin:/bin
+PIDFile=/var/lib/gora-web/.pm2/pm2.pid
+ExecStart=/var/lib/gora-web/runtime/node_modules/.bin/pm2 start /etc/gora-web/ecosystem.config.js
+ExecReload=/var/lib/gora-web/runtime/node_modules/.bin/pm2 reload /etc/gora-web/ecosystem.config.js --update-env
+ExecStop=/var/lib/gora-web/runtime/node_modules/.bin/pm2 kill
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/gora-web
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

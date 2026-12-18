@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+
+const origin = 'https://gora.digital'
+const base = new URL(process.argv[2] || 'http://127.0.0.1:3200')
+async function get(path, status = 200) {
+  const url = new URL(path, base)
+  assert.equal(url.origin, base.origin)
+  const response = await fetch(url, {
+    redirect: 'manual', headers: { accept: 'text/html,*/*' }, signal: AbortSignal.timeout(12000),
+  })
+  assert.equal(response.status, status, path + ' returned ' + response.status)
+  return response
+}
+
+const robots = await get('/robots.txt')
+assert.match(robots.headers.get('content-type'), /text\/plain/)
+assert.ok((await robots.text()).includes('Sitemap: ' + origin + '/sitemap.xml'))
+const sitemap = await get('/sitemap.xml')
+assert.match(sitemap.headers.get('content-type'), /xml/)
+const xml = await sitemap.text()
+const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => {
+  const { pathname } = new URL(url)
+  assert.equal(url, origin + pathname)
+  assert.match(pathname, /^\/(?:(?:games|tests|museum)(?:\/[a-z0-9-]+)?)?$/)
+  return pathname
+})
+assert.equal(new Set(paths).size, paths.length)
+for (const path of ['/', '/games', '/tests', '/games/choices', '/tests/cinema', '/museum', '/museum/1990', '/museum/2010']) {
+  assert.ok(paths.includes(path), path + ' missing from sitemap')
+}
+
+const privatePages = ['/admin', '/admin/choices', '/login', '/register', '/forgot-password', '/reset-password',
+  '/verify-email', '/change-password', '/account', '/favorites']
+const titles = new Set()
+const descriptions = new Set()
+const images = new Set()
+const assets = new Set()
+const links = new Set()
+for (const path of [...paths, ...privatePages]) {
+  const response = await get(path)
+  const html = await response.text()
+  assert.match(response.headers.get('content-type'), /text\/html/)
+  const title = html.match(/<title>([^<]+)<\/title>/)?.[1]
+  const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1]
+  assert.ok(title && !titles.has(title), path + ' title')
+  assert.ok(description && !descriptions.has(description), path + ' description')
+  titles.add(title)
+  descriptions.add(description)
+  if (privatePages.includes(path)) {
+    assert.match(html, /<meta name="robots" content="noindex/)
+    assert.equal(response.headers.get('x-robots-tag'), 'noindex')
+    if (path !== '/favorites') assert.match(response.headers.get('cache-control'), /no-store/)
+    continue
+  }
+  assert.equal((html.match(/<h1\b/g) || []).length, 1, path + ' H1')
+  assert.match(html, /<meta name="robots" content="index, follow/)
+  assert.doesNotMatch(response.headers.get('x-robots-tag') || '', /noindex/)
+  assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'), path + ' canonical')
+  assert.ok(html.includes('<meta property="og:url" content="' + origin + path + '"'))
+  const image = new URL(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1])
+  assert.equal(image.origin, origin)
+  images.add(image.pathname)
+  const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)?.[1])
+  assert.ok(schema['@graph'].some(item => item.url === origin + path && item.description))
+  for (const [, href] of html.matchAll(/<a\b[^>]* href="(\/[^"?#]*)"/g)) links.add(href)
+  for (const [, asset] of html.matchAll(/(?:src|href)="(\/_nuxt\/[^"]+\.(?:js|css))"/g)) assets.add(asset)
+}
+for (const path of paths) assert.ok(links.has(path), 'No HTML link to ' + path)
+for (const image of images) {
+  const response = await get(image)
+  assert.match(response.headers.get('content-type'), /^image\//)
+  await response.body.cancel()
+}
+assert.ok(assets.size > 1)
+for (const asset of assets) {
+  const response = await get(asset)
+  assert.match(response.headers.get('content-type'), /javascript|css/, asset)
+  await response.body.cancel()
+}
+for (const path of ['/games/unknown-project', '/missing-page']) {
+  assert.match(await (await get(path, 404)).text(), /<meta name="robots" content="noindex/)
+}
+for (const [path, target] of [['/museum?era=1990', '/museum/1990'], ['/games/', '/games'], ['/index.html', '/']]) {
+  assert.equal(new URL((await get(path, 301)).headers.get('location'), base).pathname, target)
+}
+console.log('SSR OK', { publicPages: paths.length, noindex: privatePages.length, images: images.size, assets: assets.size })

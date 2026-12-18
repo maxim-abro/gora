@@ -1,0 +1,86 @@
+name: Deploy GORA Nuxt
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gora-nuxt
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    env:
+      NUXT_TELEMETRY_DISABLED: '1'
+      GORA_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Check rendered pages, sitemap, metadata and assets
+        run: |
+          set -euo pipefail
+          HOST=127.0.0.1 PORT=3200 node .output/server/index.mjs &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl -fsS --retry 6 --retry-connrefused --retry-delay 1 http://127.0.0.1:3200/ -o /dev/null
+          npm run check:ssr
+          echo "$GITHUB_SHA" > .output/SOURCE
+          tar -czf "$RUNNER_TEMP/nuxt.tgz" -C .output public server nitro.json SOURCE
+      - name: Test installation and PM2 reload on the ephemeral runner
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash .github/deploy/check-install.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nuxt-server
+          path: ${{ runner.temp }}/nuxt.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuxt-server
+          path: ${{ runner.temp }}/release
+      - name: Publish only the verified Nitro output
+        run: |
+          set -euo pipefail
+          latest=$(git ls-remote --exit-code origin refs/heads/master | cut -f1)
+          if [[ "$latest" != "$GITHUB_SHA" ]]; then exit 0; fi
+          if git ls-remote --exit-code origin refs/heads/nuxt-build >/dev/null; then
+            git fetch --depth=1 origin refs/heads/nuxt-build
+            git switch -c nuxt-build FETCH_HEAD
+            git rm -rq --ignore-unmatch -- public server nitro.json SOURCE
+          else
+            git switch --orphan nuxt-build
+          fi
+          tar -xzf "$RUNNER_TEMP/release/nuxt.tgz"
+          test -s server/index.mjs
+          test "$(cat SOURCE)" = "$GITHUB_SHA"
+          git add -f -- public server nitro.json SOURCE
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "Nuxt $GITHUB_RUN_NUMBER from $GITHUB_SHA"
+          git push origin HEAD:refs/heads/nuxt-build
