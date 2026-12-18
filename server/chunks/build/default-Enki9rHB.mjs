@@ -28,7 +28,7 @@ import 'devalue';
 // \0virtual:public?%2Fgora.svg
 var _virtual_public__2Fgora_default = publicAssetsURL("/gora.svg");
 // package.json
-var version = "0.11.0";
+var version = "0.12.0";
 // app/components/SiteVersion.vue?vue&type=script&setup=true&lang.ts
 var SiteVersion_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "SiteVersion",
@@ -178,4 +178,4 @@ default_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 var default_default = default_vue_vue_type_script_setup_true_lang_default;
 
 export { default_default as default };
-//# sourceMappingURL=default-Dcf-hbwR.mjs.map
+//# sourceMappingURL=default-Enki9rHB.mjs.map
