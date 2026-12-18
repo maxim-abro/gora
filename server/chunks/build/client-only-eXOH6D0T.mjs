@@ -1,5 +1,5 @@
 import { o as sanitizeTag } from '../virtual/entry.mjs';
-import { q as defineComponent, p as provide, a3 as cloneVNode, C as h, a4 as createElementBlock, F as shallowRef, A as getCurrentInstance } from '../_/vue.mjs';
+import { q as defineComponent, p as provide, a5 as cloneVNode, C as h, a6 as createElementBlock, F as shallowRef, A as getCurrentInstance } from '../_/vue.mjs';
 
 // node_modules/nuxt/dist/app/components/client-only.js
 var clientOnlySymbol = Symbol.for("nuxt:client-only");

@@ -1086,13 +1086,13 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-C6nJ931U.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-CdwOMgYD.mjs'))
 	},
 	{
 		name: "admin",
 		path: "/admin",
 		meta: __nuxt_page_meta$6 || {},
-		component: memoizeRouteComponent(() => import('../build/admin-CsD9Rlv-.mjs'))
+		component: memoizeRouteComponent(() => import('../build/admin-Bakz6PtW.mjs'))
 	},
 	{
 		name: "change-password",
@@ -1101,12 +1101,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$5 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/change-password-DgIRJS_B.mjs'))
+		component: memoizeRouteComponent(() => import('../build/change-password-BH4JKVMW.mjs'))
 	},
 	{
 		name: "favorites",
 		path: "/favorites",
-		component: memoizeRouteComponent(() => import('../build/favorites-D52giJjN.mjs'))
+		component: memoizeRouteComponent(() => import('../build/favorites-BViv3piU.mjs'))
 	},
 	{
 		name: "forgot-password",
@@ -1115,12 +1115,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$4 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/forgot-password-_Bi9Bd5I.mjs'))
+		component: memoizeRouteComponent(() => import('../build/forgot-password-Bc4nIaSZ.mjs'))
 	},
 	{
 		name: "games",
 		path: "/games",
-		component: memoizeRouteComponent(() => import('../build/games-C7vyg3h7.mjs'))
+		component: memoizeRouteComponent(() => import('../build/games-DHK4v5Rg.mjs'))
 	},
 	{
 		name: "login",
@@ -1129,7 +1129,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$3 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/login-CN14NPNm.mjs'))
+		component: memoizeRouteComponent(() => import('../build/login-7pPXZWw-.mjs'))
 	},
 	{
 		name: "register",
@@ -1138,7 +1138,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$2 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/register-st27DxbF.mjs'))
+		component: memoizeRouteComponent(() => import('../build/register-DhPQQy9W.mjs'))
 	},
 	{
 		name: "reset-password",
@@ -1147,12 +1147,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$1 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/reset-password-C8T_4FKt.mjs'))
+		component: memoizeRouteComponent(() => import('../build/reset-password-D9wyPf3M.mjs'))
 	},
 	{
 		name: "tests",
 		path: "/tests",
-		component: memoizeRouteComponent(() => import('../build/tests-jmrhbtFm.mjs'))
+		component: memoizeRouteComponent(() => import('../build/tests-BAaso0EG.mjs'))
 	},
 	{
 		name: "verify-email",
@@ -1161,7 +1161,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/verify-email-DqEBfX29.mjs'))
+		component: memoizeRouteComponent(() => import('../build/verify-email-D0xBLrmM.mjs'))
 	},
 	{
 		name: "index",
@@ -1498,6 +1498,8 @@ function errorText(e) {
 	if (e.status === 429) return "Слишком много попыток. Попробуй через минуту.";
 	if (e.status >= 500) return "Сервер временно недоступен. Попробуй ещё раз чуть позже.";
 	switch (e.code) {
+		case "NICKNAME_TAKEN": return "Этот никнейм уже занят. Выбери другой.";
+		case "INVALID_NICKNAME": return "Проверь длину никнейма и допустимые символы.";
 		case "INVALID_PAIR": return "Введи два разных варианта ответа.";
 		case "DUPLICATE_PAIR": return "Такая пара уже есть. Измени хотя бы один вариант.";
 		case "QUESTION_CHANGED": return "Вопрос уже изменён. Обнови список и попробуй снова.";
@@ -1682,7 +1684,7 @@ function resolveLayoutName(route, name) {
 var virtual_nuxt__23build_2Flayouts_default = {
 	admin: defineAsyncComponent(() => import('../build/admin-BVXYzciP.mjs').then((m) => m.default || m)),
 	auth: defineAsyncComponent(() => import('../build/auth-wPs01aBa.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-Enki9rHB.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-DrfV7NJA.mjs').then((m) => m.default || m))
 };
 // node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
