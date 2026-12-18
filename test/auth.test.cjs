@@ -549,3 +549,103 @@ test('admin CRUD keeps totals, blocks stale edits and stale votes, and removes a
   );
   assert.equal(totals.rows[0].n, 1);
 });
+
+test('reaction starts are one-use, browser-bound and ranked by personal best', async () => {
+  const { ReactionService } = require('../dist/reaction.service');
+  const { digest } = require('../dist/security');
+  const game = app.get(ReactionService);
+  const first = randomUUID();
+  const stats = (browserId, token) => api('/reaction/stats', { browserId }, 200, token);
+  const signal = async (browserId, ms, userId = null) => {
+    const { attemptId } = await game.signal({ browser: digest(browserId), userId });
+    await db.pool.query(
+      "UPDATE reaction_players SET signal_at=clock_timestamp()-$2::int*interval '1 millisecond' WHERE signal_id=$1",
+      [attemptId, ms],
+    );
+    return { browserId, attemptId, ms };
+  };
+  const finish = (body, code = 200, token) => api('/reaction/finish', body, code, token);
+  assert.deepEqual(await stats(first), { players: 0, top: [], me: null });
+  const start = await api('/reaction/start', { browserId: first }, 200);
+  const attempt = { browserId: first, attemptId: start.attemptId, ms: 200 };
+  await finish({ ...attempt, ms: 0 }, 400);
+  await finish({ ...attempt, ms: 1.5 }, 400);
+  await finish({ ...attempt, ms: 10001 }, 400);
+  await finish({ ...attempt, ms: 9500 }, 409);
+  await finish({ ...attempt, browserId: randomUUID() }, 409);
+  await new Promise((resolve) => setTimeout(resolve, 205));
+  const [a, b] = await Promise.all([finish(attempt), finish(attempt)]);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.me.recent, [200]);
+  await finish({ ...attempt, ms: 180 }, 409);
+  const stale = await signal(first, 3000);
+  await finish({ ...stale, ms: 100 }, 409);
+  const replaced = await signal(first, 170);
+  await game.signal({ browser: digest(first), userId: null });
+  await finish(replaced, 409);
+  for (const ms of [270, 240, 380, 290, 250, 206]) await finish(await signal(first, ms));
+  const board = await stats(first);
+  assert.equal(board.players, 1);
+  assert.equal(board.me.best, 200);
+  assert.deepEqual(board.me.recent, [240, 380, 290, 250, 206]);
+  for (const ms of [140, 110, 140, 170, 145, 157, 154, 180, 190, 130, 185]) {
+    await finish(await signal(randomUUID(), ms));
+  }
+  const publicBoard = await api('/reaction/leaderboard', null, 200);
+  assert.equal(publicBoard.players, 12);
+  assert.equal(publicBoard.me, null);
+  assert.deepEqual(
+    publicBoard.top.map((e) => e.ms),
+    [110, 130, 140, 140, 145, 154, 157, 170, 180, 185],
+  );
+  assert.deepEqual(
+    publicBoard.top.map((e) => e.rank),
+    [1, 2, 3, 3, 5, 6, 7, 8, 9, 10],
+  );
+  assert.deepEqual(Object.keys(publicBoard.top[0]).sort(), ['ms', 'pilot', 'rank']);
+  assert.equal((await stats(first)).me.rank, 12);
+
+  const addr = 'racer@example.org';
+  await db.pool.query('INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now())', [
+    addr,
+    await hashPassword(password),
+  ]);
+  const { accessToken, user } = await api(
+    '/auth/login',
+    { email: addr, password },
+    200,
+    null,
+    '192.0.2.98',
+  );
+  const other = randomUUID();
+  const remote = await finish(await signal(other, 210, user.id), 200, accessToken);
+  assert.equal(remote.players, 13);
+  const web = async (url, body) => {
+    const res = await fetch(base + url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'X-Gora-Client': 'web',
+        origin: 'http://localhost:5173',
+        'X-Forwarded-For': '192.0.2.99',
+        cookie: 'gora-dev-choices=' + first,
+      },
+      body: JSON.stringify(body),
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.equal((await web('/reaction/stats', { browserId: randomUUID() })).me.best, 200);
+  await web('/auth/login', { email: addr, password });
+  const merged = await stats(other, accessToken);
+  assert.equal(merged.players, 12);
+  assert.equal(merged.me.pilot, remote.me.pilot);
+  assert.equal(merged.me.best, 200);
+  assert.deepEqual(merged.me.recent, [380, 290, 250, 206, 210]);
+  assert.equal((await stats(first)).me, null);
+  const better = await finish(await signal(first, 105, user.id), 200, accessToken);
+  assert.equal(better.me.rank, 1);
+  assert.equal(better.top[0].pilot, remote.me.pilot);
+  assert.equal(better.players, 12);
+  assert.equal((await stats(randomUUID(), accessToken)).me.best, 105);
+});

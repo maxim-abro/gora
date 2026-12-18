@@ -1,7 +1,8 @@
+import { ReactionService } from './reaction.service';
 import { ChoicesService } from './choices.service';
 import {
   browserRequest,
-  existingChoiceBrowser,
+  existingGameBrowser,
   credentials,
   issueCookie,
   clearCookie,
@@ -29,6 +30,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly choices: ChoicesService,
+    private readonly reaction: ReactionService,
   ) {}
   @Post('register')
   @HttpCode(202)
@@ -77,11 +79,14 @@ export class AuthController {
     const web = browserRequest(req);
     const result = await this.auth.login(dto);
     if (!web) return result;
-    const browser = existingChoiceBrowser(req);
+    const browser = existingGameBrowser(req);
     if (browser) {
-      // A game data issue must not prevent signing in. The next vote also reconciles this pair.
+      // Game reconciliation can be retried on the next visit and should not block login.
       await this.choices.claimGuestVotes(digest(browser), result.user.id).catch(() => {
         console.error('Could not reconcile guest votes');
+      });
+      await this.reaction.claimGuestResults(digest(browser), result.user.id).catch(() => {
+        console.error('Could not reconcile reaction results');
       });
     }
     issueCookie(res, result.accessToken, result.expiresAt);

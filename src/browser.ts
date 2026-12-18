@@ -34,16 +34,16 @@ function readCookie(req: Request, key: string) {
   return raw?.slice(name.length);
 }
 
-export function existingChoiceBrowser(req: Request) {
+export function existingGameBrowser(req: Request) {
   const id = readCookie(req, cookieName() + '-choices');
   return id && isUUID(id, '4') ? id.toLowerCase() : undefined;
 }
 
-// The persisted client UUID also makes simultaneous first votes and network retries idempotent.
-export function choiceBrowser(req: Request, res: Response, fallback: string) {
+// Keep the original choices cookie name so returning guests retain their game identity.
+export function gameBrowser(req: Request, res: Response, fallback: string) {
   if (!browserRequest(req)) return fallback;
   const name = cookieName() + '-choices';
-  const current = existingChoiceBrowser(req);
+  const current = existingGameBrowser(req);
   if (current) return current;
   res.cookie(name, fallback, { ...options(), maxAge: 365 * 86400000 });
   return fallback;
