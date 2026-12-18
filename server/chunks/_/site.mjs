@@ -54,11 +54,13 @@ const projects = [
 function isAdult(project) {
   return "adult" in project && project.adult;
 }
+function projectPath(project) {
+  return project.id === "museum" ? "/museum" : "/" + project.section + "/" + project.id;
+}
 function projectTarget(project, from) {
-  if (project.id === "museum") return { name: "museum" };
+  if (project.id === "museum") return { path: "/museum" };
   return {
-    name: from.name === "favorites" ? "favorites" : project.section,
-    params: { project: project.id },
+    path: from.name === "favorites" ? "/favorites/" + project.id : projectPath(project),
     query: from.name === "tests" ? from.query : {},
     state: { openedFromList: true }
   };
@@ -143,6 +145,7 @@ const eras = [
 ];
 
 const origin = "https://gora.digital";
+const sections = { tests: "\u0422\u0435\u0441\u0442\u044B", games: "\u041C\u0438\u043D\u0438-\u0438\u0433\u0440\u044B", favorites: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435" };
 const authPages = {
   login: "\u0412\u0445\u043E\u0434",
   register: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F",
@@ -153,7 +156,6 @@ const authPages = {
   account: "\u041C\u043E\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442"
 };
 const museumPath = (year) => year === "2000" ? "/museum" : "/museum/" + year;
-const projectPath = (p) => p.id === "museum" ? "/museum" : "/" + p.section + "/" + p.id;
 const publicPaths = [
   "/",
   "/games",
@@ -162,5 +164,5 @@ const publicPaths = [
   ...eras.map((era) => museumPath(era.year))
 ];
 
-export { projects as a, projectPath as b, authPages as c, projectTarget as d, eras as e, isAdult as i, museumPath as m, origin as o, publicPaths as p };
+export { projects as a, projectPath as b, authPages as c, projectTarget as d, eras as e, isAdult as i, museumPath as m, origin as o, publicPaths as p, sections as s };
 //# sourceMappingURL=site.mjs.map

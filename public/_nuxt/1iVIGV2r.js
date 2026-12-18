@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{H as e,I as t,L as n,N as r,Q as i,k as a,n as o,o as s}from"#entry";var c=[`aria-label`,`aria-pressed`],l=Object.assign(n({__name:`FavoriteButton`,props:{project:{}},setup(n){let{favorites:l,toggleFavorite:u}=o(),d=n,f=a(()=>l.value.includes(d.project.id));return(a,o)=>(e(),r(`button`,{class:`save-btn icon-btn`,"aria-label":(f.value?`Убрать из избранного — `:`В избранное — `)+n.project.title,"aria-pressed":f.value,onClick:o[0]||=e=>i(u)(n.project.id)},[t(i(s),{size:18})],8,c))}}),{__name:`FavoriteButton`});export{l as t};
