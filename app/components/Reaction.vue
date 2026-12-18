@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { Flag, RefreshCw, Trophy } from '@lucide/vue'
 import { useReaction, formatTime as format } from '~/composables/useReaction'
 
 const { phase, lights, board, loading, saving, unavailable, best, recent, average,
   record, practice, warning, refresh, respond } = useReaction()
 const launch = ref<HTMLButtonElement>()
 const racing = computed(() => phase.value === 'waiting' || phase.value === 'go')
-const pilotName = (pilot: string) => 'Пилот ' + pilot.padStart(3, '0')
 const feedback = computed(() => {
   if (saving.value) return 'Сохраняем результат…'
   if (warning.value) return warning.value
@@ -62,40 +60,7 @@ function onKey(event: KeyboardEvent) {
         <div><span>Среднее за 5</span><b>{{ format(average) }}</b></div>
       </div>
     </div>
-    <aside class="board" aria-labelledby="leaders-title">
-      <div class="board-head">
-        <Trophy :size="20" aria-hidden="true" />
-        <h3 id="leaders-title">Топ-10</h3>
-        <button type="button" class="icon-btn" :disabled="loading || saving || racing"
-          title="Обновить рейтинг" aria-label="Обновить рейтинг" @click="refresh">
-          <RefreshCw :size="17" :class="{ 'animate-spin': loading }"/>
-        </button>
-      </div>
-      <p class="board-note">Лучшее время каждого пилота</p>
-      <div v-if="board?.me" class="my-place" role="status">
-        <span>Твоё место</span>
-        <strong>{{ board.me.rank }} <small>из {{ board.players }}</small></strong>
-      </div>
-      <p v-if="unavailable" class="board-error" role="status">Рейтинг недоступен. Попробуй обновить позже.</p>
-      <ol v-if="board?.top.length" class="leader-list">
-        <li v-for="entry in board.top" :key="entry.pilot" :class="{ mine: entry.pilot === board.me?.pilot }">
-          <span class="position" :data-rank="entry.rank">{{ entry.rank }}</span>
-          <span class="pilot-name">
-            <span class="truncate" :title="entry.nickname || undefined">{{ entry.nickname || pilotName(entry.pilot) }}</span>
-            <small v-if="entry.pilot === board.me?.pilot">ты</small>
-          </span>
-          <b>{{ format(entry.ms) }}</b>
-        </li>
-      </ol>
-      <div v-else-if="!unavailable" class="no-scores">
-        <Flag :size="32" aria-hidden="true"/>
-        <p v-if="loading">Загружаем результаты…</p>
-        <template v-else>
-          <strong>Пока нет результатов</strong>
-          <p>Дождись, пока погаснут огни, и займи первое место.</p>
-        </template>
-      </div>
-    </aside>
+    <GameLeaderboard :board="board" :loading="loading" :busy="saving || racing" :unavailable="unavailable" @refresh="refresh" />
   </div>
 </template>
 
@@ -215,57 +180,8 @@ function onKey(event: KeyboardEvent) {
   .reaction-message { margin: .85rem auto; }
   .race-input-tip { display: none; }
 }
-.board {
-  display:flex; flex-direction:column;
-  border-left:1px solid #a9c9de29;
-  padding:1.25rem 1.15rem 1rem;
-  background:#0e1926;
-}
-.board-head { display:flex; align-items:center; gap:.6rem; color:var(--mint); }
-.board-head h3 { color:#f6f9fc; font-size:1.25rem; font-weight:750; letter-spacing:-.04em; }
-.board-head .icon-btn { margin-left:auto; margin-right:-.45rem; width:2rem; height:2rem; color:#a9bed0; }
-.board-head .icon-btn:hover { color:var(--mint); }
-.board-head button:disabled { opacity:.55; cursor:default; }
-.board-note, .board-error, .no-scores p { font-size:.82rem; color:#a5b8cb; line-height:1.5; }
-.board-note { margin:.25rem 0 1rem; }
-.board-error { color:#ffaaa6; margin-bottom:.5rem; }
-.my-place {
-  display:flex; justify-content:space-between; align-items:center;
-  padding:.7rem .8rem; margin-bottom:.65rem;
-  background:#53efbe10; border:1px solid #53efbe40; border-radius:.7rem;
-  font-size:.86rem; font-weight:600; color:var(--mint);
-}
-.my-place strong { font:700 1.15rem var(--font-mono); }
-.my-place small { font:500 .8rem var(--font-sans); color:#acccce; }
-.leader-list { font-size:.86rem; font-weight:550; }
-.leader-list li {
-  display:grid; gap:.5rem; align-items:center; grid-template-columns:1.85rem 1fr auto;
-  border-bottom:1px solid #a9c9de18; padding:.39rem .1rem;
-}
-.leader-list li:last-child { border:0; }
-.pilot-name { display:flex; min-width:0; align-items:center; gap:.2rem; }
-.leader-list .mine { color:var(--mint); }
-.leader-list small { font-size:.68rem; font-weight:700; text-transform:uppercase; padding-left:.2rem; }
-.leader-list b { font:500 .98rem var(--font-mono); white-space:nowrap; }
-.position {
-  display:grid; place-items:center; height:1.55rem; width:1.55rem;
-  font:600 .86rem var(--font-mono); color:#9bb0c3; border-radius:.4rem;
-}
-.position[data-rank="1"] { color:#ffda74; background:#ffda7420; }
-.position[data-rank="2"] { color:#d7ecff; background:#d7ecff1c; }
-.position[data-rank="3"] { color:#ffaf83; background:#ffaf831c; }
-.no-scores {
-  margin:auto; padding:1.5rem 0 2rem; max-width:14rem;
-  display:grid; justify-items:center; gap:.55rem; text-align:center;
-}
-.no-scores svg { color:var(--mint); margin-bottom:.5rem; }
-.no-scores strong { font-size:.97rem; }
 @media (max-width: 855px) {
   .race-body { grid-template-columns:minmax(0, 1fr); }
-  .board { border-left:0; border-top:1px solid #a9c9de29; padding:1rem 1.3rem; }
-  .no-scores { padding:.6rem 0 1rem; max-width:20rem; }
-  .no-scores svg { display:none; }
-  .board-note { margin-bottom:.7rem; }
   .race-stats { padding-block:1rem; }
 }
 </style>

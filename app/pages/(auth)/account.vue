@@ -1,16 +1,37 @@
 <script setup lang="ts">
 import { BadgeCheck, KeyRound, Pencil, ShieldCheck } from '@lucide/vue'
-import { useSession, errorText, type Profile } from '~/account'
+import { useSession, ApiError, errorText, type Profile } from '~/account'
 import AuthNickname from '~/components/auth/Nickname.vue'
 import { authPages } from '#shared/site'
 
 definePageMeta({ layout: 'auth' })
-const { account, api, setAccount } = useSession()
+const { account, api, setAccount, restore } = useSession()
 const editing = ref(false)
 const pending = ref(false)
 const error = ref('')
 const nickname = ref('')
 const field = ref<InstanceType<typeof AuthNickname>>()
+
+const available = computed(() => Date.parse(account.value?.nicknameChangeAvailableAt || ''))
+const now = ref(Date.now())
+const locked = computed(() => available.value > now.value)
+const nextDate = computed(() => new Date(available.value).toLocaleString('ru-RU', {
+  day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+}))
+watch(available, (until, _, onCleanup) => {
+  now.value = Date.now()
+  if (until > now.value) {
+    editing.value = false
+    // A calendar month can exceed the maximum delay supported by setTimeout.
+    const tick = () => {
+      now.value = Date.now()
+      if (until > now.value) timer = window.setTimeout(tick, Math.min(86400000, until - now.value))
+    }
+    let timer: number
+    tick()
+    onCleanup(() => window.clearTimeout(timer))
+  }
+}, { immediate: true })
 
 async function edit() {
   nickname.value = account.value?.nickname || ''
@@ -21,7 +42,7 @@ async function edit() {
 }
 
 async function save() {
-  if (pending.value || !field.value?.validate()) return
+  if (locked.value || pending.value || !field.value?.validate()) return
   const id = account.value?.id
   error.value = ''
   pending.value = true
@@ -32,6 +53,7 @@ async function save() {
       editing.value = false
     }
   } catch (e) {
+    if (e instanceof ApiError && e.code === 'NICKNAME_COOLDOWN') await restore()
     if (!field.value?.showConflict(e)) error.value = errorText(e)
   } finally {
     pending.value = false
@@ -52,7 +74,10 @@ watch(() => account.value?.id, () => { editing.value = false })
             <BadgeCheck class="text-accent" :size="17"/>
             {{ account.role === 'admin' ? 'Администратор' : 'Пользователь' }}
           </div>
-          <button v-if="!editing" class="auth-link mt-2 inline-flex items-center gap-1.5" @click="edit">
+          <p v-if="locked" role="status" class="mt-2 text-sm text-muted">
+            Никнейм можно изменить с <time :datetime="account.nicknameChangeAvailableAt || undefined">{{ nextDate }}</time>
+          </p>
+          <button v-else-if="!editing" class="auth-link mt-2 inline-flex items-center gap-1.5" @click="edit">
             <Pencil :size="15" aria-hidden="true"/>{{ account.nickname ? 'Изменить никнейм' : 'Добавить никнейм' }}
           </button>
         </div>
@@ -61,7 +86,7 @@ watch(() => account.value?.id, () => { editing.value = false })
         <AuthNickname v-model="nickname" ref="field" editing />
         <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
         <div class="grid grid-cols-2 gap-3">
-          <button class="btn primary" type="submit" :disabled="pending">Сохранить</button>
+          <button class="btn primary" type="submit" :disabled="pending || nickname.trim() === (account.nickname || '')">Сохранить</button>
           <button class="btn secondary" type="button" :disabled="pending" @click="editing = false">Отмена</button>
         </div>
       </form>

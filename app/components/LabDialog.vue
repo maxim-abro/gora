@@ -10,6 +10,7 @@ import HeroRgb from './hero-rgb/HeroRgb.vue'
 import SiteVersion from './SiteVersion.vue'
 
 const props = defineProps<{ project: Project | 'about' }>()
+const isMemory = computed(() => props.project !== 'about' && props.project.id === 'memory')
 const isStart = computed(() => props.project !== 'about' && props.project.id === 'start')
 const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
 defineEmits<{ close: [] }>()
@@ -34,7 +35,7 @@ onMounted(() => dialog.value?.showModal())
     ref="dialog"
     aria-labelledby="dialog-title"
     class="m-auto max-h-[90dvh] w-[min(34rem,92vw)] overscroll-contain rounded-2xl border border-white/15 bg-panel text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
-    :class="{ 'race-dialog': isStart, 'hero-dialog': isHero }"
+    :class="{ 'memory-dialog': isMemory, 'race-dialog': isStart, 'hero-dialog': isHero }"
     @close="$emit('close')"
     @pointerdown.capture="trackBackdrop"
     @pointerup.capture="trackBackdrop"
@@ -55,6 +56,7 @@ onMounted(() => dialog.value?.showModal())
         <button class="icon-btn -mr-2" aria-label="Закрыть" @click="dialog?.close()"><X :size="21" /></button>
       </header>
       <Reaction v-if="isStart" />
+      <Memory v-else-if="isMemory" />
       <HeroRgb v-else-if="isHero" />
       <div v-else class="space-y-5 p-5 leading-relaxed sm:p-7">
         <template v-if="project === 'about'">
@@ -65,7 +67,6 @@ onMounted(() => dialog.value?.showModal())
         </template>
         <Quiz v-else-if="project.id === 'cinema' || project.id === 'raid'" :mode="project.id" />
         <ColorMix v-else-if="project.id === 'color'" />
-        <Memory v-else-if="project.id === 'memory'" />
       </div>
     </div>
   </dialog>
@@ -88,6 +89,13 @@ onMounted(() => dialog.value?.showModal())
 @media (max-height: 560px) and (orientation: landscape) {
   .hero-dialog { width: min(96vw, 48rem); }
   .hero-dialog header { padding-block: .22rem; }
+}
+.memory-dialog {
+  width: min(94vw, 908px);
+  max-height: 94dvh;
+}
+@media (max-width: 855px) {
+  .memory-dialog { width: min(94vw, 34rem); }
 }
 .race-dialog {
   --mint: #53efbe;

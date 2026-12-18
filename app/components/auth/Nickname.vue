@@ -2,13 +2,10 @@
 import { UserRound } from '@lucide/vue'
 import { ApiError, errorText } from '~/account'
 
-const props = defineProps<{ editing?: boolean }>()
+defineProps<{ editing?: boolean }>()
 const value = defineModel<string>({ required: true })
 const input = ref<HTMLInputElement>()
 const taken = ref('')
-const hint = computed(() => props.editing
-  ? 'Никнейм виден в рейтинге Ф1. Оставь поле пустым, чтобы вернуть номер пилота.'
-  : 'Виден в рейтинге Ф1. От 3 до 20 символов.')
 const problem = computed(() => {
   const name = value.value.trim()
   if (!name) return ''
@@ -43,7 +40,7 @@ defineExpose({ validate, showConflict })
         :aria-invalid="!!problem" aria-describedby="nickname-hint" />
     </div>
     <small id="nickname-hint" aria-live="polite" :class="{ problem }">
-      {{ problem || hint }}
+      {{ problem || (editing ? 'Менять никнейм можно раз в месяц.' : 'Публичное имя, от 3 до 20 символов.') }}
     </small>
   </div>
 </template>
