@@ -1,0 +1,143 @@
+import type { Db } from './db';
+import { colorLimit, progress, type Stats } from './progress';
+
+type PlayerRow = Stats & {
+  publicId: string;
+  nickname: string | null;
+  bestStart: number | null;
+  bestMoves: number | null;
+  bestTime: number | null;
+  heroAccuracy: number | null;
+  colorAccuracy: number | null;
+};
+
+type Filter = { userId: string } | { publicId: string } | 'all';
+
+// One snapshot for a single account or the full field. Group each game separately
+// so joining a player's votes and race history never multiplies their XP.
+export async function playerStats(db: Db, filter: Filter) {
+  const target = filter === 'all' ? '' : 'userId' in filter ? 'AND id = $2' : 'AND public_id = $2';
+  const params =
+    filter === 'all'
+      ? [colorLimit]
+      : [colorLimit, 'userId' in filter ? filter.userId : filter.publicId];
+  const { rows } = await db.pool.query<PlayerRow>(
+    `WITH eligible AS (
+       SELECT id, public_id, nickname FROM users
+       WHERE verified_at IS NOT NULL AND blocked_at IS NULL ${target}
+     ), votes AS (
+       SELECT user_id, count(*)::int AS votes FROM choice_votes v JOIN eligible u ON u.id=v.user_id
+       GROUP BY user_id
+     ), authored AS (
+       SELECT author_id, count(*)::int AS published FROM choice_questions q JOIN eligible u ON u.id=q.author_id
+       WHERE reviewed_at IS NOT NULL AND status IN ('published','deleted') GROUP BY author_id
+     ), race AS (
+       SELECT user_id, count(*)::int AS starts, min(ms) AS best
+       FROM reaction_players p JOIN eligible u ON u.id=p.user_id JOIN reaction_results r ON r.player_id=p.id
+       GROUP BY user_id
+     ), memory AS (
+       SELECT DISTINCT ON (user_id) user_id, (count(*) OVER (PARTITION BY user_id))::int AS wins, moves, ms
+       FROM memory_players p JOIN eligible u ON u.id=p.user_id JOIN memory_results r ON r.player_id=p.id
+       ORDER BY user_id, moves, ms
+     ), rounds AS (
+       SELECT user_id,activity,item,played_on,best FROM activity_results r JOIN eligible u ON u.id=r.user_id
+     ), played AS (
+       SELECT user_id,
+         count(*) FILTER (WHERE activity IN ('raid','cinema'))::int AS quizzes,
+         count(DISTINCT activity) FILTER (WHERE activity IN ('raid','cinema'))::int AS tests,
+         bool_or(activity='cinema' AND best=3)::int AS perfect,
+         bool_or(activity='raid')::int AS raids,
+         count(*) FILTER (WHERE activity='hero')::int AS portraits,
+         count(DISTINCT item) FILTER (WHERE activity='hero')::int AS heroes,
+         max(best) FILTER (WHERE activity='hero') AS hero_best,
+         max(best) FILTER (WHERE activity='color') AS color_best
+       FROM rounds GROUP BY user_id
+     ), colors AS (
+       SELECT user_id, sum(credits)::int AS colors FROM (
+         SELECT user_id,least(count(*),$1::int) AS credits FROM rounds
+         WHERE activity='color' GROUP BY user_id,played_on
+       ) daily GROUP BY user_id
+     )
+     SELECT u.public_id AS "publicId", u.nickname,
+       coalesce(v.votes,0) AS votes, coalesce(a.published,0) AS published,
+       coalesce(r.starts,0) AS starts, coalesce(r.best<=250,false)::int AS fast, r.best AS "bestStart",
+       coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
+       m.moves AS "bestMoves", m.ms::float8 AS "bestTime",
+       coalesce(p.quizzes,0) AS quizzes, coalesce(p.tests,0) AS tests,
+       coalesce(p.perfect,0) AS perfect, coalesce(p.raids,0) AS raids,
+       coalesce(p.portraits,0) AS portraits, coalesce(p.heroes,0) AS heroes,
+       coalesce(p.hero_best>=900,false)::int AS accurate, p.hero_best::float8/10 AS "heroAccuracy",
+       coalesce(c.colors,0) AS colors, coalesce(p.color_best>=950,false)::int AS precise,
+       p.color_best::float8/10 AS "colorAccuracy"
+     FROM eligible u LEFT JOIN votes v ON v.user_id=u.id LEFT JOIN authored a ON a.author_id=u.id
+     LEFT JOIN race r ON r.user_id=u.id LEFT JOIN memory m ON m.user_id=u.id
+     LEFT JOIN played p ON p.user_id=u.id LEFT JOIN colors c ON c.user_id=u.id`,
+    params,
+  );
+  return rows;
+}
+
+export function publicPlayer(s: PlayerRow) {
+  const {
+    publicId,
+    nickname,
+    votes,
+    published,
+    starts,
+    bestStart,
+    wins,
+    bestMoves,
+    bestTime,
+    quizzes,
+    tests,
+    portraits,
+    heroes,
+    heroAccuracy,
+    colors,
+    colorAccuracy,
+  } = s;
+  return {
+    publicId,
+    nickname,
+    progress: progress(s),
+    stats: {
+      votes,
+      published,
+      starts,
+      bestStart,
+      wins,
+      bestMoves,
+      bestTime,
+      quizzes,
+      tests,
+      portraits,
+      heroes,
+      heroAccuracy,
+      colors,
+      colorAccuracy,
+    },
+  };
+}
+
+export function leaderboard(rows: PlayerRow[]) {
+  // Score with the same rules as /progress, including one-time bonuses.
+  const scored = rows
+    .map((row) => {
+      const { xp, level, achievements } = progress(row);
+      return {
+        publicId: row.publicId,
+        nickname: row.nickname,
+        xp,
+        level,
+        unlocked: achievements.filter((a) => a.unlocked).length,
+      };
+    })
+    .filter((p) => p.xp > 0);
+  scored.sort((a, b) => b.xp - a.xp || a.publicId.localeCompare(b.publicId));
+  let rank = 0;
+  const top = scored.slice(0, 10).map((entry, i) => {
+    if (i === 0 || scored[i - 1].xp !== entry.xp) rank = i + 1;
+    return { ...entry, rank };
+  });
+  return { players: scored.length, top };
+}

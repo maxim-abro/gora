@@ -43,8 +43,8 @@ export function levelAt(xp: number) {
 // results and guest histories joined to an account, without a second reward ledger.
 export function progress(s: Stats) {
   const sources = [
-    { label: 'Новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
-    { label: 'Персонаж в «Герое RGB»', count: s.portraits, xp: 10 },
+    { label: 'Ответ на новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
+    { label: 'Персонаж в игре «Угадай цвет»', count: s.portraits, xp: 10 },
     { label: 'Пройденный тест', count: s.quizzes, xp: 25 },
     { label: 'Оттенок в «Колбе RGB»', count: s.colors, xp: 5 },
     { label: 'Успешный старт Ф1', count: s.starts, xp: 5 },
@@ -119,7 +119,7 @@ export function progress(s: Stats) {
     badge(
       'heroes',
       'Полная палитра',
-      'Подбери цвет для 7 разных персонажей в «Герое RGB».',
+      'Подбери цвет для 7 разных персонажей в игре «Угадай цвет».',
       'hero-rgb',
       s.heroes,
       7,
@@ -128,7 +128,7 @@ export function progress(s: Stats) {
     badge(
       'portrait',
       'По памяти',
-      'Добейся точности 90% в «Герое RGB».',
+      'Добейся точности 90% в игре «Угадай цвет».',
       'hero-rgb',
       s.accurate,
       1,

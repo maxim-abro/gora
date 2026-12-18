@@ -3,7 +3,14 @@ import type { PoolClient } from 'pg';
 import { Db } from './db';
 import { resolvePlayer, type GamePlayer } from './game-player';
 
-type Entry = { pilot: string; nickname: string | null; ms: number; rank: number; players: number };
+type Entry = {
+  pilot: string;
+  nickname: string | null;
+  publicId: string | null;
+  ms: number;
+  rank: number;
+  players: number;
+};
 
 @Injectable()
 export class ReactionService {
@@ -69,9 +76,9 @@ export class ReactionService {
                 row_number() OVER (ORDER BY ms, recorded_at, player_id) AS pos
          FROM best
        )
-       SELECT r.player_id AS pilot, u.nickname, r.ms, r.rank, r.players FROM ranked r
+       SELECT r.player_id AS pilot, u.nickname, u.public_id AS "publicId", r.ms, r.rank, r.players FROM ranked r
        JOIN reaction_players p ON p.id=r.player_id
-       LEFT JOIN users u ON u.id=p.user_id
+       LEFT JOIN users u ON u.id=p.user_id AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL
        WHERE r.pos <= 10 OR r.player_id=$1 ORDER BY r.pos`,
       [id],
     );
@@ -90,7 +97,13 @@ export class ReactionService {
       players: rows[0]?.players ?? 0,
       top: rows
         .slice(0, 10)
-        .map(({ pilot, nickname, ms, rank }) => ({ pilot, nickname, ms, rank })),
+        .map(({ pilot, nickname, publicId, ms, rank }) => ({
+          pilot,
+          nickname,
+          ...(publicId ? { publicId } : {}),
+          ms,
+          rank,
+        })),
       me: mine
         ? { pilot: mine.pilot, nickname: mine.nickname, rank: mine.rank, best: mine.ms, recent }
         : null,

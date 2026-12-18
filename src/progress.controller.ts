@@ -1,10 +1,20 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, Max, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  isUUID,
+  Max,
+  Min,
+} from 'class-validator';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
-import { accuracy, colorLimit, heroes, progress, type Stats } from './progress';
+import { accuracy, heroes, progress } from './progress';
+import { leaderboard, playerStats, publicPlayer } from './player-stats';
 
 class QuizDto {
   @IsIn(['raid', 'cinema']) mode!: 'raid' | 'cinema';
@@ -88,36 +98,23 @@ export class ProgressController {
   }
 
   private async summary(userId: string) {
-    // A single snapshot keeps the level, sources and achievements consistent.
-    const { rows } = await this.db.pool.query<Stats>(
-      `WITH rounds AS (
-          SELECT played_on,activity,item,best FROM activity_results WHERE user_id=$1
-        )
-        SELECT
-          (SELECT count(*)::int FROM choice_votes WHERE user_id=$1) AS votes,
-          (SELECT count(*)::int FROM choice_questions WHERE author_id=$1
-             AND reviewed_at IS NOT NULL AND status IN ('published','deleted')) AS published,
-          race.*, memory.*,
-          (SELECT count(*)::int FROM rounds WHERE activity IN ('raid','cinema')) AS quizzes,
-          (SELECT count(DISTINCT activity)::int FROM rounds WHERE activity IN ('raid','cinema')) AS tests,
-          EXISTS(SELECT FROM rounds WHERE activity='cinema' AND best=3)::int AS perfect,
-          EXISTS(SELECT FROM rounds WHERE activity='raid')::int AS raids,
-          (SELECT count(*)::int FROM rounds WHERE activity='hero') AS portraits,
-          (SELECT count(DISTINCT item)::int FROM rounds WHERE activity='hero') AS heroes,
-          EXISTS(SELECT FROM rounds WHERE activity='hero' AND best>=900)::int AS accurate,
-          (SELECT coalesce(sum(credits),0)::int FROM (
-             SELECT least(count(*),$2::int) AS credits FROM rounds WHERE activity='color' GROUP BY played_on
-          ) daily) AS colors,
-          EXISTS(SELECT FROM rounds WHERE activity='color' AND best>=950)::int AS precise
-        FROM (
-          SELECT count(*)::int AS starts, coalesce(min(ms)<=250,false)::int AS fast
-          FROM reaction_players p JOIN reaction_results r ON p.id=r.player_id WHERE p.user_id=$1
-        ) race CROSS JOIN (
-          SELECT count(*)::int AS wins, coalesce(min(moves)<=14,false)::int AS efficient
-          FROM memory_players p JOIN memory_results r ON p.id=r.player_id WHERE p.user_id=$1
-        ) memory`,
-      [userId, colorLimit],
-    );
-    return progress(rows[0]);
+    const [player] = await playerStats(this.db, { userId });
+    if (!player) throw new NotFoundException();
+    return progress(player);
+  }
+
+  @Get('leaderboard')
+  @AccessLevel('public')
+  async top() {
+    return leaderboard(await playerStats(this.db, 'all'));
+  }
+
+  @Get('players/:publicId')
+  @AccessLevel('public')
+  async player(@Param('publicId') publicId: string) {
+    if (!isUUID(publicId, '4')) throw new NotFoundException();
+    const [row] = await playerStats(this.db, { publicId });
+    if (!row) throw new NotFoundException();
+    return publicPlayer(row);
   }
 }

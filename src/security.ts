@@ -26,6 +26,7 @@ export const matches = verify;
 export type Role = 'user' | 'admin';
 export interface User {
   id: string;
+  public_id: string;
   email: string;
   nickname: string | null;
   nickname_change_available_at: Date | null;
@@ -39,6 +40,7 @@ export interface Account extends User {
 }
 export const profile = (u: User) => ({
   id: u.id,
+  publicId: u.public_id,
   email: u.email,
   nickname: u.nickname,
   nicknameChangeAvailableAt: u.nickname_change_available_at,

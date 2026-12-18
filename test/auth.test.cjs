@@ -675,6 +675,11 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   const live = await api('/reaction/leaderboard', null, 200);
   assert.deepEqual(live.top[0], { ...better.top[0], nickname: 'Racer.007' });
   assert.equal((await stats(first, accessToken)).me.nickname, 'Racer.007');
+  const publicPath = '/progress/players/' + live.top[0].publicId;
+  const racer = await api(publicPath, null, 200);
+  assert.equal(racer.nickname, 'Racer.007');
+  assert.equal(racer.stats.bestStart, 105);
+  assert.notEqual(racer.publicId, user.id);
   const preserved = (await rename(' Racer.007 ', 200)).user;
   assert.ok(Date.parse(preserved.nicknameChangeAvailableAt) > Date.now() + 27 * 86400000);
   const early = await rename('', 409);
@@ -688,6 +693,7 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   assert.equal((await rename('', 200)).user.nickname, null);
   assert.equal((await rename('Another', 409)).message, 'NICKNAME_COOLDOWN');
   assert.deepEqual((await api('/reaction/leaderboard', null, 200)).top[0], better.top[0]);
+  assert.equal((await api(publicPath, null, 200)).nickname, null);
 });
 
 test('registration accepts optional nicknames, rejects invalid and duplicate names, and handles races', async () => {
@@ -864,7 +870,7 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
   const {
     rows: [user],
   } = await db.pool.query(
-    "INSERT INTO users(email, nickname,password_hash,verified_at) VALUES($1,'MemoryWinner',$2,now()) RETURNING id",
+    "INSERT INTO users(email, nickname,password_hash,verified_at) VALUES($1,'MemoryWinner',$2,now()) RETURNING id, public_id",
     [addr, await hashPassword(password)],
   );
   const member = await add(null, user.id);
@@ -899,9 +905,22 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
   assert.equal(leaderboard.me, null);
   assert.deepEqual(
     leaderboard.top.find((item) => item.player === member),
-    { player: member, rank: 2, nickname: 'MemoryWinner', moves: 8, ms: 76000 },
+    {
+      player: member,
+      rank: 2,
+      nickname: 'MemoryWinner',
+      publicId: user.public_id,
+      moves: 8,
+      ms: 76000,
+    },
   );
+  const visible = await api('/progress/players/' + user.public_id, null, 200);
+  assert.deepEqual(visible.progress, merged);
+  assert.equal(visible.stats.wins, 4);
+  assert.equal(visible.stats.bestMoves, 8);
+  assert.equal(visible.stats.bestTime, 76000);
   assert.equal(leaderboard.top[0].nickname, null);
+  assert.equal(leaderboard.top[0].publicId, undefined);
   assert.ok(!JSON.stringify(leaderboard).includes(addr));
 });
 
@@ -1016,4 +1035,59 @@ test('a vote, start, board, hero and shade each add XP once and combine across p
   assert.ok(earned(all).includes('explorer'));
   assert.equal(all.xp, all.sources.reduce((n, s) => n + s.xp * s.count, 0) + all.bonus);
   assert.deepEqual(await request(), all);
+});
+
+test('XP ranking has ten stable places, shared ranks, verified active players and no login fields', async () => {
+  const { rows } = await db.pool
+    .query(`INSERT INTO users(email,password_hash,verified_at,blocked_at,nickname)
+ SELECT 'top-'||i||'@example.org','disabled',CASE WHEN i!=14 THEN now() END,
+ CASE WHEN i=13 THEN now() END,CASE WHEN i<>11 THEN 'Leader.'||i END
+ FROM generate_series(1,14)i RETURNING id,public_id,email,nickname`);
+  for (const [i, player] of rows.entries()) {
+    await db.pool.query(
+      `WITH p AS (INSERT INTO reaction_players(user_id) VALUES($1) RETURNING id)
+     INSERT INTO reaction_results(attempt_id,player_id,ms)
+     SELECT gen_random_uuid(),id,400 FROM p CROSS JOIN generate_series(1,$2)`,
+      [player.id, 100 + (i === 10 ? 11 : i)],
+    );
+  }
+  const getTop = () => api('/progress/leaderboard', null, 200);
+  const { top, players } = await getTop();
+  assert.ok(players >= 12);
+  assert.equal(top.length, 10);
+  assert.deepEqual(top, (await getTop()).top);
+  assert.deepEqual(
+    top.map((x) => x.rank),
+    [1, 1, 3, 4, 5, 6, 7, 8, 9, 10],
+  );
+  assert.ok(top.some((x) => !x.nickname));
+  assert.equal(new Set(top.map((p) => p.publicId)).size, 10);
+  for (const [i, p] of top.entries()) {
+    assert.ok(!i || p.xp <= top[i - 1].xp);
+    const publicProfile = await api('/progress/players/' + p.publicId, null, 200);
+    assert.deepEqual(Object.keys(publicProfile).sort(), [
+      'nickname',
+      'progress',
+      'publicId',
+      'stats',
+    ]);
+    assert.equal(publicProfile.nickname, p.nickname);
+    assert.equal(publicProfile.progress.xp, p.xp);
+    assert.equal(publicProfile.progress.level, p.level);
+    assert.equal(publicProfile.progress.achievements.filter((a) => a.unlocked).length, p.unlocked);
+    assert.equal(publicProfile.stats.bestStart, 400);
+    assert.equal(publicProfile.stats.bestTime, null);
+    const data = JSON.stringify([p, publicProfile]);
+    assert.doesNotMatch(data, /email|password|blocked|sessions|@example|"role"|verifiedAt|userId/i);
+    assert.ok(!rows.some((row) => data.includes(row.id)));
+  }
+  for (const key of [
+    rows[12].public_id,
+    rows[13].public_id,
+    rows[0].id,
+    'not-a-uuid',
+    randomUUID(),
+  ]) {
+    await api('/progress/players/' + key, null, 404);
+  }
 });

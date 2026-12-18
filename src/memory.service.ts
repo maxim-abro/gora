@@ -7,7 +7,13 @@ import { resolvePlayer, type GamePlayer } from './game-player';
 export const CARD_COUNT = 16;
 type Round = { deck: number[]; matched: number[]; flips: number; last_index: number };
 type Score = { moves: number; ms: number };
-type Entry = Score & { player: string; nickname: string | null; rank: number; players: number };
+type Entry = Score & {
+  player: string;
+  nickname: string | null;
+  publicId: string | null;
+  rank: number;
+  players: number;
+};
 
 function shuffle() {
   const deck = Array.from({ length: CARD_COUNT }, (_, i) => i % (CARD_COUNT / 2));
@@ -102,9 +108,9 @@ export class MemoryService {
                 row_number() OVER (ORDER BY moves, ms, recorded_at, player_id) AS pos
          FROM best
        )
-       SELECT r.player_id AS player, u.nickname, r.moves, r.ms::float8 AS ms, r.rank, r.players
+       SELECT r.player_id AS player, u.nickname, u.public_id AS "publicId", r.moves, r.ms::float8 AS ms, r.rank, r.players
        FROM ranked r JOIN memory_players p ON p.id=r.player_id
-       LEFT JOIN users u ON u.id=p.user_id
+       LEFT JOIN users u ON u.id=p.user_id AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL
        WHERE r.pos<=10 OR r.player_id=$1 ORDER BY r.pos`,
       [id],
     );
@@ -113,7 +119,14 @@ export class MemoryService {
       players: rows[0]?.players ?? 0,
       top: rows
         .slice(0, 10)
-        .map(({ player, nickname, moves, ms, rank }) => ({ player, nickname, moves, ms, rank })),
+        .map(({ player, nickname, publicId, moves, ms, rank }) => ({
+          player,
+          nickname,
+          ...(publicId ? { publicId } : {}),
+          moves,
+          ms,
+          rank,
+        })),
       me: mine
         ? {
             player: mine.player,
