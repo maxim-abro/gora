@@ -1,0 +1,17 @@
+{
+  "name": "gora-digital-prod",
+  "version": "0.11.0",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@lucide/vue": "1.94.0",
+    "@vue/devtools-api": "8.2.1",
+    "devalue": "6.0.4",
+    "hookable": "6.1.2",
+    "nostics": "1.4.0",
+    "ufo": "1.6.4",
+    "unhead": "3.5.5",
+    "vue-bundle-renderer": "2.5.0",
+    "vue-router": "5.7.5"
+  }
+}
