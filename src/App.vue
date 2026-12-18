@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Heart, Menu, SquareTerminal, X } from '@lucide/vue'
+import { Heart, Menu, SquareTerminal, X, UserRound, ShieldCheck } from '@lucide/vue'
 import { projects } from './projects'
+import { account } from './account'
 import { favorites } from './favorites'
 import LabDialog from './components/LabDialog.vue'
 import ChoicesGame from './components/choices/ChoicesGame.vue'
@@ -61,6 +62,11 @@ function closeDialog() {
             <Heart :size="21" />
             <span v-if="favorites.length" class="favorite-count">{{ favorites.length }}</span>
           </RouterLink>
+          <RouterLink :to="account ? '/account' : '/login'" class="account-link"
+            :aria-label="account ? 'Мой аккаунт' : 'Войти'" @click="menuOpen = false">
+            <component :is="account?.role === 'admin' ? ShieldCheck : UserRound" :size="19" />
+            <span>{{ account ? 'Профиль' : 'Войти' }}</span>
+          </RouterLink>
           <button
             aria-controls="nav"
             :aria-label="menuOpen ? 'Закрыть меню' : 'Открыть меню'"
@@ -74,8 +80,8 @@ function closeDialog() {
       </div>
     </header>
 
-    <main class="flex-1" @click="menuOpen = false">
-      <RouterView />
+    <main class="flex-1" :class="{ 'account-main': route.meta.auth }" @click="menuOpen = false">
+      <RouterView :key="route.meta.auth ? route.path : undefined" />
     </main>
 
     <footer>
