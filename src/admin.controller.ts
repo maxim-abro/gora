@@ -23,7 +23,7 @@ interface Row extends User {
   sessions: number;
 }
 type Change = { action: 'role'; role: Role } | { action: 'block' | 'unblock' | 'revoke' };
-const columns = 'id,email,role,verified_at,temporary_until,blocked_at,created_at';
+const columns = 'id,email,nickname,role,verified_at,temporary_until,blocked_at,created_at';
 const adminProfile = (u: Row) => ({
   ...profile(u),
   createdAt: u.created_at,
@@ -52,7 +52,7 @@ export class AdminController {
       page.role ?? null,
       page.status ?? null,
     ];
-    const where = `WHERE strpos(email,$1)>0 AND ($2::text IS NULL OR role=$2)
+    const where = `WHERE (strpos(email,$1)>0 OR strpos(lower(nickname COLLATE "pg_unicode_fast"),$1)>0) AND ($2::text IS NULL OR role=$2)
    AND ($3::text IS NULL OR CASE WHEN blocked_at IS NOT NULL THEN 'blocked'
         WHEN verified_at IS NULL THEN 'pending' ELSE 'active' END=$3)`;
     const counts = await this.db.pool.query(

@@ -11,6 +11,7 @@ import type { Request, Response } from 'express';
 import {
   Controller,
   Get,
+  Patch,
   Post,
   HttpCode,
   Body,
@@ -21,7 +22,15 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { AccessLevel, Current } from './access';
 import { AuthService, Session } from './auth.service';
-import { EmailDto, RegisterDto, VerifyDto, CredentialsDto, ChangeDto, ResetDto } from './dto';
+import {
+  EmailDto,
+  NicknameDto,
+  RegisterDto,
+  VerifyDto,
+  CredentialsDto,
+  ChangeDto,
+  ResetDto,
+} from './dto';
 import { digest, profile } from './security';
 
 const Limit = (limit: number) => Throttle({ default: { ttl: 60000, limit } });
@@ -108,6 +117,12 @@ export class AuthController {
   @AccessLevel('account')
   me(@Current() s: Session) {
     return profile(s.user);
+  }
+  @Patch('nickname')
+  @AccessLevel('account')
+  @Limit(10)
+  setNickname(@Current() s: Session, @Body() dto: NicknameDto) {
+    return this.auth.setNickname(s, dto.nickname);
   }
   @Post('change-password')
   @HttpCode(200)

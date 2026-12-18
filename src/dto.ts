@@ -24,7 +24,11 @@ export class EmailDto {
 export class CredentialsDto extends EmailDto {
   @IsString() @Length(1, 128) password!: string;
 }
+export class NicknameDto {
+  @IsString() @MaxLength(64) nickname!: string;
+}
 export class RegisterDto extends EmailDto {
+  @ValidateIf((_, value) => value !== undefined) @IsString() @MaxLength(64) nickname?: string;
   @IsString() @Length(8, 128) password!: string;
 }
 class TokenDto {

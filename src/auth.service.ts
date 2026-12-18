@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   OnModuleDestroy,
@@ -24,7 +25,25 @@ import { ChangeDto, CredentialsDto, RegisterDto, ResetDto, VerifyDto } from './d
 const invalidLogin = () => new UnauthorizedException('INVALID_CREDENTIALS');
 const invalidLink = () => new BadRequestException('INVALID_OR_EXPIRED_LINK');
 const accepted = { accepted: true };
-const fields = 'id,email,role,verified_at,temporary_until,blocked_at';
+const fields = 'id,email,nickname,role,verified_at,temporary_until,blocked_at';
+function normalizeNickname(raw?: string) {
+  const value = raw?.trim();
+  if (!value) return null;
+  if (!/^[A-Za-zА-Яа-яЁё0-9._-]{3,20}$/.test(value) || !/[A-Za-zА-Яа-яЁё0-9]/.test(value))
+    throw new BadRequestException('INVALID_NICKNAME');
+  return value;
+}
+
+function handleNicknameConflict(error: unknown): never {
+  if (
+    error instanceof Error &&
+    'constraint' in error &&
+    error.constraint === 'users_nickname_unique'
+  )
+    throw new ConflictException('NICKNAME_TAKEN');
+  throw error;
+}
+
 export interface Session {
   user: User;
   key: Buffer;
@@ -57,16 +76,44 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     );
   }
   async register(dto: RegisterDto) {
+    const nickname = normalizeNickname(dto.nickname);
     const hash = await hashPassword(dto.password);
-    return this.requestMail(dto.email, 'verify', hash);
+    return this.requestMail(dto.email, 'verify', { hash, nickname }).catch(handleNicknameConflict);
   }
-  async requestMail(email: string, purpose: Purpose, registrationHash?: string) {
+  async setNickname({ user, key }: Session, raw: string) {
+    if (user.temporary_until) throw new ForbiddenException('PASSWORD_CHANGE_REQUIRED');
+    const result = await this.db.pool
+      .query<User>(
+        `UPDATE users SET nickname=$1 WHERE id=$2 AND blocked_at IS NULL
+       AND EXISTS (SELECT 1 FROM sessions WHERE user_id=$2 AND digest=$3 AND expires_at>now())
+       RETURNING ${fields}`,
+        [normalizeNickname(raw), user.id, key],
+      )
+      .catch(handleNicknameConflict);
+    if (!result.rowCount) throw new UnauthorizedException();
+    return { user: profile(result.rows[0]) };
+  }
+  async requestMail(
+    email: string,
+    purpose: Purpose,
+    registration?: { hash: string; nickname: string | null },
+  ) {
     const token = newToken();
     const send = await this.db.tx(async (c) => {
-      if (registrationHash) {
+      if (registration) {
+        // Report reserved names independently of whether the email already has an account.
+        // The unique index also covers concurrent registrations and profile changes.
+        if (registration.nickname) {
+          const taken = await c.query(
+            `SELECT 1 FROM users WHERE lower(nickname COLLATE "pg_unicode_fast")=$1
+             AND (verified_at IS NOT NULL OR email<>$2)`,
+            [registration.nickname.toLowerCase(), email],
+          );
+          if (taken.rowCount) throw new ConflictException('NICKNAME_TAKEN');
+        }
         await c.query(
           'INSERT INTO users(email,password_hash) VALUES($1,$2) ON CONFLICT(email) DO NOTHING',
-          [email, registrationHash],
+          [email, registration.hash],
         );
       }
       const user = (
@@ -83,11 +130,11 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         [user.id, purpose, digest(token), purpose === 'verify' ? '24 hours' : '30 minutes'],
       );
       if (!issued.rowCount) return false;
-      if (registrationHash)
-        await c.query('UPDATE users SET password_hash=$2,password_changed_at=now() WHERE id=$1', [
-          user.id,
-          registrationHash,
-        ]);
+      if (registration)
+        await c.query(
+          'UPDATE users SET password_hash=$2,nickname=$3,password_changed_at=now() WHERE id=$1',
+          [user.id, registration.hash, registration.nickname],
+        );
       return true;
     });
     // Don't reveal account existence through an SMTP round trip.

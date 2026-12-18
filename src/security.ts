@@ -27,6 +27,7 @@ export type Role = 'user' | 'admin';
 export interface User {
   id: string;
   email: string;
+  nickname: string | null;
   role: Role;
   verified_at: Date | null;
   temporary_until: Date | null;
@@ -38,6 +39,7 @@ export interface Account extends User {
 export const profile = (u: User) => ({
   id: u.id,
   email: u.email,
+  nickname: u.nickname,
   role: u.role,
   emailVerified: !!u.verified_at,
   mustChangePassword: !!u.temporary_until,

@@ -57,7 +57,8 @@ after(async () => {
 });
 async function api(url, body, expected, token, ip = '192.0.2.21') {
   const res = await fetch(base + url, {
-    method: body === null ? 'GET' : url.endsWith('/role') ? 'PATCH' : 'POST',
+    method:
+      body === null ? 'GET' : url.endsWith('/role') || url === '/auth/nickname' ? 'PATCH' : 'POST',
     body: body === null ? undefined : JSON.stringify(body),
     headers: {
       'content-type': 'application/json',
@@ -79,7 +80,11 @@ test('registration rejects role injection, sends a single verification link, req
   await api('/auth/register', { email, password, role: 'admin' }, 400);
   await api('/auth/register', { email, password: 'short' }, 400);
   assert.equal(messages.length, 0);
-  await api('/auth/register', { email: email.toUpperCase(), password }, 202);
+  await api(
+    '/auth/register',
+    { email: email.toUpperCase(), password, nickname: '  Гонщик.Ё_7  ' },
+    202,
+  );
   await api('/auth/resend-verification', { email }, 202);
   assert.equal(messages.length, 1);
   const { token, purpose, to } = messages[0];
@@ -97,11 +102,12 @@ test('registration rejects role injection, sends a single verification link, req
     ),
   );
   assert.deepEqual(responses.map((r) => r.status).sort(), [200, 400]);
-  await api('/auth/register', { email, password: newPassword }, 202);
+  await api('/auth/register', { email, password: newPassword, nickname: 'OtherName' }, 202);
   assert.equal(messages.length, 1);
   const { accessToken, user } = await login(email, password);
   assert.equal(user.role, 'user');
   assert.equal(user.password_hash, undefined);
+  assert.equal(user.nickname, 'Гонщик.Ё_7');
   assert.equal((await api('/auth/me', null, 200, accessToken)).email, email);
   await api('/admin/users', null, 403, accessToken);
   await api('/auth/logout', {}, 200, accessToken);
@@ -226,6 +232,8 @@ test('admin search, revoke, blocking and reactivation', async () => {
   );
   assert.equal(found.total, 1);
   assert.equal(found.items[0].email, email);
+  const byNickname = await api('/admin/users/search', { search: 'гОнЩиК.ё' }, 200, token);
+  assert.equal(byNickname.items[0].nickname, 'Гонщик.Ё_7');
   assert.ok(found.items[0].sessions >= 1);
   await api(path + '/revoke', {}, 200, token);
   await api('/auth/me', null, 401, user.accessToken);
@@ -602,7 +610,8 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
     publicBoard.top.map((e) => e.rank),
     [1, 2, 3, 3, 5, 6, 7, 8, 9, 10],
   );
-  assert.deepEqual(Object.keys(publicBoard.top[0]).sort(), ['ms', 'pilot', 'rank']);
+  assert.deepEqual(Object.keys(publicBoard.top[0]).sort(), ['ms', 'nickname', 'pilot', 'rank']);
+  assert.ok(publicBoard.top.every((e) => e.nickname === null));
   assert.equal((await stats(first)).me.rank, 12);
 
   const addr = 'racer@example.org';
@@ -648,4 +657,50 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   assert.equal(better.top[0].pilot, remote.me.pilot);
   assert.equal(better.players, 12);
   assert.equal((await stats(randomUUID(), accessToken)).me.best, 105);
+  assert.equal(better.top[0].nickname, null);
+  const rename = (nickname, code, key = accessToken) =>
+    api('/auth/nickname', { nickname }, code, key);
+  await rename('Nice.name', 401, null);
+  await rename('гоНщик.ё_7', 409);
+  await rename('bad name', 400);
+  assert.equal((await rename('  Racer.007  ', 200)).user.nickname, 'Racer.007');
+  assert.equal((await api('/auth/session', null, 200, accessToken)).user.nickname, 'Racer.007');
+  const live = await api('/reaction/leaderboard', null, 200);
+  assert.deepEqual(live.top[0], { ...better.top[0], nickname: 'Racer.007' });
+  assert.equal((await stats(first, accessToken)).me.nickname, 'Racer.007');
+  assert.equal((await rename('', 200)).user.nickname, null);
+  assert.deepEqual((await api('/reaction/leaderboard', null, 200)).top[0], better.top[0]);
+});
+
+test('registration accepts optional nicknames, rejects invalid and duplicate names, and handles races', async () => {
+  const register = (local, nickname, status, ip = '192.0.2.141') =>
+    api('/auth/register', { email: local + '@example.org', password, nickname }, status, null, ip);
+  const before = messages.length;
+  for (const nickname of ['ab', 'a'.repeat(21), '...', 'a@b', 'a b']) {
+    await register('invalid', nickname, 400);
+  }
+  const duplicate = await register('copy', 'гонщик.ё_7', 409, '192.0.2.142');
+  assert.equal(duplicate.message, 'NICKNAME_TAKEN');
+  assert.equal(messages.length, before);
+  await register('anonymous', undefined, 202, '192.0.2.142');
+  assert.equal(
+    (await db.pool.query("SELECT nickname FROM users WHERE email='anonymous@example.org'")).rows[0]
+      .nickname,
+    null,
+  );
+  const attempts = await Promise.all(
+    ['Speed-3', 'SPEED-3'].map((nickname, index) =>
+      fetch(base + '/auth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'X-Forwarded-For': '192.0.2.143' },
+        body: JSON.stringify({ email: 'speed' + index + '@example.org', password, nickname }),
+      }),
+    ),
+  );
+  assert.deepEqual(attempts.map((r) => r.status).sort(), [202, 409]);
+  assert.equal(messages.length, before + 2);
+  assert.equal(
+    (await db.pool.query("SELECT id FROM users WHERE email LIKE 'speed%@example.org'")).rowCount,
+    1,
+  );
 });
