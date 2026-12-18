@@ -1,0 +1,25 @@
+[Unit]
+Description=GORA API managed by PM2
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=forking
+User=gora-api
+Group=gora-api
+WorkingDirectory=/srv/gora-api
+Environment=HOME=/srv/gora-api
+Environment=PATH=/opt/gora-node/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PM2_HOME=/srv/gora-api/.pm2
+PIDFile=/srv/gora-api/.pm2/pm2.pid
+ExecStart=/srv/gora-api/runtime/node_modules/.bin/pm2 resurrect
+ExecReload=/srv/gora-api/runtime/node_modules/.bin/pm2 reload all
+ExecStop=/srv/gora-api/runtime/node_modules/.bin/pm2 kill
+Restart=on-failure
+RestartSec=5
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

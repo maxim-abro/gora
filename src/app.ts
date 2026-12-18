@@ -1,0 +1,96 @@
+import 'reflect-metadata';
+import {
+  Controller,
+  Get,
+  Module,
+  ValidationPipe,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { APP_GUARD, NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { Request, Response, NextFunction } from 'express';
+import helmet from 'helmet';
+import { AuthController } from './auth.controller';
+import { AdminController } from './admin.controller';
+import { PagesController } from './pages.controller';
+import { AuthService } from './auth.service';
+import { AccessLevel, AccessGuard } from './access';
+import { Db } from './db';
+import { Mailer } from './mail';
+import { origin, required } from './config';
+
+@Controller()
+@AccessLevel('public')
+class HealthController {
+  constructor(private readonly db: Db) {}
+  @Get('health')
+  async health() {
+    try {
+      await this.db.pool.query('SELECT 1 FROM users LIMIT 0');
+      return { status: 'ok' };
+    } catch {
+      throw new ServiceUnavailableException();
+    }
+  }
+  @Get()
+  index() {
+    return { service: 'GORA API', health: '/health' };
+  }
+}
+
+@Module({
+  imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])],
+  controllers: [AuthController, AdminController, HealthController, PagesController],
+  providers: [
+    Db,
+    AuthService,
+    Mailer,
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AccessGuard },
+  ],
+})
+export class AppModule {}
+
+export async function createApp() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+    logger: ['error', 'warn', 'log'],
+  });
+  app.set('trust proxy', 'loopback');
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'none'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'"],
+          connectSrc: ["'self'"],
+          frameAncestors: ["'none'"],
+          formAction: ["'none'"],
+          baseUri: ["'none'"],
+        },
+      },
+    }),
+  );
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+  app.enableCors({
+    origin: required('WEB_ORIGINS').split(',').map(origin),
+    methods: ['GET', 'POST', 'PATCH'],
+    allowedHeaders: ['Authorization', 'Content-Type'],
+  });
+  app.useBodyParser('json', { limit: '12kb' });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+      validationError: { target: false, value: false },
+      disableErrorMessages: true,
+    }),
+  );
+  return app;
+}
