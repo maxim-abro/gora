@@ -483,7 +483,10 @@ test('catalog retains original pairs, moderation is restricted and suggestions s
   await questionApi('POST', '/choices/suggestions', user, 400, { ...pair, status: 'published' });
   await questionApi('POST', '/choices/suggestions', user, 400, { ...pair, right: '   ' });
   await questionApi('POST', '/admin/choices', admin, 400, { left: 'Test', right: 'test ' });
+  const getProgress = () => api('/progress', null, 200, user);
+  const beforeSuggestion = await getProgress();
   const pending = await questionApi('POST', '/choices/suggestions', user, 201, pair);
+  assert.deepEqual(await getProgress(), beforeSuggestion);
   assert.equal(pending.status, 'pending');
   assert.equal((await catalog()).length, 20);
   assert.equal((await dashboard(admin)).find((q) => q.id === pending.id).author, email);
@@ -497,6 +500,9 @@ test('catalog retains original pairs, moderation is restricted and suggestions s
   const edit = { ...pair, right: 'Слышать мысли', version: pending.version };
   await questionApi('POST', path + '/approve', user, 403, edit);
   await questionApi('POST', path + '/approve', admin, 200, edit);
+  const published = await getProgress();
+  assert.equal(published.xp, beforeSuggestion.xp + 40 + 30);
+  assert.ok(published.achievements.some((a) => a.id === 'author' && a.unlocked));
   await questionApi('POST', path + '/reject', admin, 409, { version: 1 });
   const added = (await catalog()).find((q) => q.id === pending.id);
   assert.equal(added.options[1].text, edit.right);
@@ -510,6 +516,7 @@ test('catalog retains original pairs, moderation is restricted and suggestions s
     right: 'Летать',
   });
   await questionApi('POST', '/admin/choices/' + another.id + '/reject', admin, 200, { version: 1 });
+  assert.deepEqual(await getProgress(), published);
   assert.equal(
     (await catalog()).some((q) => q.id === another.id),
     false,
@@ -876,6 +883,9 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
     body: JSON.stringify({ email: addr, password }),
   });
   assert.equal(loginWeb.status, 200);
+  const merged = await api('/progress', null, 200, accessToken);
+  assert.equal(merged.xp, 4 * 30 + 15 + 15 + 40);
+  assert.equal(merged.achievements.find((a) => a.id === 'sharp').unlocked, true);
   const joined = await stats(randomUUID(), accessToken);
   assert.equal(joined.players, 12);
   assert.deepEqual(joined.me, {
@@ -893,4 +903,117 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
   );
   assert.equal(leaderboard.top[0].nickname, null);
   assert.ok(!JSON.stringify(leaderboard).includes(addr));
+});
+
+test('level boundaries keep excess XP and have no level cap', () => {
+  const { levelAt } = require('../dist/progress');
+  let floor = 0;
+  for (let level = 1; level <= 100; level++) {
+    const next = floor + 50 * (level + 1);
+    for (const xp of [floor, next - 1]) assert.deepEqual(levelAt(xp), { level, xp, floor, next });
+    floor = next;
+  }
+});
+
+async function playerForProgress(addr, ip) {
+  const {
+    rows: [user],
+  } = await db.pool.query(
+    'INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now()) RETURNING id',
+    [addr, await hashPassword(password)],
+  );
+  const { accessToken } = await api('/auth/login', { email: addr, password }, 200, null, ip);
+  return {
+    id: user.id,
+    request: (route = '', body = null, status = 200) =>
+      api('/progress' + route, body, status, accessToken, ip),
+    accessToken,
+  };
+}
+const earned = (p) => p.achievements.filter((a) => a.unlocked).map((a) => a.id);
+
+test('progress is private, validates submissions and daily retries only improve skills', async () => {
+  const { request, id } = await playerForProgress('badges@example.org', '192.0.2.180');
+  const empty = await request();
+  assert.equal(empty.xp, 0);
+  assert.equal(empty.level, 1);
+  assert.deepEqual(earned(empty), []);
+  const quiz = { mode: 'cinema', answers: [0, 0, 0] };
+  await api('/progress', null, 401);
+  await api('/progress/quiz', quiz, 401);
+  await request('/quiz', { ...quiz, xp: 999 }, 400);
+  await request('/quiz', { ...quiz, userId: id }, 400);
+  await request('/quiz', { ...quiz, mode: 'memory' }, 400);
+  await request('/quiz', { ...quiz, answers: [1] }, 400);
+  await request('/quiz', { ...quiz, answers: [-1, 1, 2] }, 400);
+  await request('/hero', { hero: 'unknown', mix: [1, 2, 3] }, 400);
+  await request('/hero', { hero: 'mario', mix: [1, 2, 256] }, 400);
+  await request('/color', { goal: [0, 0, 1.5], mix: [1, 2, 3] }, 400);
+  await request('/color', { goal: [1, 2, 3], mix: [] }, 400);
+  const retries = await Promise.all([request('/quiz', quiz), request('/quiz', quiz)]);
+  for (const p of retries) {
+    assert.equal(p.xp, 40);
+    assert.deepEqual(earned(p), ['first']);
+  }
+  const perfect = await request('/quiz', { ...quiz, answers: [1, 0, 2] });
+  assert.equal(perfect.xp, 65);
+  assert.deepEqual(earned(perfect), ['first', 'cinema']);
+  assert.deepEqual(await request('/quiz', quiz), perfect);
+  const raid = await request('/quiz', { mode: 'raid', answers: [0, 1, 2] });
+  assert.equal(raid.level, 2);
+  assert.equal(raid.xp, 130);
+  assert.deepEqual(earned(raid), ['first', 'cinema', 'raid', 'tests']);
+  await db.pool.query('UPDATE activity_results SET played_on=played_on-1 WHERE user_id=$1', [id]);
+  const later = await request('/quiz', quiz);
+  assert.equal(later.xp, 155);
+  assert.equal(later.bonus, raid.bonus);
+  assert.deepEqual(await request(), later);
+});
+
+test('a vote, start, board, hero and shade each add XP once and combine across projects', async () => {
+  const ip = '192.0.2.181';
+  const { request, id, accessToken } = await playerForProgress('gamer@example.org', ip);
+  assert.equal((await request()).xp, 0);
+  const vote = { browserId: randomUUID(), questionId: 'limbs', optionId: 'arms' };
+  await api('/choices/vote', vote, 200, accessToken, ip);
+  await api('/choices/vote', { ...vote, browserId: randomUUID() }, 200, accessToken, ip);
+  const first = await request();
+  assert.equal(first.xp, 20);
+  assert.equal(first.achievements.find((a) => a.id === 'choice').value, 1);
+  await db.pool.query(
+    `WITH p AS (INSERT INTO reaction_players(user_id) VALUES ($1) RETURNING id)
+    INSERT INTO reaction_results(attempt_id,player_id,ms) SELECT gen_random_uuid(),id,250 FROM p`,
+    [id],
+  );
+  await db.pool.query(
+    `WITH p AS (INSERT INTO memory_players(user_id) VALUES ($1) RETURNING id)
+    INSERT INTO memory_results(attempt_id,player_id,moves,ms) SELECT gen_random_uuid(),id,14,12345 FROM p`,
+    [id],
+  );
+  const history = await request();
+  assert.equal(history.xp, 20 + 5 + 25 + 30 + 15 + 40);
+  assert.deepEqual(earned(history), ['first', 'reaction', 'memory', 'sharp']);
+  const hero = { hero: 'mario', mix: [0, 0, 0] };
+  const one = await request('/hero', hero);
+  assert.equal(one.xp, history.xp + 10);
+  assert.deepEqual(await request('/hero', hero), one);
+  assert.equal((await request('/hero', { ...hero, mix: [27, 86, 214] })).xp, one.xp + 25);
+  for (const key of ['crash', 'scorpion', 'rayman', 'baron', 'jimmy', 'kratos'])
+    await request('/hero', { ...hero, hero: key });
+  const full = await request();
+  assert.equal(full.xp, history.xp + 70 + 25 + 40);
+  assert.ok(earned(full).includes('heroes'));
+  const shade = { goal: [0, 0, 0], mix: [0, 0, 0] };
+  const start = await request('/color', shade);
+  assert.equal(start.xp, full.xp + 5 + 25);
+  assert.deepEqual(await request('/color', shade), start);
+  for (let i = 1; i < 10; i++) await request('/color', { ...shade, goal: [0, 0, i] });
+  const ten = await request();
+  assert.equal(ten.xp, start.xp + 45 + 25);
+  assert.deepEqual(await request('/color', { ...shade, goal: [0, 0, 22] }), ten);
+  await request('/quiz', { mode: 'cinema', answers: [0, 0, 0] });
+  const all = await request('/quiz', { mode: 'raid', answers: [0, 0, 0] });
+  assert.ok(earned(all).includes('explorer'));
+  assert.equal(all.xp, all.sources.reduce((n, s) => n + s.xp * s.count, 0) + all.bonus);
+  assert.deepEqual(await request(), all);
 });

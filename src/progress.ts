@@ -1,0 +1,180 @@
+export const heroes = {
+  mario: [27, 86, 214],
+  crash: [12, 107, 149],
+  scorpion: [125, 96, 35],
+  rayman: [69, 44, 73],
+  baron: [151, 3, 2],
+  jimmy: [34, 35, 59],
+  kratos: [121, 78, 75],
+};
+
+export function accuracy(goal: number[], mix: number[]) {
+  const diff = goal.reduce((sum, channel, i) => sum + Math.abs(channel - mix[i]), 0);
+  return Math.round(((765 - diff) * 1000) / 765);
+}
+
+export const colorLimit = 10;
+export type Stats = {
+  votes: number;
+  published: number;
+  starts: number;
+  fast: number;
+  wins: number;
+  efficient: number;
+  quizzes: number;
+  tests: number;
+  perfect: number;
+  raids: number;
+  portraits: number;
+  heroes: number;
+  accurate: number;
+  colors: number;
+  precise: number;
+};
+
+// Level 1 starts at 0 XP. Each following step costs 50 more than the last.
+export function levelAt(xp: number) {
+  const level = 1 + Math.floor((Math.sqrt(9 + (4 * xp) / 25) - 3) / 2);
+  const floor = 25 * (level - 1) * (level + 2);
+  return { level, xp, floor, next: floor + 50 * (level + 1) };
+}
+
+// Derive bonuses once per milestone from permanent scores. This also covers old
+// results and guest histories joined to an account, without a second reward ledger.
+export function progress(s: Stats) {
+  const sources = [
+    { label: 'Новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
+    { label: 'Персонаж в «Герое RGB»', count: s.portraits, xp: 10 },
+    { label: 'Пройденный тест', count: s.quizzes, xp: 25 },
+    { label: 'Оттенок в «Колбе RGB»', count: s.colors, xp: 5 },
+    { label: 'Успешный старт Ф1', count: s.starts, xp: 5 },
+    { label: 'Победа в «Пиксельной памяти»', count: s.wins, xp: 30 },
+    { label: 'Одобренный вопрос', count: s.published, xp: 40 },
+  ];
+  const games = [s.votes, s.portraits, s.colors, s.starts, s.wins].filter(Boolean).length;
+  const badge = (
+    id: string,
+    title: string,
+    description: string,
+    project: string,
+    value: number,
+    target = 1,
+    bonus = 15,
+  ) => ({
+    id,
+    title,
+    description,
+    project,
+    value: Math.min(value, target),
+    target,
+    bonus,
+    unlocked: value >= target,
+  });
+  const achievements = [
+    badge(
+      'first',
+      'Первый шаг',
+      'Заверши раунд любой игры или пройди тест.',
+      'games',
+      games + s.quizzes,
+    ),
+    badge(
+      'choice',
+      'Есть мнение',
+      'Ответь на 10 разных вопросов в «Сложных выборах».',
+      'choices',
+      s.votes,
+      10,
+      25,
+    ),
+    badge(
+      'decisive',
+      'Без колебаний',
+      'Сделай выбор в 20 разных вопросах.',
+      'choices',
+      s.votes,
+      20,
+      50,
+    ),
+    badge(
+      'author',
+      'Автор дилеммы',
+      'Предложи вопрос, который пройдёт модерацию.',
+      'choices',
+      s.published,
+      1,
+      30,
+    ),
+    badge(
+      'cinema',
+      'Кинокритик',
+      'Угадай все три фильма за один тест.',
+      'cinema',
+      s.perfect,
+      1,
+      25,
+    ),
+    badge('raid', 'Готов к рейду', 'Узнай свою роль в рейде.', 'raid', s.raids),
+    badge('tests', 'Любознательный', 'Пройди оба теста.', 'tests', s.tests, 2, 25),
+    badge(
+      'heroes',
+      'Полная палитра',
+      'Подбери цвет для 7 разных персонажей в «Герое RGB».',
+      'hero-rgb',
+      s.heroes,
+      7,
+      40,
+    ),
+    badge(
+      'portrait',
+      'По памяти',
+      'Добейся точности 90% в «Герое RGB».',
+      'hero-rgb',
+      s.accurate,
+      1,
+      25,
+    ),
+    badge(
+      'color',
+      'Глаз-алмаз',
+      'Попади в оттенок с точностью 95% в «Колбе RGB».',
+      'color',
+      s.precise,
+      1,
+      25,
+    ),
+    badge('mix', 'Алхимик', 'Собери 10 оттенков в «Колбе RGB».', 'color', s.colors, 10, 25),
+    badge('reaction', 'Молния', 'Стартуй в Ф1 за 250 мс или быстрее.', 'start', s.fast, 1, 25),
+    badge(
+      'racer',
+      'Завсегдатай трассы',
+      'Сделай 10 успешных стартов в Ф1.',
+      'start',
+      s.starts,
+      10,
+      30,
+    ),
+    badge('memory', 'Пара за парой', 'Найди все пары в «Пиксельной памяти».', 'memory', s.wins),
+    badge(
+      'sharp',
+      'Фотопамять',
+      'Найди все пары за 14 ходов или меньше.',
+      'memory',
+      s.efficient,
+      1,
+      40,
+    ),
+    badge(
+      'explorer',
+      'Вся лаборатория',
+      'Сыграй во все пять мини-игр и пройди оба теста.',
+      'games',
+      games + s.tests,
+      7,
+      75,
+    ),
+  ];
+  const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
+  const bonus = achievements.reduce((sum, item) => sum + (item.unlocked ? item.bonus : 0), 0);
+  return { ...levelAt(base + bonus), sources, achievements, bonus, colorLimit };
+}

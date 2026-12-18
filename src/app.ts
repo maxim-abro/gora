@@ -17,6 +17,7 @@ import {
   QuestionsController,
   AdminQuestionsController,
 } from './questions.controller';
+import { ProgressController } from './progress.controller';
 import { MemoryController } from './memory.controller';
 import { MemoryService } from './memory.service';
 import { ReactionService } from './reaction.service';
@@ -57,6 +58,7 @@ class HealthController {
     ChoicesController,
     ReactionController,
     MemoryController,
+    ProgressController,
     QuestionsController,
     AdminQuestionsController,
     AdminController,
