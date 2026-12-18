@@ -4,6 +4,7 @@ export type Role = 'admin' | 'user'
 export type Profile = {
   id: string
   email: string
+  nickname: string | null
   role: Role
   emailVerified: boolean
   mustChangePassword: boolean
@@ -20,6 +21,8 @@ export function errorText(e: unknown) {
   if (e.status === 429) return 'Слишком много попыток. Попробуй через минуту.'
   if (e.status >= 500) return 'Сервер временно недоступен. Попробуй ещё раз чуть позже.'
   switch (e.code) {
+    case 'NICKNAME_TAKEN': return 'Этот никнейм уже занят. Выбери другой.'
+    case 'INVALID_NICKNAME': return 'Проверь длину никнейма и допустимые символы.'
     case 'INVALID_PAIR': return 'Введи два разных варианта ответа.'
     case 'DUPLICATE_PAIR': return 'Такая пара уже есть. Измени хотя бы один вариант.'
     case 'QUESTION_CHANGED': return 'Вопрос уже изменён. Обнови список и попробуй снова.'

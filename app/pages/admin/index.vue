@@ -118,7 +118,7 @@ async function apply() {
     <div class="member-filters">
       <label class="search-box">
         <Search :size="19" aria-hidden="true"/>
-        <input v-model="search" placeholder="Поиск по почте" type="search" aria-label="Поиск по почте" maxlength="254" autocomplete="off" />
+        <input v-model="search" placeholder="Почта или никнейм" type="search" aria-label="Почта или никнейм" maxlength="254" autocomplete="off" />
       </label>
       <select v-model="role" aria-label="Роль">
         <option value="">Все роли</option><option value="admin">Администраторы</option><option value="user">Пользователи</option>
@@ -145,9 +145,10 @@ async function apply() {
           <tr v-for="user in data.items" :key="user.id">
             <td class="member-name">
               <div class="flex min-w-0 items-center gap-3">
-                <span class="avatar" :class="{staff:user.role==='admin'}">{{ user.email[0].toUpperCase() }}</span>
+                <span class="avatar" :class="{staff:user.role==='admin'}">{{ (user.nickname || user.email)[0].toUpperCase() }}</span>
                 <div class="min-w-0 font-semibold [overflow-wrap:anywhere]">
-                  {{ user.email }}
+                  <div v-if="user.nickname">{{ user.nickname }}</div>
+                  <div :class="{ 'text-sm font-medium text-muted': user.nickname }">{{ user.email }}</div>
                   <div class="mt-1 text-xs font-medium text-muted" v-if="user.id===account.id">Твой аккаунт</div>
                 </div>
               </div>

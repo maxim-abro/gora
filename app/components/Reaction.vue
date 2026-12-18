@@ -80,7 +80,10 @@ function onKey(event: KeyboardEvent) {
       <ol v-if="board?.top.length" class="leader-list">
         <li v-for="entry in board.top" :key="entry.pilot" :class="{ mine: entry.pilot === board.me?.pilot }">
           <span class="position" :data-rank="entry.rank">{{ entry.rank }}</span>
-          <span>{{ pilotName(entry.pilot) }} <small v-if="entry.pilot === board.me?.pilot">ты</small></span>
+          <span class="pilot-name">
+            <span class="truncate" :title="entry.nickname || undefined">{{ entry.nickname || pilotName(entry.pilot) }}</span>
+            <small v-if="entry.pilot === board.me?.pilot">ты</small>
+          </span>
           <b>{{ format(entry.ms) }}</b>
         </li>
       </ol>
@@ -240,6 +243,7 @@ function onKey(event: KeyboardEvent) {
   border-bottom:1px solid #a9c9de18; padding:.39rem .1rem;
 }
 .leader-list li:last-child { border:0; }
+.pilot-name { display:flex; min-width:0; align-items:center; gap:.2rem; }
 .leader-list .mine { color:var(--mint); }
 .leader-list small { font-size:.68rem; font-weight:700; text-transform:uppercase; padding-left:.2rem; }
 .leader-list b { font:500 .98rem var(--font-mono); white-space:nowrap; }

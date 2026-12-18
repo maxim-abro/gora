@@ -1,11 +1,12 @@
 import { useSession, ApiError } from '~/account'
 import { getBrowserId } from '~/gameBrowser'
 
-type Entry = { pilot: string; rank: number; ms: number }
+type Pilot = { pilot: string; nickname: string | null; rank: number }
+type Entry = Pilot & { ms: number }
 export type Standings = {
   players: number
   top: Entry[]
-  me: { pilot: string; rank: number; best: number; recent: number[] } | null
+  me: (Pilot & { best: number; recent: number[] }) | null
 }
 type Signal = { attemptId: string; browserId: string }
 type Phase = 'ready' | 'waiting' | 'go' | 'early' | 'timeout' | 'result'

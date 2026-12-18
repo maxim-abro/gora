@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { ArrowRight, LoaderCircle, Mail } from '@lucide/vue'
 import { useSession, ApiError, errorText } from '~/account'
+import AuthNickname from './Nickname.vue'
 import { passwordProblem } from '~/password'
 
 type Letter = 'verify' | 'reset'
-type Fields = { email: string; current: string; password: string }
+type Fields = { email: string; nickname: string; current: string; password: string }
 const props = defineProps<{
   title: string
   submitTitle: string
   emailField?: boolean
+  nicknameField?: boolean
   currentLabel?: string
   newLabel?: string
   recover?: boolean
@@ -19,6 +21,8 @@ const props = defineProps<{
 }>()
 const { account, api, emailHint } = useSession()
 const email = ref(emailHint.value)
+const nickname = ref('')
+const nicknameInput = ref<InstanceType<typeof AuthNickname>>()
 const current = ref('')
 const password = ref('')
 const repeat = ref('')
@@ -63,6 +67,7 @@ async function submit() {
       }
       return
     }
+    if (nicknameInput.value && !nicknameInput.value.validate()) return
     if (props.newLabel) {
       const problem = passwordProblem(password.value)
       if (problem || password.value !== repeat.value) {
@@ -70,10 +75,10 @@ async function submit() {
         return
       }
     }
-    const sent = await props.action({ email: address, current: current.value, password: password.value })
+    const sent = await props.action({ email: address, nickname: nickname.value.trim(), current: current.value, password: password.value })
     if (active && sent) showSent(sent)
   } catch (e) {
-    if (!active) return
+    if (!active || nicknameInput.value?.showConflict(e)) return
     if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') {
       showSent('verify', false)
       info.value = 'Чтобы войти, сначала подтверди адрес электронной почты.'
@@ -108,6 +113,7 @@ async function submit() {
           </div>
         </div>
         <input v-else-if="currentLabel && account" hidden readonly type="text" autocomplete="username" :value="account?.email"/>
+        <AuthNickname v-if="nicknameField" v-model="nickname" ref="nicknameInput" />
         <div v-if="currentLabel" class="relative">
           <PasswordInput id="current" v-model="current" :label="currentLabel"/>
           <NuxtLink v-if="recover" to="/forgot-password" class="forgot-link auth-link"

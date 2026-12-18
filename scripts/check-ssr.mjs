@@ -50,6 +50,7 @@ for (const path of [...paths, ...privatePages]) {
   if (privatePages.includes(path)) {
     assert.match(html, /<meta name="robots" content="noindex/)
     assert.equal(response.headers.get('x-robots-tag'), 'noindex')
+    if (path === '/register') assert.match(html, /name="nickname"/)
     if (path !== '/favorites') assert.match(response.headers.get('cache-control'), /no-store/)
     continue
   }
@@ -60,6 +61,8 @@ for (const path of [...paths, ...privatePages]) {
   const image = new URL(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1])
   assert.equal(image.origin, origin)
   images.add(image.pathname)
+  // The memory deck reuses all catalog covers, including multi-image artwork.
+  for (const [, src] of html.matchAll(/<img\b[^>]* src="(\/art\/[^"]+)"/g)) images.add(src)
   const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)?.[1])
   assert.ok(schema['@graph'].some(item => item.url === origin + path && item.description))
   for (const [, href] of html.matchAll(/<a\b[^>]* href="(\/[^"?#]*)"/g)) links.add(href)

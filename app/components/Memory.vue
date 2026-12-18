@@ -47,7 +47,10 @@ onUnmounted(() => window.clearTimeout(timer))
 
 <template>
   <p role="status">
-    {{ matched.length === deck.length ? 'Все пары найдены!' : 'Найди шесть пар одинаковых картинок.' }} Ходов — {{ moves }}
+    <template v-if="matched.length === deck.length">Все пары найдены!</template>
+    <template v-else-if="!moves">Найди {{ deck.length / 2 }} пар одинаковых картинок.</template>
+    <template v-else>Найдено пар — {{ matched.length / 2 }} из {{ deck.length / 2 }}.</template>
+    Ходов — {{ moves }}
   </p>
   <div class="grid grid-cols-4 gap-2">
     <button
@@ -58,7 +61,7 @@ onUnmounted(() => window.clearTimeout(timer))
       :disabled="visible(i)"
       @click="reveal(i)"
     >
-      <img v-if="visible(i)" class="h-full w-full object-cover" :src="'/art/' + card.id + '.webp'" alt="" />
+      <ProjectCover v-if="visible(i)" :project="card" />
       <span v-else>?</span>
     </button>
   </div>
