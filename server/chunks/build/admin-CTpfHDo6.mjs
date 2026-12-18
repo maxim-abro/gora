@@ -2,7 +2,7 @@ import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-4I551y51.mjs'
 import { u as useSession, D as nuxt_layout_default } from '../virtual/entry.mjs';
 import { ArrowLeft, Users, Split } from '@lucide/vue';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { P as useSSRContext, q as defineComponent, g as ssrRenderComponent, y as withCtx, u as unref, j as createVNode, W as createTextVNode, ad as ssrRenderSlot, Z as openBlock, _ as createBlock, ae as renderSlot, w as mergeProps } from '../_/vue.mjs';
+import { P as useSSRContext, q as defineComponent, g as ssrRenderComponent, y as withCtx, u as unref, j as createVNode, W as createTextVNode, ae as ssrRenderSlot, _ as openBlock, $ as createBlock, af as renderSlot, w as mergeProps } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

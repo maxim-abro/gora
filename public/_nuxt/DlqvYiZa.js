@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import"./BoIGozAS.js";import{Z as e,it as t,pt as n}from"#entry";import{t as r}from"./7zWUqsja.js";var i=t({__name:`[project]`,setup(t){return(t,i)=>(n(),e(r,{section:`favorites`}))}});export{i as default};

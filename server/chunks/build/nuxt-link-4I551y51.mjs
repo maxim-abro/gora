@@ -1,6 +1,6 @@
 import { f as useRouter, n as encodeRoutePath, s as sanitizeAnchorHref, o as parseQuery, q as isAbsoluteHref, r as hashMode, w as navigateTo, k as useNuxtApp, b as useRuntimeConfig, x as resolveRouteObject, y as isRootedPath, z as nuxtLinkDefaults } from '../virtual/entry.mjs';
 import { m as joinURL, K as hasProtocol, L as withTrailingSlash, M as withoutTrailingSlash } from '../nitro/nitro.mjs';
-import { g as ssrRenderComponent, v as ssrRenderAttrs, h as renderVNode, C as h, A as getCurrentInstance, q as defineComponent, a7 as resolveComponent, a8 as camelize, e as escapeHtml, u as unref, E as computed, F as shallowRef } from '../_/vue.mjs';
+import { g as ssrRenderComponent, v as ssrRenderAttrs, h as renderVNode, C as h, A as getCurrentInstance, q as defineComponent, a8 as resolveComponent, a9 as camelize, e as escapeHtml, u as unref, E as computed, F as shallowRef } from '../_/vue.mjs';
 
 // node_modules/nuxt/dist/app/components/nuxt-link-ssr-render.js
 /**

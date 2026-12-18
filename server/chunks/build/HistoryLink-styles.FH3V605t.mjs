@@ -1,0 +1,9 @@
+// app/components/museum/HistoryLink.vue?vue&type=style&index=0&scoped=3aea2932&inline&used&lang.css
+var HistoryLink_vue_vue_type_style_index_0_scoped_3aea2932_inline_used_lang_default = ".history-link[data-v-3aea2932]{color:var(--color-accent);background:linear-gradient(108deg,#17271f,#101a1b 69%,#0000),repeating-linear-gradient(115deg,#8eff7c09 0 2px,#0000 0 8px),#121e1c;border:1px solid #80ed4542;border-radius:1rem;align-items:center;gap:1.5rem;margin-bottom:1.5rem;padding:1.35rem 1.7rem;display:flex}.history-link[data-v-3aea2932]:hover{border-color:#80ed4599}.history-link>svg[data-v-3aea2932]:first-child{flex-shrink:0;width:3.15rem;transform:rotate(-8deg)}h2[data-v-3aea2932]{color:#fff;font-size:clamp(1.22rem,2vw,1.55rem)}p[data-v-3aea2932]{color:#c1cfc9;margin-top:.32rem;font-size:.91rem;line-height:1.5}span[data-v-3aea2932]{font:.86rem var(--font-pixel);white-space:nowrap;margin-left:auto}.arrow[data-v-3aea2932]{flex-shrink:0;transition:transform .2s}.history-link:hover .arrow[data-v-3aea2932]{transform:translate(.25rem)}@media (width<=760px){.history-link[data-v-3aea2932]{grid-template-columns:auto 1fr auto;gap:.5rem .9rem;margin-bottom:1rem;padding:1.1rem;display:grid}.history-link>svg[data-v-3aea2932]:first-child{grid-row:1/3;width:2.5rem}span[data-v-3aea2932]{grid-area:1/2;margin:0;font-size:.68rem}p[data-v-3aea2932]{display:none}.arrow[data-v-3aea2932]{grid-area:1/3/3;width:1.2rem}}@media (width<=365px){.history-link[data-v-3aea2932]{gap:.55rem;padding:.9rem .7rem}.history-link>svg[data-v-3aea2932]:first-child{width:2rem}h2[data-v-3aea2932]{font-size:1.05rem}}";
+
+const HistoryLinkStyles_FH3V605t = [
+  HistoryLink_vue_vue_type_style_index_0_scoped_3aea2932_inline_used_lang_default
+];
+
+export { HistoryLinkStyles_FH3V605t as default };
+//# sourceMappingURL=HistoryLink-styles.FH3V605t.mjs.map

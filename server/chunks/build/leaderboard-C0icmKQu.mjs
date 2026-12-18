@@ -5,7 +5,7 @@ import { s as ssrRenderList } from './render-list-3s_hfJ0t.mjs';
 import { Trophy, RefreshCw, Crown, Award, Zap, ArrowUpRight } from '@lucide/vue';
 import { p as playerName, a as playerPath } from './players-DZxb8T6m.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, X as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, R as includeBooleanAttr, y as withCtx, W as createTextVNode, x as ssrInterpolate, T as ssrRenderAttr, j as createVNode, Z as openBlock, _ as createBlock, L as createCommentVNode, Y as toDisplayString, E as computed, P as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, Y as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, R as includeBooleanAttr, y as withCtx, W as createTextVNode, x as ssrInterpolate, T as ssrRenderAttr, j as createVNode, _ as openBlock, $ as createBlock, L as createCommentVNode, Z as toDisplayString, E as computed, P as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

@@ -7,7 +7,7 @@ import { Flag, Layers, MessagesSquare, Palette, FlaskConical, BookOpen, ArrowLef
 import { p as playerName, a as playerPath } from './players-DZxb8T6m.mjs';
 import { o as origin } from '../_/site.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, X as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, W as createTextVNode, x as ssrInterpolate, h as renderVNode, k as resolveDynamicComponent, D as ref, P as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, Y as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, W as createTextVNode, x as ssrInterpolate, h as renderVNode, k as resolveDynamicComponent, D as ref, P as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

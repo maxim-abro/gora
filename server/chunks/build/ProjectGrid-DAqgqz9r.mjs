@@ -5,7 +5,7 @@ import { p as publicAssetsURL } from '../routes/renderer.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { F as FavoriteButton_default } from './FavoriteButton-DfrpyUVt.mjs';
 import { i as isAdult, d as projectTarget } from '../_/site.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, x as ssrInterpolate, j as createVNode, Z as openBlock, _ as createBlock, L as createCommentVNode, Y as toDisplayString, T as ssrRenderAttr, P as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, x as ssrInterpolate, j as createVNode, _ as openBlock, $ as createBlock, L as createCommentVNode, Z as toDisplayString, T as ssrRenderAttr, P as useSSRContext } from '../_/vue.mjs';
 
 // \0virtual:public?%2Fart%2Fheroes%2Fkratos.webp
 var _virtual_public__2Fart_2Fheroes_2Fkratos_default = publicAssetsURL("/art/heroes/kratos.webp");

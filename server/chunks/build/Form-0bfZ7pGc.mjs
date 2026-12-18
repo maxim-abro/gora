@@ -3,7 +3,7 @@ import { N as Nickname_default, P as Panel_default } from './Nickname-C3Ag-X98.m
 import { Mail, LoaderCircle, ArrowRight, LockKeyhole, EyeOff, Eye } from '@lucide/vue';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { u as useSession, A as ApiError, e as errorText } from '../virtual/entry.mjs';
-import { q as defineComponent, D as ref, g as ssrRenderComponent, y as withCtx, u as unref, x as ssrInterpolate, R as includeBooleanAttr, ad as ssrRenderSlot, T as ssrRenderAttr, H as isRef, W as createTextVNode, Z as openBlock, _ as createBlock, Y as toDisplayString, L as createCommentVNode, j as createVNode, O as Fragment, ae as renderSlot, a0 as withModifiers, af as withDirectives, ag as vModelText, w as mergeProps, ab as useModel, v as ssrRenderAttrs, ah as ssrRenderDynamicModel, h as renderVNode, k as resolveDynamicComponent, U as ssrRenderClass, ac as mergeModels, E as computed, P as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, D as ref, g as ssrRenderComponent, y as withCtx, u as unref, x as ssrInterpolate, R as includeBooleanAttr, ae as ssrRenderSlot, T as ssrRenderAttr, H as isRef, W as createTextVNode, _ as openBlock, $ as createBlock, Z as toDisplayString, L as createCommentVNode, j as createVNode, O as Fragment, af as renderSlot, a1 as withModifiers, ag as withDirectives, ah as vModelText, w as mergeProps, ac as useModel, v as ssrRenderAttrs, X as ssrRenderDynamicModel, h as renderVNode, k as resolveDynamicComponent, U as ssrRenderClass, ad as mergeModels, E as computed, P as useSSRContext } from '../_/vue.mjs';
 
 // app/password.ts
 var passwordHint = "От 8 до 128 символов, строчная и заглавная буквы, цифра и спецсимвол.";

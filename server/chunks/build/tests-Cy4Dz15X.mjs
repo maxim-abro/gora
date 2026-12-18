@@ -4,7 +4,7 @@ import { s as ssrRenderList } from './render-list-3s_hfJ0t.mjs';
 import { P as ProjectGrid_default } from './ProjectGrid-DAqgqz9r.mjs';
 import { Zap, Grid2x2, Gamepad2, Clapperboard } from '@lucide/vue';
 import { s as sections, a as projects } from '../_/site.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, h as renderVNode, j as createVNode, k as resolveDynamicComponent, Z as openBlock, _ as createBlock, W as createTextVNode, Y as toDisplayString, E as computed, P as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, h as renderVNode, j as createVNode, k as resolveDynamicComponent, _ as openBlock, $ as createBlock, W as createTextVNode, Z as toDisplayString, E as computed, P as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

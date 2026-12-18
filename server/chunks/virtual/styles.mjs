@@ -7,17 +7,22 @@ const styles = {
   "components/ProjectCover.vue": () => import('../build/ProjectCover-styles.DfAzzQem.mjs').then(interopDefault),
   "components/auth/Nickname.vue": () => import('../build/Nickname-styles.CItRRoo1.mjs').then(interopDefault),
   "components/choices/QuestionDialog.vue": () => import('../build/QuestionDialog-styles.slceaBTo.mjs').then(interopDefault),
+  "components/museum/Desktop.vue": () => import('../build/Desktop-styles.DRBlIM0_.mjs').then(interopDefault),
+  "components/museum/HistoryLink.vue": () => import('../build/HistoryLink-styles.FH3V605t.mjs').then(interopDefault),
+  "components/museum/Terminal.vue": () => import('../build/Terminal-styles.2Srt8Evb.mjs').then(interopDefault),
   "layouts/admin.vue": () => import('../build/admin-styles.lvpqq9Sm.mjs').then(interopDefault),
   "layouts/auth.vue": () => import('../build/auth-styles.DUJEZLC9.mjs').then(interopDefault),
-  "layouts/default.vue": () => import('../build/default-styles.CBRynjT4.mjs').then(interopDefault),
+  "layouts/default.vue": () => import('../build/default-styles.CdbyUF6J.mjs').then(interopDefault),
   "pages/(auth)/account.vue": () => import('../build/account-styles.BmEdo6TN.mjs').then(interopDefault),
   "pages/admin/choices.vue": () => import('../build/choices-styles.D7aa7KXM.mjs').then(interopDefault),
   "pages/admin/index.vue": () => import('../build/index-styles.CGTcGMVE.mjs').then(interopDefault),
   "pages/leaderboard.vue": () => import('../build/leaderboard-styles.BRypBUp_.mjs').then(interopDefault),
+  "pages/museum/[[year]].vue": () => import('../build/HistoryLink-styles.FH3V605t.mjs').then(interopDefault),
+  "pages/museum/history.vue": () => import('../build/history-styles.uXcabiVA.mjs').then(interopDefault),
   "pages/players/[publicId].vue": () => import('../build/_publicId_-styles.Dd-701g-.mjs').then(interopDefault)
 };
 
-const inlinedCSS = {"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"questions.Rddsciv3.css":[["components/choices/QuestionDialog.vue"]],"Achievements.B01KT0F_.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"ProjectCover.CNk0Oapo.css":[["components/ProjectCover.vue"]],"Nickname.DKJf-PCl.css":[["components/auth/Nickname.vue"]],"PlayerAvatar.C5eZIfJn.css":[["components/PlayerAvatar.vue"]],"admin.tL2APQOt.css":[["layouts/admin.vue"]],"auth.DYcYQX6O.css":[["layouts/auth.vue"]],"default.vxRN5eCD.css":[["layouts/default.vue"]],"account.BM3fo3H9.css":[["pages/(auth)/account.vue"]],"choices.Dn8c9_rv.css":[["pages/admin/choices.vue"]],"admin.CTERZDpV.css":[["pages/admin/index.vue"]],"leaderboard.DRMBnYoQ.css":[["pages/leaderboard.vue"]],"_publicId_.fo4NOcS7.css":[["pages/players/[publicId].vue"]]};
+const inlinedCSS = {"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"Achievements.B01KT0F_.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"ProjectCover.CNk0Oapo.css":[["components/ProjectCover.vue"]],"Nickname.DKJf-PCl.css":[["components/auth/Nickname.vue"]],"PlayerAvatar.C5eZIfJn.css":[["components/PlayerAvatar.vue"]],"questions.Rddsciv3.css":[["components/choices/QuestionDialog.vue"]],"admin.tL2APQOt.css":[["layouts/admin.vue"]],"auth.DYcYQX6O.css":[["layouts/auth.vue"]],"default.KOET3Y_k.css":[["layouts/default.vue"]],"account.BM3fo3H9.css":[["pages/(auth)/account.vue"]],"choices.Dn8c9_rv.css":[["pages/admin/choices.vue"]],"admin.CTERZDpV.css":[["pages/admin/index.vue"]],"leaderboard.DRMBnYoQ.css":[["pages/leaderboard.vue"]],"_year_.DACqSM8Z.css":[["pages/museum/[[year]].vue","components/museum/HistoryLink.vue"]],"history.C3oWX62X.css":[["pages/museum/history.vue","components/museum/Terminal.vue"],["pages/museum/history.vue","components/museum/Desktop.vue"],["pages/museum/history.vue"]],"_publicId_.fo4NOcS7.css":[["pages/players/[publicId].vue"]]};
 
 export { styles as default, inlinedCSS };
 //# sourceMappingURL=styles.mjs.map
