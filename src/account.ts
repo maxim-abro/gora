@@ -74,6 +74,7 @@ export function errorText(e: unknown) {
   switch (e.code) {
     case 'INVALID_CREDENTIALS': return 'Неверная почта или пароль.'
     case 'ACCOUNT_BLOCKED': return 'Доступ к аккаунту заблокирован.'
+    case 'PASSWORD_REQUIREMENTS': return 'Проверь длину пароля, регистр букв, цифры и спецсимволы.'
     case 'PASSWORD_UNCHANGED': return 'Новый пароль должен отличаться от текущего.'
     case 'INVALID_OR_EXPIRED_LINK': return 'Ссылка устарела или уже использована. Запроси новую.'
     case 'PASSWORD_CHANGE_REQUIRED': return 'Для продолжения смени временный пароль.'

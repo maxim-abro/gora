@@ -1,10 +1,33 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
+import { api, errorText } from '../../account'
 import { questions } from './questions'
 
 const byId = new Map(questions.map(q => [q.id, q]))
 const sessionKey = 'gora.choices.v2'
 const progressKey = 'gora.choices.completed.v1'
 
+const browserKey = 'gora.choices.browser.v1'
+let fallbackId: string | undefined
+
+function getBrowserId() {
+  const readOrCreate = () => {
+    try {
+      const id = localStorage.getItem(browserKey)
+      if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return id
+      fallbackId ??= crypto.randomUUID()
+      localStorage.setItem(browserKey, fallbackId)
+    } catch { /* The API cookie can still identify this browser. */ }
+    return fallbackId ??= crypto.randomUUID()
+  }
+  return navigator.locks ? navigator.locks.request(browserKey, readOrCreate) : readOrCreate()
+}
+
+type Vote = { optionId: string; repeated: boolean; votes: Record<string, number> }
+type Result = {
+  percentages: number[]
+  total: number
+  repeated: boolean
+}
 type Session = {
   order: string[]
   votes: Record<string, string>
@@ -53,25 +76,55 @@ export function useChoices() {
   }
   const current = shallowRef(nextQuestion())
   const selected = ref<number | null>(null)
-  let timer: number
+  const result = shallowRef<Result>()
+  const error = ref('')
+  const pending = ref(false)
 
   function persist() {
-    // Only question IDs persist across visits. Answers stay in this tab.
+    // Local progress is independent of the server's permanent first votes.
     try { sessionStorage.setItem(sessionKey, JSON.stringify(session)) } catch { /* in memory */ }
     try { localStorage.setItem(progressKey, JSON.stringify([...completed])) } catch { /* tab only */ }
   }
 
-  function choose(side: number) {
+  async function choose(side: number) {
     const question = current.value
     if (selected.value !== null || !question?.options[side]) return
     selected.value = side
-    session.votes[question.id] = question.options[side].id
-    completed.add(question.id)
-    persist()
-    timer = window.setTimeout(() => {
-      current.value = nextQuestion()
-      selected.value = null
-    }, 600)
+    await submitVote()
+  }
+
+  async function submitVote() {
+    const question = current.value
+    const side = selected.value
+    if (!question || side === null || pending.value || result.value) return
+    pending.value = true
+    error.value = ''
+    try {
+      const data = await api<Vote>('/choices/vote', {
+        questionId: question.id, optionId: question.options[side].id, browserId: await getBrowserId(),
+      })
+      const picked = question.options.findIndex(o => o.id === data.optionId)
+      const [left, right] = question.options.map(o => data.votes[o.id])
+      const total = left + right
+      if (picked < 0 || !Number.isSafeInteger(total) || total < 1) throw new Error('Invalid vote')
+      const percent = Math.round(100 * left / total)
+      selected.value = picked
+      result.value = { percentages: [percent, 100 - percent], total, repeated: data.repeated }
+      session.votes[question.id] = data.optionId
+      completed.add(question.id)
+      persist()
+    } catch (e) {
+      error.value = errorText(e)
+    } finally {
+      pending.value = false
+    }
+  }
+
+  function advance() {
+    if (!result.value) return
+    result.value = undefined
+    selected.value = null
+    current.value = nextQuestion()
   }
 
   function restart() {
@@ -91,8 +144,7 @@ export function useChoices() {
   persist()
   onMounted(() => window.addEventListener('storage', syncProgress))
   onUnmounted(() => {
-    window.clearTimeout(timer)
     window.removeEventListener('storage', syncProgress)
   })
-  return { current, selected, choose, restart }
+  return { current, selected, choose, restart, pending, submitVote, result, error, advance }
 }

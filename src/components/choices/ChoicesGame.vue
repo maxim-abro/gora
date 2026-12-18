@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { Check, RotateCcw, X } from '@lucide/vue'
+import { ArrowRight, Check, LoaderCircle, RotateCcw, X } from '@lucide/vue'
 import SiteVersion from '../SiteVersion.vue'
 import { useChoices } from './useChoices'
 
 defineEmits<{ close: [] }>()
-const { current, selected, choose, restart } = useChoices()
+const { current, selected, choose, restart, result, pending, submitVote, error, advance } = useChoices()
 const dialog = ref<HTMLDialogElement>()
 const stage = ref<HTMLElement>()
+const action = ref<HTMLButtonElement>()
+watch([result, error], () => action.value?.focus({ preventScroll: true }), { flush: 'post' })
 
 function onKey(event: KeyboardEvent) {
   if (!current.value || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -58,7 +60,7 @@ watch(current, () => {
         :key="current.id"
         ref="stage"
         class="split"
-        :class="{ locked: selected !== null }"
+        :class="{ locked: selected !== null, revealed: result }"
         role="group"
         :aria-label="current.options.map(option => option.text).join(' или ')"
         tabindex="-1"
@@ -69,22 +71,50 @@ watch(current, () => {
           class="option"
           :class="{ picked: selected === side }"
           :aria-keyshortcuts="String(side + 1)"
-          :aria-disabled="selected !== null"
+          :disabled="selected !== null"
+          :aria-pressed="selected === side"
           @click="choose(side)"
         >
           <span class="portal" aria-hidden="true"></span>
-          <span class="answer">{{ option.text }}</span>
-          <kbd aria-hidden="true">{{ side + 1 }}</kbd>
+          <span v-if="result" class="fill" aria-hidden="true" :style="{ height: result.percentages[side] + '%' }"></span>
+          <span v-if="result" class="score">
+            <span class="percent">{{ result.percentages[side] }}<span>%</span></span>
+            <span class="answer">{{ option.text }}</span>
+            <span class="badge" :class="{ invisible: selected !== side }">
+              <Check :size="16" :stroke-width="3" aria-hidden="true"/>Твой выбор
+            </span>
+          </span>
+          <template v-else>
+            <span class="answer">{{ option.text }}</span>
+            <kbd aria-hidden="true">{{ side + 1 }}</kbd>
+          </template>
         </button>
-        <span class="or" aria-hidden="true">
-          <Check v-if="selected !== null" :size="28" :stroke-width="3" />
+        <span v-if="!result" class="or" aria-hidden="true">
+          <LoaderCircle v-if="pending" class="animate-spin" :size="26" />
+          <span v-else-if="error">!</span>
           <template v-else>или</template>
         </span>
       </div>
-      <section v-else class="finish">
+      <div v-if="current && (result || error)" class="result-bar">
+        <div v-if="result" class="summary">
+          <span v-if="result.repeated">Учтён твой первый ответ</span>
+          <span>Всего голосов <strong>{{ result.total.toLocaleString('ru-RU') }}</strong></span>
+        </div>
+        <span v-else class="failure" role="alert">{{ error }}</span>
+        <button v-if="result" ref="action" class="btn primary" @click="advance">Дальше <ArrowRight :size="19" /></button>
+        <button v-else ref="action" class="btn secondary" @click="submitVote"><RotateCcw :size="18" /> Повторить</button>
+      </div>
+      <p class="sr-only" role="status">
+        <template v-if="current && result">
+          {{ current.options.map((option, side) => option.text + ' — ' + result!.percentages[side] + '%').join('. ') }}.
+          {{ result.repeated ? 'Учтён первый ответ.' : '' }} Всего голосов {{ result.total }}.
+        </template>
+        <template v-else-if="pending">Считаем голоса…</template>
+      </p>
+      <section v-if="!current" class="finish">
         <div class="finish-check" aria-hidden="true"><Check :size="42" :stroke-width="3" /></div>
         <h3 ref="stage" tabindex="-1" autofocus>Всё пройдено!</h3>
-        <p>В новой игре пары перемешаются.</p>
+        <p>Пары перемешаются. В статистике останутся твои первые ответы.</p>
         <div class="mt-7 flex flex-wrap justify-center gap-3">
           <button class="btn primary" @click="restart"><RotateCcw :size="18" /> Сыграть заново</button>
           <button class="btn secondary" @click="dialog?.close()">Выйти</button>
@@ -152,7 +182,7 @@ h3:focus, .split:focus { outline: none; }
   box-shadow: 0 0 2.5rem #80ed452e;
 }
 .finish h3 { font-size: clamp(2rem, 5vw, 3.75rem); letter-spacing: -.05em; line-height: 1.15; }
-.finish p { margin-top: .75rem; font-size: clamp(1rem, 2vw, 1.25rem); color: #d3d6e2; }
+.finish p { max-width: 34em; text-wrap: balance; margin-top: .75rem; font-size: clamp(1rem, 2vw, 1.25rem); color: #d3d6e2; }
 .split {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -246,15 +276,69 @@ kbd {
   .split:not(.locked) .option:hover kbd { color: var(--night); background: var(--light); }
 }
 .locked .or { color: var(--color-accent); }
-.locked .option { cursor: default; }
-.locked .option:not(.picked) .portal { opacity: .24; }
-.locked .option:not(.picked) .answer { color: #aab0be; }
-.picked .portal { filter: brightness(1.3); }
-.picked .answer { color: var(--light); }
+.locked .option { cursor: default; opacity: 1; }
+.locked:not(.revealed) .option:not(.picked) .portal { opacity: .28; }
+.locked:not(.revealed) .picked .answer { color: var(--light); }
+.revealed .option {
+  grid-template-rows: 1fr;
+  align-items: center;
+  padding: 1.5rem 6%;
+}
+.revealed .portal { opacity: .42; }
+.revealed .portal::after { background: linear-gradient(#08091249, #060812b0); }
+.fill {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  background: linear-gradient(color-mix(in srgb, var(--light) 48%, transparent), color-mix(in srgb, var(--tint) 87%, transparent));
+  box-shadow: inset 0 3px 0 var(--light);
+  animation: fill-up .7s cubic-bezier(.21, .8, .32, 1);
+  transform-origin: bottom;
+}
+@keyframes fill-up { from { transform: scaleY(0); } }
+.score {
+  display: grid;
+  justify-items: center;
+  gap: clamp(.9rem, 2.6dvh, 2rem);
+  text-shadow: 0 2px 14px #030513b0;
+}
+.percent {
+  font-size: clamp(4rem, min(9vw, 15vh), 9rem);
+  font-weight: 820;
+  letter-spacing: -.065em;
+  line-height: 1;
+}
+.percent span { font-size: .55em; margin-left: .08em; vertical-align: .32em; }
+.score .answer { align-self: center; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .42rem .84rem;
+  border-radius: 2rem;
+  color: #070912;
+  background: var(--light);
+  font-size: .87rem;
+  font-weight: 740;
+  text-shadow: none;
+}
+.result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rem;
+  padding: 1rem 5%;
+  background: #090b10;
+  border-top: 1px solid #ffffff20;
+}
+.result-bar .btn { flex-shrink: 0; }
+.summary { display: grid; font-size: .95rem; color: #c4c8d6; gap: .1rem; }
+.summary strong { margin-left: .35em; color: white; font-variant-numeric: tabular-nums; }
+.failure { color: #ffaaa6; }
 @keyframes arrive { from { opacity: .3; transform: translateY(4px); } }
 .answer { animation: arrive .23s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .answer { animation: none; }
+  .answer, .fill { animation: none; }
   .portal { transition: none; }
 }
 @media (max-width: 850px) {
@@ -293,5 +377,24 @@ kbd {
   .option { padding-bottom: .9rem; }
   .option:first-child { padding-bottom: 1.55rem; }
   .portal::after { background: linear-gradient(transparent 27%, #040715bd 56%, #060812f5 85%); }
+}
+@media (orientation: portrait), (max-width: 600px) and (min-height: 550px) {
+  .revealed .option { padding: .8rem 5%; }
+  .score { gap: clamp(.5rem, 1.6dvh, 1.2rem); }
+  .percent { font-size: clamp(3rem, min(15vw, 8dvh), 6rem); }
+  .score .answer { min-height: 0; font-size: clamp(1.1rem, min(5.3vw, 3dvh), 2rem); }
+  .badge { font-size: .78rem; padding: .32rem .72rem; }
+}
+@media (max-width: 650px), (max-height: 560px) {
+  .result-bar { justify-content: space-between; gap: .7rem; padding: .8rem 4%; }
+  .summary, .failure { font-size: .8rem; }
+  .result-bar .btn { font-size: .9rem; padding: .65rem 1rem; min-height: 2.7rem; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .result-bar { padding-block: .35rem; justify-content: center; }
+  .revealed .option { padding: .5rem 5%; }
+  .percent { font-size: clamp(2rem, 12vh, 3.5rem); }
+  .score { gap: .4rem; }
+  .badge { font-size: .75rem; padding: .22rem .6rem; }
 }
 </style>

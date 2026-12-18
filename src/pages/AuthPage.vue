@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, ArrowRight, BadgeCheck, KeyRound, LoaderCircle, LogOut, Mail, MailCheck, ShieldCheck } from '@lucide/vue'
 import { account, api, ApiError, emailHint, errorText, notice, restore, setAccount, unavailable, type Profile } from '../account'
 import { linkToken } from '../router'
+import { passwordProblem } from '../password'
 import PasswordInput from '../components/PasswordInput.vue'
 
 const route = useRoute()
@@ -100,12 +101,9 @@ async function submit() {
         await router.replace(account.value ? '/account' : '/login')
       }
     } else {
-      if (password.value.trim().length < 12 || [...password.value].length < 12) {
-        error.value = 'В пароле должно быть не меньше 12 символов.'
-        return
-      }
-      if (password.value !== repeat.value) {
-        error.value = 'Пароли не совпадают.'
+      const problem = passwordProblem(password.value)
+      if (problem || password.value !== repeat.value) {
+        document.getElementById(problem ? 'new' : 'repeat')?.focus()
         return
       }
       if (register) {
@@ -216,8 +214,8 @@ async function submit() {
             </div>
             <template v-if="register || change || (reset && !requestLink)">
               <PasswordInput id="new" v-model="password" :label="register ? 'Придумай пароль' : 'Новый пароль'"
-                fresh hint="От 12 до 128 символов" />
-              <PasswordInput id="repeat" v-model="repeat" label="Повтори пароль" fresh />
+                fresh />
+              <PasswordInput id="repeat" v-model="repeat" label="Повтори пароль" fresh :match="password" />
             </template>
             <button class="btn primary mt-1 w-full" :disabled="pending" type="submit">
               {{ submitTitle }}<LoaderCircle v-if="pending" class="animate-spin" :size="19"/><ArrowRight v-else :size="19"/>
