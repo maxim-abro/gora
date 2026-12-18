@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import"./BoIGozAS.js";import{L as e,Q as t,W as n}from"#entry";import{t as r}from"./Dh_QZXio.js";var i=n({__name:`[project]`,setup(n){return(n,i)=>(t(),e(r,{section:`tests`}))}});export{i as default};

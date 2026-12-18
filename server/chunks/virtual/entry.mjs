@@ -1,12 +1,12 @@
-import { y as createError$1, E as defu, F as parseURL, G as decodePath, m as joinURL, H as isScriptProtocol, I as stringifyParsedURL, J as sanitizeStatusCode, $ as $fetch } from '../nitro/nitro.mjs';
+import { y as createError$1, E as defu, $ as $fetch, m as joinURL, F as parseURL, G as stringifyParsedURL, H as isScriptProtocol, I as sanitizeStatusCode, J as decodePath } from '../nitro/nitro.mjs';
 import { c as createHooks, b as baseURL } from '../routes/renderer.mjs';
 import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
-import { RouterView, useRoute as useRoute$1, parseQuery as parseQuery$1, START_LOCATION, stringifyQuery as stringifyQuery$1, createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } from 'vue-router';
+import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
 import { a as projects, b as projectPath, o as origin, p as publicPaths, c as authPages, e as eras, m as museumPath } from '../_/site.mjs';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
-import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as onScopeDispose, H as isRef, I as defineAsyncComponent, J as watchEffect, K as isVNode, L as createCommentVNode, M as isReadonly, N as nextTick, S as Suspense, O as Fragment, P as useSSRContext, a as isShallow, i as isReactive, t as toRaw } from '../_/vue.mjs';
+import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as onScopeDispose, H as isRef, I as defineAsyncComponent, J as watchEffect, K as isVNode, L as createCommentVNode, M as isReadonly, N as nextTick, S as Suspense, O as Fragment, P as useSSRContext, a as isShallow, i as isReactive, t as toRaw, Q as watch } from '../_/vue.mjs';
 
 function _getAsyncLocalStorage() {
 	return globalThis.AsyncLocalStorage || globalThis.process?.getBuiltinModule?.("node:async_hooks")?.AsyncLocalStorage;
@@ -1086,7 +1086,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-BhT2sbRa.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-BDpIk3SM.mjs'))
 	},
 	{
 		name: "admin",
@@ -1483,6 +1483,53 @@ var plugin = /* @__PURE__ */ defineNuxtPlugin({
 });
 // virtual:nuxt:%23build%2Fcomponents.plugin.mjs
 var virtual_nuxt__23build_2Fcomponents_plugin_default = /* @__PURE__ */ defineNuxtPlugin({ name: "nuxt:global-components" });
+// app/progress.ts
+function createProgress(account, api) {
+	const progress = shallowRef();
+	const progressFailed = ref(false);
+	let queue = Promise.resolve();
+	let generation = 0;
+	function syncProgress(input) {
+		const current = generation;
+		const task = queue.then(async () => {
+			if (current !== generation || !account.value) return;
+			const before = progress.value;
+			const { type, ...data } = input ?? { type: "" };
+			try {
+				const after = await api(type ? "/progress/" + type : "/progress", type ? data : void 0);
+				if (current !== generation) return;
+				progress.value = after;
+				progressFailed.value = false;
+				const collected = new Set(before?.achievements.filter((a) => a.unlocked).map((a) => a.id));
+				return {
+					state: "saved",
+					xp: before ? after.xp - before.xp : void 0,
+					level: before && after.level > before.level ? after.level : void 0,
+					badges: before ? after.achievements.filter((a) => a.unlocked && !collected.has(a.id)).map((a) => a.title) : [],
+					daily: !!type
+				};
+			} catch {
+				if (current === generation) progressFailed.value = true;
+			}
+		});
+		queue = task.then(() => {});
+		return task;
+	}
+	watch(account, (user, previous) => {
+		if (user?.id !== previous?.id) {
+			generation++;
+			queue = Promise.resolve();
+			progress.value = void 0;
+			progressFailed.value = false;
+		}
+		if (user) syncProgress();
+	}, { flush: "sync" });
+	return {
+		progress,
+		progressFailed,
+		syncProgress
+	};
+}
 // app/account.ts
 var ApiError = class extends Error {
 	status;
@@ -1587,7 +1634,8 @@ function createSession(base) {
 		api,
 		setAccount,
 		restore,
-		init
+		init,
+		...createProgress(account, api)
 	};
 }
 function useSession() {
@@ -1684,8 +1732,8 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	admin: defineAsyncComponent(() => import('../build/admin-BVXYzciP.mjs').then((m) => m.default || m)),
-	auth: defineAsyncComponent(() => import('../build/auth-wPs01aBa.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-CccmAEUl.mjs').then((m) => m.default || m))
+	auth: defineAsyncComponent(() => import('../build/auth-hK7bpN1s.mjs').then((m) => m.default || m)),
+	default: defineAsyncComponent(() => import('../build/default-SlyZ1pLf.mjs').then((m) => m.default || m))
 };
 // node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({

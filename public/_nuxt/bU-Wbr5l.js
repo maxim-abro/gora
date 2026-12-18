@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{F as e,I as t,Z as n,et as r,it as i,n as a}from"#entry";import{t as o}from"./BmP83cE4.js";var s={},c={class:`account-scene`,"aria-labelledby":`account-head`},l={class:`shell`},u={class:`auth-content`},d=o(s,[[`render`,function(o,s){return n(),t(a,{name:`default`},{default:i(()=>[e(`section`,c,[e(`div`,l,[e(`div`,u,[r(o.$slots,`default`)])])])]),_:3})}]]);export{d as default};
