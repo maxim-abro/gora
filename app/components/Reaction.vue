@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useReaction, formatTime as format } from '~/composables/useReaction'
 
-const { phase, lights, board, loading, saving, unavailable, best, recent, average,
+const { reward, phase, lights, board, loading, saving, unavailable, best, recent, average,
   record, practice, warning, refresh, respond } = useReaction()
 const launch = ref<HTMLButtonElement>()
 const racing = computed(() => phase.value === 'waiting' || phase.value === 'go')
@@ -52,7 +52,8 @@ function onKey(event: KeyboardEvent) {
           ref="launch" autofocus :aria-disabled="saving" aria-describedby="race-note"
           @keydown="onKey" @click="$event.detail === 0 && respond($event)"
         >{{ signal.action }}</button>
-        <div class="race-input-tip">Кнопка или пробел</div>
+        <GameReward v-if="phase === 'result' && reward" class="mt-3 justify-center" :reward="reward" />
+        <div v-else class="race-input-tip">Кнопка или пробел</div>
       </div>
       <div class="race-stats">
         <div><span>Последний старт</span><b>{{ format(recent) }}</b></div>

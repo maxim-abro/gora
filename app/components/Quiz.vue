@@ -27,6 +27,14 @@ const raid = [
 const roles = ['Танк', 'Хилер', 'Боец']
 const questions = props.mode === 'cinema' ? movies : raid
 const answers = ref<number[]>([])
+const { reward, record } = useGameReward()
+function selectAnswer(index: number) {
+  if (answers.value.length >= questions.length) return
+  answers.value.push(index)
+  if (answers.value.length === questions.length) {
+    void record({ type: 'quiz', mode: props.mode, answers: [...answers.value] })
+  }
+}
 const current = computed(() => questions[answers.value.length])
 const score = computed(() => movies.filter((movie, i) => movie.correct === answers.value[i]).length)
 const role = computed(() => {
@@ -41,7 +49,7 @@ const role = computed(() => {
       <p class="text-sm font-bold text-accent">Вопрос {{ answers.length + 1 }} из {{ questions.length }}</p>
       <p class="min-h-24">{{ current.question }}</p>
       <div class="grid gap-3">
-        <button v-for="(answer, i) in current.options" :key="i" class="btn secondary text-left" @click="answers.push(i)">
+        <button v-for="(answer, i) in current.options" :key="i" class="btn secondary text-left" @click="selectAnswer(i)">
           {{ answer }}
         </button>
       </div>
@@ -60,6 +68,7 @@ const role = computed(() => {
         <h3 class="text-accent">{{ role }}</h3>
         <p>{{ role === 'Универсал' ? 'Готов закрыть любую роль. Рейд-лидер уже добавил тебя в друзья.' : 'Твоё место в рейде нашлось! Можно начинать проверку готовности.' }}</p>
       </template>
+      <GameReward :reward="reward" />
       <button class="btn primary" @click="answers = []">Пройти ещё раз</button>
     </template>
   </div>

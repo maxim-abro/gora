@@ -53,6 +53,7 @@ function readCompleted(session: Session, byId: Map<string, Dilemma>) {
 
 export function useChoices() {
   const { api } = useSession()
+  const { reward, record } = useGameReward()
   let byId = new Map<string, Dilemma>()
   let session: Session = { order: [], votes: {} }
   let completed = new Set<string>()
@@ -118,6 +119,7 @@ export function useChoices() {
       const [left, right] = question.options.map(o => data.votes[o.id])
       const total = left + right
       if (picked < 0 || !Number.isSafeInteger(total) || total < 1) throw new Error('Invalid vote')
+      void record()
       selected.value = picked
       result.value = { percentages: percentages(left, right), total, repeated: data.repeated }
       session.votes[question.id] = data.optionId
@@ -151,5 +153,5 @@ export function useChoices() {
   onUnmounted(() => {
     window.removeEventListener('storage', syncProgress)
   })
-  return { current, selected, choose, loadCatalog, loading, catalogError, empty, message, pending, submitVote, result, error, advance }
+  return { reward, current, selected, choose, loadCatalog, loading, catalogError, empty, message, pending, submitVote, result, error, advance }
 }

@@ -38,6 +38,7 @@ function trainingDeck() {
 
 export function useMemory() {
   const { account, ready, api } = useSession()
+  const { reward, record: award, clearReward } = useGameReward()
   const browserId = getBrowserId()
   const board = shallowRef<MemoryBoard>()
   const loading = ref(false)
@@ -80,6 +81,7 @@ export function useMemory() {
   }
 
   function restart() {
+    clearReward()
     generation++
     window.clearTimeout(hide)
     window.clearInterval(clock)
@@ -114,6 +116,7 @@ export function useMemory() {
     window.clearInterval(clock)
     elapsed.value = response.score?.ms ?? Date.now() - started
     if (response.board && response.score) {
+      void award()
       const best = board.value?.me?.best
       const { moves, ms } = response.score
       const record = board.value && (!best || moves < best.moves || (moves === best.moves && ms < best.ms))
@@ -204,6 +207,6 @@ export function useMemory() {
     document.removeEventListener('visibilitychange', onVisible)
   })
 
-  return { board, loading, unavailable, pending, queued, matched, elapsed, moves, practice, notice,
+  return { reward, board, loading, unavailable, pending, queued, matched, elapsed, moves, practice, notice,
     retry, won, cards, visible, reveal, restart, refresh, pairs, projects }
 }

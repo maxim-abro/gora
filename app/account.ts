@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { createProgress } from './progress'
 
 export type Role = 'admin' | 'user'
 export type Profile = {
@@ -99,7 +100,8 @@ export function createSession(base: string) {
     await restore()
     ready.value = true
   }
-  return { account, linkToken, ready, unavailable, notice, emailHint, api, setAccount, restore, init }
+  return { account, linkToken, ready, unavailable, notice, emailHint, api, setAccount, restore, init,
+    ...createProgress(account, api) }
 }
 
 export function useSession() {

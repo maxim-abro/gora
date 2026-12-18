@@ -3,7 +3,7 @@ import { Heart, Menu, SquareTerminal, X, UserRound, ShieldCheck } from '@lucide/
 import { useSession } from '~/account'
 import { useFavorites } from '~/favorites'
 
-const { account } = useSession()
+const { account, progress } = useSession()
 const { favorites } = useFavorites()
 const route = useRoute()
 const menuOpen = ref(false)
@@ -46,8 +46,9 @@ watch(() => route.fullPath, () => {
             <span v-if="favorites.length" class="favorite-count">{{ favorites.length }}</span>
           </NuxtLink>
           <NuxtLink :to="account ? '/account' : '/login'" class="account-link"
-            :aria-label="account ? 'Мой аккаунт' : 'Войти'" @click="menuOpen = false">
-            <component :is="account?.role === 'admin' ? ShieldCheck : UserRound" :size="19" />
+            :aria-label="progress ? 'Мой аккаунт, уровень ' + progress.level : account ? 'Мой аккаунт' : 'Войти'" @click="menuOpen = false">
+            <b v-if="progress" class="level" :title="progress.xp + ' XP'">{{ progress.level }}</b>
+            <component v-else :is="account?.role === 'admin' ? ShieldCheck : UserRound" :size="19" />
             <span>{{ account ? 'Профиль' : 'Войти' }}</span>
           </NuxtLink>
           <button
@@ -87,3 +88,11 @@ watch(() => route.fullPath, () => {
     </ClientOnly>
   </div>
 </template>
+
+<style scoped>
+.level {
+  display: grid; place-items: center; min-width: 1.55rem; height: 1.55rem; padding-inline: .26rem;
+  border-radius: .5rem; background: var(--color-accent); color: #102107;
+  font-size: .85rem; font-weight: 820; font-variant-numeric: tabular-nums;
+}
+</style>

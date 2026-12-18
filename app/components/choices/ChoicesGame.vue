@@ -9,7 +9,7 @@ defineEmits<{ close: [] }>()
 const route = useRoute()
 const router = useRouter()
 const suggesting = ref(false)
-const { current, selected, choose, loadCatalog, loading, catalogError, empty, message, result, pending, submitVote, error, advance } = useChoices()
+const { reward, current, selected, choose, loadCatalog, loading, catalogError, empty, message, result, pending, submitVote, error, advance } = useChoices()
 const dialog = ref<HTMLDialogElement>()
 const stage = ref<HTMLElement>()
 const action = ref<HTMLButtonElement>()
@@ -111,6 +111,7 @@ watch(current, () => {
       </div>
       <div v-if="current && (result || error)" class="result-bar">
         <div v-if="result" class="summary">
+          <GameReward :reward="reward" />
           <span v-if="result.repeated">Учтён твой первый ответ</span>
           <span>Всего голосов <strong>{{ result.total.toLocaleString('ru-RU') }}</strong></span>
         </div>

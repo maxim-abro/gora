@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { colorAccuracy } from './rgb'
 
+const { reward, record } = useGameReward()
 const channels = ['Красный', 'Зелёный', 'Синий']
 const randomColor = () => channels.map(() => Math.floor(Math.random() * 256))
 const goal = ref(randomColor())
@@ -12,6 +13,7 @@ function check() {
   if (score.value !== null) return
 
   score.value = colorAccuracy(goal.value, mix.value)
+  void record({ type: 'color', goal: [...goal.value], mix: [...mix.value] })
 }
 
 function next() {
@@ -42,6 +44,7 @@ function next() {
         <strong class="block text-3xl leading-tight font-bold text-accent tabular-nums">{{ score.toLocaleString('ru') }}%</strong>
       </template>
     </div>
+    <GameReward v-if="score !== null" :reward="reward" class="order-last w-full" />
     <button v-if="score === null" class="btn primary w-full" @click="check">Проверить</button>
     <button v-else class="btn primary w-full sm:w-auto" @click="next">Следующий цвет</button>
   </div>

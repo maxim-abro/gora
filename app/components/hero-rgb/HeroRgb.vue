@@ -5,6 +5,7 @@ import { colorAccuracy } from '../rgb'
 import { shuffledHeroes, type Hero, type RGB } from './heroes'
 import { createPainter } from './paint'
 
+const { reward, record, summary, clearReward } = useGameReward()
 const channels = [
   { letter: 'R', name: 'Красный', color: '#ff626d' },
   { letter: 'G', name: 'Зелёный', color: '#61ec89' },
@@ -65,6 +66,7 @@ function submit() {
   if (!ready.value || answer.value) return
   const score = colorAccuracy(hero.value.goal, mix.value)
   answers.value.push({ hero: hero.value, mix: [...mix.value], score })
+  void record({ type: 'hero', hero: hero.value.id, mix: [...mix.value] })
   original.value = true
 }
 
@@ -74,6 +76,7 @@ function advance() {
   original.value = false
   mix.value = [128, 128, 128]
   if (finished.value) {
+    clearReward()
     order.value = shuffledHeroes(order.value.at(-1)?.id)
     answers.value = []
     round.value = 0
@@ -97,6 +100,7 @@ function advance() {
         <b>{{ percent(item.score) }}</b>
       </li>
     </ol>
+    <GameReward class="mb-4 justify-center" :reward="summary" />
     <button class="btn primary" @click="advance"><RotateCcw :size="18" /> Сыграть ещё</button>
   </section>
   <div v-else class="workshop">
@@ -135,6 +139,7 @@ function advance() {
         <div role="status">
           <div class="game-title">{{ hero.name }}</div>
           <h3>Точность <strong>{{ percent(answer.score) }}</strong></h3>
+          <GameReward class="mt-3" :reward="reward" />
           <p>Переключай цвета, чтобы сравнить их на герое.</p>
         </div>
         <div class="compare" role="group" aria-label="Сравнить цвета на герое">

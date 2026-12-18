@@ -2,7 +2,7 @@
   <NuxtLayout name="default">
     <section class="account-scene" aria-labelledby="account-head">
       <div class="shell">
-        <div class="auth-content">
+        <div class="auth-content" :class="{ 'profile-content': $route.name === 'account' }">
           <slot />
         </div>
       </div>
@@ -60,5 +60,17 @@
   .auth-content { margin-inline:auto; padding-block:clamp(8.3rem,33vw,11rem) 2.7rem; }
   .auth-form { margin-top:1.35rem; gap:1rem; }
   .auth-content .back-link { margin-bottom:1rem; }
+}
+.auth-content.profile-content { width: 100%; padding-block: clamp(2.2rem, 4vw, 4rem); }
+.account-scene:has(.profile-content) { background: var(--color-base); align-items: start; }
+.account-scene:has(.profile-content)::before {
+  height: 34rem; background-position: 65% 44%; mask-image: linear-gradient(black 30%, transparent);
+}
+.account-scene:has(.profile-content)::after {
+  background: linear-gradient(90deg, #090b10f7, #090b10bb 40%, #090b1036);
+}
+@media (max-width:760px) {
+  .account-scene:has(.profile-content)::before { height: 23rem; background-position: 90% 35%; }
+  .account-scene:has(.profile-content)::after { display: block; background: linear-gradient(90deg, #090b10f2, #090b1066); }
 }
 </style>

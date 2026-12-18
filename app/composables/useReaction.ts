@@ -32,6 +32,7 @@ function readLocal(): Stats {
 
 export function useReaction() {
   const { api, account, ready } = useSession()
+  const { reward, record: award, clearReward } = useGameReward()
   const browserId = getBrowserId()
   const phase = ref<Phase>('ready')
   const lights = ref(0)
@@ -132,6 +133,7 @@ export function useReaction() {
         if (e instanceof ApiError) throw e
         return send() // Same attemptId, including when only the response was lost.
       })
+      void award()
       if (current !== revision) return
       board.value = data
       unavailable.value = false
@@ -149,6 +151,7 @@ export function useReaction() {
     if (saving.value) return
     if (phase.value === 'waiting') return stop('early')
     if (phase.value !== 'go') {
+      clearReward()
       practice.value = false
       warning.value = ''
       phase.value = 'waiting'
@@ -206,6 +209,6 @@ export function useReaction() {
     document.removeEventListener('visibilitychange', onVisibilityChange)
     window.removeEventListener('pagehide', reset)
   })
-  return { phase, lights, board, loading, saving, unavailable, best, recent, average,
+  return { reward, phase, lights, board, loading, saving, unavailable, best, recent, average,
     record, practice, warning, refresh, respond }
 }

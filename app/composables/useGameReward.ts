@@ -1,0 +1,44 @@
+import { useSession } from '~/account'
+import type { Completion, Reward } from '~/progress'
+
+export function useGameReward() {
+  const { account, syncProgress } = useSession()
+  const reward = shallowRef<Reward>()
+  const total = shallowRef<Extract<Reward, { state: 'saved' }>>()
+  let round = 0
+  let game = 0
+
+  function clearReward() {
+    game++
+    round++
+    total.value = undefined
+    reward.value = undefined
+  }
+
+  watch(() => account.value?.id, clearReward, { flush: 'sync' })
+
+  async function record(input?: Completion) {
+    if (!account.value) {
+      if (input) reward.value = { state: 'guest' }
+      return
+    }
+    const session = game
+    const current = ++round
+    reward.value = { state: 'saving' }
+    const result = await syncProgress(input)
+    if (session !== game) return
+    if (result && input?.type === 'hero') {
+      total.value = {
+        ...result,
+        xp: (total.value?.xp ?? 0) + (result.xp ?? 0),
+        level: result.level ?? total.value?.level,
+        badges: [...(total.value?.badges ?? []), ...result.badges],
+      }
+    }
+    if (current !== round) return
+    reward.value = result ?? { state: 'failed', retry: () => void record(input) }
+  }
+
+  const summary = computed(() => reward.value?.state === 'saved' ? total.value ?? reward.value : reward.value)
+  return { reward, record, clearReward, summary }
+}

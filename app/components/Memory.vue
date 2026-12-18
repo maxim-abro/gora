@@ -2,7 +2,7 @@
 import { LoaderCircle, Shuffle } from '@lucide/vue'
 import { useMemory, memoryTime } from '~/composables/useMemory'
 
-const { board, loading, unavailable, pending, queued, matched, elapsed, moves, practice, notice,
+const { reward, board, loading, unavailable, pending, queued, matched, elapsed, moves, practice, notice,
   retry, won, cards, visible, reveal, restart, refresh, pairs, projects } = useMemory()
 </script>
 
@@ -41,6 +41,7 @@ const { board, loading, unavailable, pending, queued, matched, elapsed, moves, p
           <button v-if="retry !== null" class="ml-1 text-accent underline" @click="reveal(retry)">Повторить</button>
         </div>
       </div>
+      <GameReward v-if="won" class="mt-3 justify-center" :reward="reward" />
     </section>
     <GameLeaderboard memory :board="board" :loading="loading" :busy="pending !== null"
       :unavailable="unavailable" @refresh="refresh" />
