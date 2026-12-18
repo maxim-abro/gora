@@ -1,0 +1,210 @@
+import { useSession, ApiError } from '~/account'
+import { getBrowserId } from '~/gameBrowser'
+
+type Entry = { pilot: string; rank: number; ms: number }
+export type Standings = {
+  players: number
+  top: Entry[]
+  me: { pilot: string; rank: number; best: number; recent: number[] } | null
+}
+type Signal = { attemptId: string; browserId: string }
+type Phase = 'ready' | 'waiting' | 'go' | 'early' | 'timeout' | 'result'
+type Stats = { best: number | null; results: number[] }
+
+const statsKey = 'roxy-racing.starts.v1'
+const limit = 10_000
+export const formatTime = (ms?: number | null) => ms ? `${ms} мс` : '—'
+
+function validTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= limit
+}
+
+function readLocal(): Stats {
+  try {
+    const saved = JSON.parse(localStorage.getItem(statsKey) ?? 'null')
+    if (validTime(saved?.best) && Array.isArray(saved.results)) {
+      return { best: saved.best, results: saved.results.filter(validTime).slice(-5) }
+    }
+  } catch { /* Storage is optional. */ }
+  return { best: null, results: [] }
+}
+
+export function useReaction() {
+  const { api, account, ready } = useSession()
+  const browserId = getBrowserId()
+  const phase = ref<Phase>('ready')
+  const lights = ref(0)
+  const board = shallowRef<Standings>()
+  const loading = ref(false)
+  const saving = ref(false)
+  const unavailable = ref(false)
+  const local = shallowRef(readLocal())
+  const result = ref<number>()
+  const record = ref(false)
+  const warning = ref('')
+  const practice = ref(false)
+  const personal = computed(() => board.value?.me)
+  const best = computed(() => personal.value?.best ?? local.value.best)
+  const recent = computed(() => result.value ?? personal.value?.recent.at(-1) ?? local.value.results.at(-1))
+  const average = computed(() => {
+    const results = personal.value?.recent ?? local.value.results
+    if (results.length) return Math.round(results.reduce((sum, n) => sum + n, 0) / results.length)
+  })
+
+  let timer: number
+  let lightFrame: number
+  let goTime = 0
+  let request: AbortController | undefined
+  let signal: Signal | undefined
+  let revision = 0
+
+  async function refresh() {
+    if (saving.value || loading.value) return
+    const current = ++revision
+    loading.value = true
+    try {
+      const data = await api<Standings>('/reaction/stats', { browserId: await browserId })
+      if (current !== revision) return
+      board.value = data
+      unavailable.value = false
+    } catch {
+      if (current === revision) unavailable.value = true
+    } finally {
+      if (current === revision) loading.value = false
+    }
+  }
+
+  function stop(next: Phase = 'ready') {
+    window.clearTimeout(timer)
+    cancelAnimationFrame(lightFrame)
+    request?.abort()
+    request = undefined
+    signal = undefined
+    lights.value = 0
+    phase.value = next
+  }
+
+  function turnOff() {
+    lightFrame = requestAnimationFrame(() => {
+      if (phase.value !== 'waiting') return
+      lights.value = 0
+      phase.value = 'go'
+      goTime = performance.now()
+      timer = window.setTimeout(() => stop('timeout'), limit)
+    })
+  }
+
+  async function waitForSignal() {
+    const controller = new AbortController()
+    request = controller
+    const timeout = window.setTimeout(() => controller.abort(), 5500)
+    try {
+      const id = await browserId
+      const start = await api<{ attemptId: string }>('/reaction/start', { browserId: id }, 'POST', controller.signal)
+      if (request !== controller) return
+      signal = { browserId: id, attemptId: start.attemptId }
+      turnOff()
+    } catch {
+      if (request !== controller) return
+      // Practice remains available during an outage. Local times never enter the leaderboard.
+      practice.value = true
+      timer = window.setTimeout(turnOff, 650 + Math.random() * 2450)
+    } finally {
+      window.clearTimeout(timeout)
+      if (request === controller) request = undefined
+    }
+  }
+
+  function countdown(count: number) {
+    lights.value = count
+    if (count === 5) void waitForSignal()
+    else timer = window.setTimeout(() => countdown(count + 1), 760)
+  }
+
+  async function submit(attempt: Signal, ms: number) {
+    const current = ++revision
+    loading.value = false
+    saving.value = true
+    const send = () => api<Standings>('/reaction/finish', { ...attempt, ms }, 'POST', AbortSignal.timeout(4000))
+    try {
+      const data = await send().catch(e => {
+        if (e instanceof ApiError) throw e
+        return send() // Same attemptId, including when only the response was lost.
+      })
+      if (current !== revision) return
+      board.value = data
+      unavailable.value = false
+    } catch (e) {
+      if (current !== revision) return
+      warning.value = e instanceof ApiError && e.code === 'INVALID_START'
+        ? 'Старт устарел. Попробуй ещё раз.'
+        : 'Не удалось подтвердить результат. Обнови рейтинг.'
+    } finally {
+      if (current === revision) saving.value = false
+    }
+  }
+
+  function respond(event: Event) {
+    if (saving.value) return
+    if (phase.value === 'waiting') return stop('early')
+    if (phase.value !== 'go') {
+      practice.value = false
+      warning.value = ''
+      phase.value = 'waiting'
+      timer = window.setTimeout(() => countdown(1), 450)
+      return
+    }
+    const now = performance.now()
+    const stamp = Math.abs(now - event.timeStamp) < 1000 ? event.timeStamp : now
+    const delta = stamp - goTime
+    if (delta < 0) return stop('early')
+    if (delta > limit) return stop('timeout')
+
+    const ms = Math.max(1, Math.round(delta))
+    const attempt = signal
+    const previous = personal.value?.best
+    record.value = previous == null || ms < previous
+    result.value = ms
+    stop('result')
+    local.value = {
+      best: Math.min(local.value.best ?? ms, ms),
+      results: [...local.value.results.slice(-4), ms],
+    }
+    try { localStorage.setItem(statsKey, JSON.stringify(local.value)) } catch { /* In-memory only. */ }
+    if (attempt) void submit(attempt, ms)
+    else warning.value = 'Тренировка без рейтинга. Результат остался на устройстве.'
+  }
+
+  function reset() {
+    stop()
+    warning.value = ''
+    practice.value = false
+    result.value = undefined
+  }
+  function onVisibilityChange() {
+    reset()
+    if (!document.hidden) void refresh()
+  }
+  watch(() => account.value?.id, () => {
+    // The API reads the same session cookie during initial account restoration.
+    if (!ready.value) return
+    revision++
+    board.value = undefined
+    loading.value = saving.value = false
+    reset()
+    void refresh()
+  }, { flush: 'sync' })
+  onMounted(() => {
+    void refresh()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('pagehide', reset)
+  })
+  onUnmounted(() => {
+    revision++
+    stop()
+    document.removeEventListener('visibilitychange', onVisibilityChange)
+    window.removeEventListener('pagehide', reset)
+  })
+  return { phase, lights, board, loading, saving, unavailable, best, recent, average,
+    record, practice, warning, refresh, respond }
+}

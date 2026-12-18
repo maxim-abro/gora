@@ -1,108 +1,27 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { Flag, RefreshCw, Trophy } from '@lucide/vue'
+import { useReaction, formatTime as format } from '~/composables/useReaction'
 
-type Phase = 'ready' | 'waiting' | 'go' | 'early' | 'timeout' | 'result'
-type Stats = { best: number | null, results: number[] }
-
-const statsKey = 'roxy-racing.starts.v1'
-const limit = 10_000
-const phase = ref<Phase>('ready')
-const lights = ref(0)
+const { phase, lights, board, loading, saving, unavailable, best, recent, average,
+  record, practice, warning, refresh, respond } = useReaction()
 const launch = ref<HTMLButtonElement>()
-const stats = ref<Stats>({ best: null, results: [] })
-const record = ref(false)
-let timer: number
-let lightFrame: number
-let goTime = 0
-
-function validTime(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= limit
-}
-
-function loadStats() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(statsKey) ?? 'null')
-    if (validTime(saved?.best) && Array.isArray(saved.results)) {
-      stats.value = { best: saved.best, results: saved.results.filter(validTime).slice(-5) }
-    }
-  } catch {
-    // The game also works with unavailable storage.
-  }
-}
-
-const format = (ms?: number | null) => ms ? `${ms} мс` : '—'
-const recent = computed(() => stats.value.results.at(-1))
-const average = computed(() => {
-  const { results } = stats.value
-  if (results.length) return Math.round(results.reduce((sum, n) => sum + n, 0) / results.length)
-})
+const racing = computed(() => phase.value === 'waiting' || phase.value === 'go')
+const pilotName = (pilot: string) => 'Пилот ' + pilot.padStart(3, '0')
 const feedback = computed(() => {
+  if (saving.value) return 'Сохраняем результат…'
+  if (warning.value) return warning.value
   if (record.value) return 'Новый личный рекорд!'
-  const gap = (recent.value ?? 0) - (stats.value.best ?? 0)
+  const gap = (recent.value ?? 0) - (best.value ?? 0)
   return gap ? 'До рекорда не хватило ' + format(gap) : 'Повторил рекорд!'
 })
 const signal = computed(() => ({
   ready: { title: 'Пять огней', note: 'Нажми, как только погаснут все пять огней.', action: 'Начать' },
-  waiting: { title: 'Внимание…', note: 'Жди, пока погаснут огни.', action: 'Ждать…' },
+  waiting: { title: 'Внимание…', note: practice.value ? 'Тренировка без рейтинга' : 'Жди, пока погаснут огни.', action: 'Ждать…' },
   go: { title: 'Старт!', note: 'Жми сейчас!', action: 'Поехали!' },
   early: { title: 'Фальстарт', note: 'Дождись, пока погаснут все огни.', action: 'Ещё раз' },
   timeout: { title: 'Время вышло', note: 'На старт есть 10 секунд.', action: 'Ещё раз' },
   result: { title: format(recent.value), note: feedback.value, action: 'Ещё раз' },
 })[phase.value])
-
-function stop(next: Phase = 'ready') {
-  window.clearTimeout(timer)
-  cancelAnimationFrame(lightFrame)
-  lights.value = 0
-  phase.value = next
-}
-
-function countdown(count: number) {
-  lights.value = count
-  if (count < 5) {
-    timer = window.setTimeout(() => countdown(count + 1), 760)
-    return
-  }
-  timer = window.setTimeout(() => {
-    lightFrame = requestAnimationFrame(() => {
-      lights.value = 0
-      phase.value = 'go'
-      goTime = performance.now()
-      timer = window.setTimeout(() => stop('timeout'), limit)
-    })
-  }, 650 + Math.random() * 2450)
-}
-
-function respond(event: Event) {
-  if (phase.value === 'waiting') return stop('early')
-  if (phase.value !== 'go') {
-    phase.value = 'waiting'
-    timer = window.setTimeout(() => countdown(1), 450)
-    return
-  }
-
-  // Measure the press itself even when the main thread handled it a little later.
-  const now = performance.now()
-  const stamp = Math.abs(now - event.timeStamp) < 1000 ? event.timeStamp : now
-  const delta = stamp - goTime
-  if (delta < 0) return stop('early')
-  if (delta > limit) return stop('timeout')
-
-  const ms = Math.max(1, Math.round(delta))
-  loadStats()
-  const { best, results } = stats.value
-  record.value = best === null || ms < best
-  stats.value = {
-    best: record.value ? ms : best,
-    results: [...results.slice(-4), ms],
-  }
-  stop('result')
-  try {
-    localStorage.setItem(statsKey, JSON.stringify(stats.value))
-  } catch {
-    // Keep the in-memory scores for the current game.
-  }
-}
 
 function onPress(event: PointerEvent) {
   if (!event.isPrimary || event.button !== 0) return
@@ -118,53 +37,74 @@ function onKey(event: KeyboardEvent) {
   event.preventDefault()
   if (!event.repeat) respond(event)
 }
-
-function reset() {
-  stop()
-  loadStats()
-}
-
-function onVisibilityChange() {
-  if (document.hidden) stop()
-  else reset()
-}
-
-onMounted(() => {
-  loadStats()
-  document.addEventListener('visibilitychange', onVisibilityChange)
-  window.addEventListener('pagehide', reset)
-})
-onUnmounted(() => {
-  stop()
-  document.removeEventListener('visibilitychange', onVisibilityChange)
-  window.removeEventListener('pagehide', reset)
-})
 </script>
 
 <template>
-  <div class="start-pad" :data-phase="phase" @pointerdown="onPress">
-    <div class="starting-lights" aria-hidden="true">
-      <i v-for="i in 5" :key="i" :class="{ on: i <= lights }"></i>
+  <div class="race-body">
+    <div class="race-main">
+      <div class="start-pad" :data-phase="phase" @pointerdown="onPress">
+        <div class="starting-lights" aria-hidden="true">
+          <i v-for="i in 5" :key="i" :class="{ on: i <= lights }"></i>
+        </div>
+        <div class="reaction-message" role="status" aria-atomic="true">
+          <h3>{{ signal.title }}</h3>
+          <p id="race-note">{{ signal.note }}</p>
+        </div>
+        <button
+          ref="launch" autofocus :aria-disabled="saving" aria-describedby="race-note"
+          @keydown="onKey" @click="$event.detail === 0 && respond($event)"
+        >{{ signal.action }}</button>
+        <div class="race-input-tip">Кнопка или пробел</div>
+      </div>
+      <div class="race-stats">
+        <div><span>Последний старт</span><b>{{ format(recent) }}</b></div>
+        <div><span>{{ board?.me || !best ? 'Личный рекорд' : 'На устройстве' }}</span><b>{{ format(best) }}</b></div>
+        <div><span>Среднее за 5</span><b>{{ format(average) }}</b></div>
+      </div>
     </div>
-    <div class="reaction-message" role="status" aria-atomic="true">
-      <h3>{{ signal.title }}</h3>
-      <p id="race-note">{{ signal.note }}</p>
-    </div>
-    <button
-      ref="launch" autofocus aria-describedby="race-note"
-      @keydown="onKey" @click="$event.detail === 0 && respond($event)"
-    >{{ signal.action }}</button>
-    <div class="race-input-tip">Кнопка или пробел</div>
-  </div>
-  <div class="race-stats">
-    <div><span>Последний старт</span><b>{{ format(recent) }}</b></div>
-    <div><span>Личный рекорд</span><b>{{ format(stats.best) }}</b></div>
-    <div><span>Среднее за 5</span><b>{{ format(average) }}</b></div>
+    <aside class="board" aria-labelledby="leaders-title">
+      <div class="board-head">
+        <Trophy :size="20" aria-hidden="true" />
+        <h3 id="leaders-title">Топ-10</h3>
+        <button type="button" class="icon-btn" :disabled="loading || saving || racing"
+          title="Обновить рейтинг" aria-label="Обновить рейтинг" @click="refresh">
+          <RefreshCw :size="17" :class="{ 'animate-spin': loading }"/>
+        </button>
+      </div>
+      <p class="board-note">Лучшее время каждого пилота</p>
+      <div v-if="board?.me" class="my-place" role="status">
+        <span>Твоё место</span>
+        <strong>{{ board.me.rank }} <small>из {{ board.players }}</small></strong>
+      </div>
+      <p v-if="unavailable" class="board-error" role="status">Рейтинг недоступен. Попробуй обновить позже.</p>
+      <ol v-if="board?.top.length" class="leader-list">
+        <li v-for="entry in board.top" :key="entry.pilot" :class="{ mine: entry.pilot === board.me?.pilot }">
+          <span class="position" :data-rank="entry.rank">{{ entry.rank }}</span>
+          <span>{{ pilotName(entry.pilot) }} <small v-if="entry.pilot === board.me?.pilot">ты</small></span>
+          <b>{{ format(entry.ms) }}</b>
+        </li>
+      </ol>
+      <div v-else-if="!unavailable" class="no-scores">
+        <Flag :size="32" aria-hidden="true"/>
+        <p v-if="loading">Загружаем результаты…</p>
+        <template v-else>
+          <strong>Пока нет результатов</strong>
+          <p>Дождись, пока погаснут огни, и займи первое место.</p>
+        </template>
+      </div>
+    </aside>
   </div>
 </template>
 
 <style scoped>
+.race-body { display:grid; grid-template-columns: minmax(0, 1fr) 19rem; }
+.race-main { min-width:0; display:flex; flex-direction:column; }
 .start-pad {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   position: relative;
   text-align: center;
   padding: clamp(1.65rem, 4.7vh, 3rem) clamp(1rem, 4vw, 2rem) 1.4rem;
@@ -226,9 +166,9 @@ onUnmounted(() => {
   box-shadow: 0 0 0 3px #350d11, 0 0 24px #ff22299c, 0 0 62px #ff243652;
 }
 .reaction-message { margin: 1.8rem auto 1.25rem; }
-h3 { font-size: clamp(2rem, 4.4vw, 2.85rem); letter-spacing: -.05em; line-height: 1.1; }
+.reaction-message h3 { font-size: clamp(2rem, 4.4vw, 2.85rem); letter-spacing: -.05em; line-height: 1.1; }
 #race-note { color: #b7c7d6; line-height: 1.45; margin: .65rem auto 0; }
-button {
+.start-pad button {
   min-height: 3.5rem;
   padding: .8rem 2rem;
   width: min(100%, 360px);
@@ -240,12 +180,12 @@ button {
   background: var(--mint);
   letter-spacing: -.03em;
 }
-button:hover { background: #85ffd9; }
-button:focus-visible { outline-color: var(--mint); }
+.start-pad button:hover { background: #85ffd9; }
+.start-pad button:focus-visible { outline-color: var(--mint); }
 [data-phase="waiting"] button { background: #273845; color: #e3edf8; }
 [data-phase="go"] button { box-shadow: 0 0 38px #1cffbf66; }
-:is([data-phase="early"], [data-phase="timeout"]) h3 { color: #ff8583; }
-:is([data-phase="result"], [data-phase="go"]) h3 { color: var(--mint); }
+:is([data-phase="early"], [data-phase="timeout"]) .reaction-message h3 { color: #ff8583; }
+:is([data-phase="result"], [data-phase="go"]) .reaction-message h3 { color: var(--mint); }
 .race-input-tip { margin-top: .72rem; color: #90a3b6; font-size: .86rem; }
 .race-stats {
   display: grid;
@@ -268,8 +208,60 @@ button:focus-visible { outline-color: var(--mint); }
 @media (max-height: 540px) {
   .starting-lights { width: min(56svh, 290px); }
   .start-pad, .race-stats { padding-block: .7rem; }
-  h3 { font-size: 1.85rem; }
+  .reaction-message h3 { font-size: 1.85rem; }
   .reaction-message { margin: .85rem auto; }
   .race-input-tip { display: none; }
+}
+.board {
+  display:flex; flex-direction:column;
+  border-left:1px solid #a9c9de29;
+  padding:1.25rem 1.15rem 1rem;
+  background:#0e1926;
+}
+.board-head { display:flex; align-items:center; gap:.6rem; color:var(--mint); }
+.board-head h3 { color:#f6f9fc; font-size:1.25rem; font-weight:750; letter-spacing:-.04em; }
+.board-head .icon-btn { margin-left:auto; margin-right:-.45rem; width:2rem; height:2rem; color:#a9bed0; }
+.board-head .icon-btn:hover { color:var(--mint); }
+.board-head button:disabled { opacity:.55; cursor:default; }
+.board-note, .board-error, .no-scores p { font-size:.82rem; color:#a5b8cb; line-height:1.5; }
+.board-note { margin:.25rem 0 1rem; }
+.board-error { color:#ffaaa6; margin-bottom:.5rem; }
+.my-place {
+  display:flex; justify-content:space-between; align-items:center;
+  padding:.7rem .8rem; margin-bottom:.65rem;
+  background:#53efbe10; border:1px solid #53efbe40; border-radius:.7rem;
+  font-size:.86rem; font-weight:600; color:var(--mint);
+}
+.my-place strong { font:700 1.15rem var(--font-mono); }
+.my-place small { font:500 .8rem var(--font-sans); color:#acccce; }
+.leader-list { font-size:.86rem; font-weight:550; }
+.leader-list li {
+  display:grid; gap:.5rem; align-items:center; grid-template-columns:1.85rem 1fr auto;
+  border-bottom:1px solid #a9c9de18; padding:.39rem .1rem;
+}
+.leader-list li:last-child { border:0; }
+.leader-list .mine { color:var(--mint); }
+.leader-list small { font-size:.68rem; font-weight:700; text-transform:uppercase; padding-left:.2rem; }
+.leader-list b { font:500 .98rem var(--font-mono); white-space:nowrap; }
+.position {
+  display:grid; place-items:center; height:1.55rem; width:1.55rem;
+  font:600 .86rem var(--font-mono); color:#9bb0c3; border-radius:.4rem;
+}
+.position[data-rank="1"] { color:#ffda74; background:#ffda7420; }
+.position[data-rank="2"] { color:#d7ecff; background:#d7ecff1c; }
+.position[data-rank="3"] { color:#ffaf83; background:#ffaf831c; }
+.no-scores {
+  margin:auto; padding:1.5rem 0 2rem; max-width:14rem;
+  display:grid; justify-items:center; gap:.55rem; text-align:center;
+}
+.no-scores svg { color:var(--mint); margin-bottom:.5rem; }
+.no-scores strong { font-size:.97rem; }
+@media (max-width: 855px) {
+  .race-body { grid-template-columns:minmax(0, 1fr); }
+  .board { border-left:0; border-top:1px solid #a9c9de29; padding:1rem 1.3rem; }
+  .no-scores { padding:.6rem 0 1rem; max-width:20rem; }
+  .no-scores svg { display:none; }
+  .board-note { margin-bottom:.7rem; }
+  .race-stats { padding-block:1rem; }
 }
 </style>

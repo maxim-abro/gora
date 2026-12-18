@@ -91,7 +91,7 @@ onMounted(() => dialog.value?.showModal())
 }
 .race-dialog {
   --mint: #53efbe;
-  width: min(94vw, 850px);
+  width: min(94vw, 1000px);
   max-height: 94dvh;
   background: #0b131e;
   border-color: #304457;
