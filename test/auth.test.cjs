@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { createApp } = require('../dist/app');
 const { Db } = require('../dist/db');
 const { Mailer } = require('../dist/mail');
@@ -8,8 +8,8 @@ const { migrate } = require('../dist/migrate');
 const { hashPassword } = require('../dist/security');
 
 const schema = 'test_' + randomBytes(10).toString('hex');
-const password = 'first test passphrase',
-  newPassword = 'second test passphrase';
+const password = 'Тестов1!',
+  newPassword = 'Second2!';
 const email = 'user@example.org';
 let db, app, base;
 const messages = [];
@@ -265,4 +265,164 @@ test('mail links use the trusted frontend origin and a fragment for one-time cre
     assert.equal(link.search, '');
     assert.equal(link.hash, '#/' + route + '?token=' + token);
   }
+});
+
+test('new passwords require eight characters, lower, upper, digit and punctuation or symbol', async () => {
+  for (const pw of [
+    'Abcde1!',
+    'UPPER12!',
+    'lower12!',
+    'NoNumber!',
+    'NoSymbol8',
+    'HasSpace1 ',
+    '  Aa1!  ',
+    'Aa1!' + 'x'.repeat(125),
+  ]) {
+    assert.throws(() => hashPassword(pw), /PASSWORD_REQUIREMENTS/);
+  }
+  await api(
+    '/auth/register',
+    { email: 'invalid@example.org', password: 'NoSymbol8' },
+    400,
+    null,
+    '192.0.2.61',
+  );
+  const legacy = 'previous passphrase';
+  const address = 'legacy@example.org';
+  await db.pool.query('INSERT INTO users(email,password_hash,verified_at) VALUES ($1,$2,now())', [
+    address,
+    await require('argon2').hash(legacy),
+  ]);
+  const { accessToken } = await api(
+    '/auth/login',
+    { email: address, password: legacy },
+    200,
+    null,
+    '192.0.2.61',
+  );
+  await api(
+    '/auth/change-password',
+    { currentPassword: legacy, newPassword: 'WeakPassword1' },
+    400,
+    accessToken,
+  );
+  await api(
+    '/auth/change-password',
+    { currentPassword: legacy, newPassword: 'Strong1!' },
+    200,
+    accessToken,
+  );
+});
+
+test('choice voting validates the pair and counts simultaneous guest requests only once', async () => {
+  const browserId = randomUUID();
+  const body = { questionId: 'limbs', optionId: 'arms', browserId };
+  const vote = (extra = {}, code = 200) => api('/choices/vote', { ...body, ...extra }, code);
+  await vote({ questionId: 'unknown' }, 400);
+  await vote({ optionId: 'now' }, 400);
+  await vote({ browserId: 'bad' }, 400);
+  await vote({ userId: randomUUID() }, 400);
+  const batch = await Promise.all(
+    Array.from({ length: 10 }, (_, i) => vote({ optionId: i % 2 ? 'legs' : 'arms' })),
+  );
+  assert.equal(batch.filter((r) => !r.repeated).length, 1);
+  assert.ok(
+    batch.every((r) => r.optionId === batch[0].optionId && r.votes.arms + r.votes.legs === 1),
+  );
+  const other = batch[0].optionId === 'legs' ? 'arms' : 'legs';
+  assert.deepEqual(await vote({ optionId: other }), { ...batch[0], repeated: true });
+  assert.deepEqual((await vote({ optionId: other, browserId: randomUUID() })).votes, {
+    arms: 1,
+    legs: 1,
+  });
+  assert.deepEqual((await vote({ questionId: 'jackpot', optionId: 'yearly' })).votes, {
+    now: 0,
+    yearly: 1,
+  });
+});
+
+test('first guest vote survives sign-in, repeat on another browser and sign-out', async () => {
+  const { accessToken } = await api('/auth/login', { email, password }, 200, null, '192.0.2.62');
+  const a = randomUUID(),
+    b = randomUUID(),
+    c = randomUUID();
+  const vote = (browserId, token, optionId = 'flight') =>
+    api('/choices/vote', { questionId: 'transport', optionId, browserId }, 200, token);
+  const first = await vote(a, null, 'teleport');
+  const expected = { optionId: 'teleport', repeated: true, votes: { teleport: 1, flight: 0 } };
+  assert.deepEqual(first, { ...expected, repeated: false });
+  assert.deepEqual(await vote(a, accessToken), expected);
+  assert.deepEqual(await vote(b, accessToken), expected);
+  assert.deepEqual(await vote(b), expected);
+  assert.equal((await vote(c)).votes.flight, 1);
+  assert.deepEqual(await vote(c, accessToken), expected);
+  assert.deepEqual(await vote(c), expected);
+});
+
+test('the guest cookie keeps the vote if local storage is reset', async () => {
+  async function vote(cookie) {
+    return fetch(base + '/choices/vote', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'X-Gora-Client': 'web',
+        origin: 'http://localhost:5173',
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify({ questionId: 'lag', optionId: 'fps', browserId: randomUUID() }),
+    });
+  }
+  const response = await vote();
+  const cookie = response.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly/);
+  assert.equal((await response.json()).repeated, false);
+  const retry = await vote(cookie.split(';')[0]);
+  assert.deepEqual(await retry.json(), {
+    optionId: 'fps',
+    repeated: true,
+    votes: { ping: 0, fps: 1 },
+  });
+});
+
+test('web login links old guest answers before another device can vote, resolving overlaps', async () => {
+  const { accessToken } = await api('/auth/login', { email, password }, 200, null, '192.0.2.70');
+  const remote = randomUUID(),
+    browserId = randomUUID();
+  const onRemote = (questionId, optionId) =>
+    api('/choices/vote', { browserId: remote, questionId, optionId }, 200, accessToken);
+  await onRemote('office', 'mail');
+  let cookie = '';
+  const web = async (url, body) => {
+    const res = await fetch(base + url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'X-Gora-Client': 'web',
+        origin: 'http://localhost:5173',
+        'X-Forwarded-For': '192.0.2.71',
+        cookie,
+      },
+      body: JSON.stringify(body),
+    });
+    assert.equal(res.status, 200);
+    cookie ||= res.headers.get('set-cookie').split(';')[0];
+    return res.json();
+  };
+  await web('/choices/vote', { browserId, questionId: 'office', optionId: 'call' });
+  await web('/choices/vote', { browserId, questionId: 'perks', optionId: 'sleep' });
+  await web('/auth/login', { email, password });
+  assert.deepEqual(await onRemote('perks', 'food'), {
+    optionId: 'sleep',
+    repeated: true,
+    votes: { sleep: 1, food: 0 },
+  });
+  assert.deepEqual(await onRemote('office', 'call'), {
+    optionId: 'mail',
+    repeated: true,
+    votes: { call: 0, mail: 1 },
+  });
+  assert.deepEqual(
+    await web('/choices/vote', { browserId, questionId: 'office', optionId: 'call' }),
+    { optionId: 'mail', repeated: true, votes: { call: 0, mail: 1 } },
+  );
 });

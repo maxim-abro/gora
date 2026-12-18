@@ -25,20 +25,20 @@ export class CredentialsDto extends EmailDto {
   @IsString() @Length(1, 128) password!: string;
 }
 export class RegisterDto extends EmailDto {
-  @IsString() @Length(12, 128) password!: string;
+  @IsString() @Length(8, 128) password!: string;
 }
 class TokenDto {
   @IsString() @Matches(/^[a-zA-Z0-9_-]{43}$/) token!: string;
 }
 export class VerifyDto extends TokenDto {
-  @IsString() @Length(12, 128) password!: string;
+  @IsString() @Length(1, 128) password!: string;
 }
 export class ResetDto extends TokenDto {
-  @IsString() @Length(12, 128) newPassword!: string;
+  @IsString() @Length(8, 128) newPassword!: string;
 }
 export class ChangeDto {
   @IsString() @Length(1, 128) currentPassword!: string;
-  @IsString() @Length(12, 128) newPassword!: string;
+  @IsString() @Length(8, 128) newPassword!: string;
 }
 export class RoleDto {
   @IsIn(['user', 'admin']) role!: Role;

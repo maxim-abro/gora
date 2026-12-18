@@ -9,7 +9,16 @@ import {
 import { PoolClient } from 'pg';
 import { Db } from './db';
 import { Mailer, Purpose } from './mail';
-import { Account, User, digest, hashPassword, matches, newToken, profile } from './security';
+import {
+  Account,
+  User,
+  digest,
+  generatePassword,
+  hashPassword,
+  matches,
+  newToken,
+  profile,
+} from './security';
 import { ChangeDto, CredentialsDto, RegisterDto, ResetDto, VerifyDto } from './dto';
 
 const invalidLogin = () => new UnauthorizedException('INVALID_CREDENTIALS');
@@ -30,7 +39,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     private readonly mail: Mailer,
   ) {}
   async onModuleInit() {
-    this.dummy = await hashPassword(newToken());
+    this.dummy = await hashPassword(generatePassword());
     await this.purge();
     this.cleanup = setInterval(
       () => this.purge().catch(() => console.error('Token cleanup failed')),

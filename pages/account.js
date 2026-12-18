@@ -14,13 +14,13 @@ const screens = {
   ],
   'reset-password': [
     'Новый пароль',
-    'Используй от 12 до 128 символов.',
+    'Придумай новый пароль для своего аккаунта.',
     'Сохранить пароль',
     ['next', 'repeat'],
   ],
   'change-password': [
     'Смена пароля',
-    'Введи текущий пароль из своего аккаунта или временный пароль. Новый пароль должен содержать от 12 до 128 символов.',
+    'Введи текущий пароль из своего аккаунта или временный пароль.',
     'Сменить пароль',
     ['email', 'current', 'next', 'repeat'],
   ],
@@ -56,6 +56,26 @@ if (
   form.hidden = false;
 }
 
+function checkPassword() {
+  const input = get('next');
+  const value = input.value;
+  const missing = [];
+  if ([...value.trim()].length < 8) missing.push('минимум 8 символов');
+  if (!/\p{Ll}/u.test(value)) missing.push('строчную букву');
+  if (!/\p{Lu}/u.test(value)) missing.push('заглавную букву');
+  if (!/\p{Nd}/u.test(value)) missing.push('цифру');
+  if (!/[\p{P}\p{S}]/u.test(value)) missing.push('спецсимвол (!, #, %)');
+  const message = missing.length ? 'Добавь ' + missing.join(', ') + '.' : '';
+  const hint = get('requirements');
+  hint.textContent = !value
+    ? 'От 8 до 128 символов, строчная и заглавная буквы, цифра и спецсимвол.'
+    : message || 'Пароль подходит.';
+  hint.classList.toggle('error', !!value && !!message);
+  input.setCustomValidity(message);
+}
+get('next').addEventListener('input', checkPassword);
+checkPassword();
+
 async function post(route, data, bearer) {
   const headers = { 'Content-Type': 'application/json' };
   if (bearer) headers.Authorization = 'Bearer ' + bearer;
@@ -87,8 +107,8 @@ form.addEventListener('submit', async (event) => {
     password = get('current').value,
     newPassword = get('next').value;
   if (fields.includes('next')) {
-    if (newPassword.trim().length < 12 || newPassword.length > 128)
-      return status('Используй от 12 до 128 символов.', true);
+    checkPassword();
+    if (!get('next').reportValidity()) return;
     if (newPassword !== get('repeat').value) return status('Пароли не совпадают.', true);
     if (password === newPassword) return status('Новый пароль должен отличаться от старого.', true);
   }

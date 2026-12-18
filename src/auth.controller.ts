@@ -1,4 +1,11 @@
-import { browserRequest, credentials, issueCookie, clearCookie } from './browser';
+import { ChoicesService } from './choices.service';
+import {
+  browserRequest,
+  existingChoiceBrowser,
+  credentials,
+  issueCookie,
+  clearCookie,
+} from './browser';
 import type { Request, Response } from 'express';
 import {
   Controller,
@@ -14,12 +21,15 @@ import { Throttle } from '@nestjs/throttler';
 import { AccessLevel, Current } from './access';
 import { AuthService, Session } from './auth.service';
 import { EmailDto, RegisterDto, VerifyDto, CredentialsDto, ChangeDto, ResetDto } from './dto';
-import { profile } from './security';
+import { digest, profile } from './security';
 
 const Limit = (limit: number) => Throttle({ default: { ttl: 60000, limit } });
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly choices: ChoicesService,
+  ) {}
   @Post('register')
   @HttpCode(202)
   @AccessLevel('public')
@@ -67,6 +77,13 @@ export class AuthController {
     const web = browserRequest(req);
     const result = await this.auth.login(dto);
     if (!web) return result;
+    const browser = existingChoiceBrowser(req);
+    if (browser) {
+      // A game data issue must not prevent signing in. The next vote also reconciles this pair.
+      await this.choices.claimGuestVotes(digest(browser), result.user.id).catch(() => {
+        console.error('Could not reconcile guest votes');
+      });
+    }
     issueCookie(res, result.accessToken, result.expiresAt);
     return { user: result.user, expiresAt: result.expiresAt };
   }

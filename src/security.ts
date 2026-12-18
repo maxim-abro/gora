@@ -7,9 +7,19 @@ export function newToken() {
 export function digest(token: string) {
   return createHash('sha256').update(token).digest();
 }
+export function generatePassword() {
+  return newToken() + 'aA1!';
+}
 export function hashPassword(value: string) {
-  if (value.trim().length < 12 || value.length > 128)
-    throw new BadRequestException('PASSWORD_LENGTH');
+  if (
+    [...value.trim()].length < 8 ||
+    [...value].length > 128 ||
+    !/\p{Ll}/u.test(value) ||
+    !/\p{Lu}/u.test(value) ||
+    !/\p{Nd}/u.test(value) ||
+    !/[\p{P}\p{S}]/u.test(value)
+  )
+    throw new BadRequestException('PASSWORD_REQUIREMENTS');
   return hash(value, { type: argon2id, memoryCost: 32768, timeCost: 3, parallelism: 1 });
 }
 export const matches = verify;

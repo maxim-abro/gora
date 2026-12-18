@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { Db } from './db';
-import { hashPassword } from './security';
-import { randomBytes } from 'node:crypto';
+import { generatePassword, hashPassword } from './security';
 import { isEmail } from 'class-validator';
 
 async function provision() {
@@ -9,7 +8,7 @@ async function provision() {
   if (!email || !isEmail(email)) throw new Error('Specify an email');
   const db = new Db();
   try {
-    const password = randomBytes(20).toString('base64url');
+    const password = generatePassword();
     const result = await db.pool.query(
       `INSERT INTO users(email,password_hash,role,verified_at,temporary_until)
   VALUES($1,$2,'admin',now(),now()+interval '24 hours') ON CONFLICT(email) DO NOTHING RETURNING id`,

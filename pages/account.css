@@ -96,6 +96,13 @@ a {
 #feedback:empty {
   display: none;
 }
+#requirements {
+  display: block;
+  margin-top: 6px;
+  font-weight: 500;
+  color: #145844;
+}
+#requirements.error,
 #feedback.error {
   color: #a22a21;
 }

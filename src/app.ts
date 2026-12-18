@@ -12,6 +12,8 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import { AuthController } from './auth.controller';
+import { ChoicesService } from './choices.service';
+import { ChoicesController } from './choices.controller';
 import { AdminController } from './admin.controller';
 import { PagesController } from './pages.controller';
 import { AuthService } from './auth.service';
@@ -41,10 +43,17 @@ class HealthController {
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])],
-  controllers: [AuthController, AdminController, HealthController, PagesController],
+  controllers: [
+    AuthController,
+    ChoicesController,
+    AdminController,
+    HealthController,
+    PagesController,
+  ],
   providers: [
     Db,
     AuthService,
+    ChoicesService,
     Mailer,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AccessGuard },

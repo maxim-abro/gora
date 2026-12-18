@@ -45,9 +45,10 @@
             type="password"
             autocomplete="new-password"
             id="next"
-            minlength="12"
-            maxlength="128"
-        /></label>
+            aria-describedby="requirements"
+            minlength="8"
+            maxlength="128" /><small id="requirements" aria-live="polite"></small
+        ></label>
         <label hidden
           >Повтори новый пароль<input
             disabled
@@ -55,7 +56,7 @@
             type="password"
             autocomplete="new-password"
             id="repeat"
-            minlength="12"
+            minlength="8"
             maxlength="128"
         /></label>
         <button type="submit">Продолжить</button>
