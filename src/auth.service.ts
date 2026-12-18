@@ -15,7 +15,7 @@ import { ChangeDto, CredentialsDto, RegisterDto, ResetDto, VerifyDto } from './d
 const invalidLogin = () => new UnauthorizedException('INVALID_CREDENTIALS');
 const invalidLink = () => new BadRequestException('INVALID_OR_EXPIRED_LINK');
 const accepted = { accepted: true };
-const fields = 'id,email,role,verified_at,temporary_until';
+const fields = 'id,email,role,verified_at,temporary_until,blocked_at';
 export interface Session {
   user: User;
   key: Buffer;
@@ -63,7 +63,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       const user = (
         await c.query<User>('SELECT ' + fields + ' FROM users WHERE email=$1 FOR UPDATE', [email])
       ).rows[0];
-      if (!user || Boolean(user.verified_at) !== (purpose === 'reset')) return false;
+      if (!user || user.blocked_at || Boolean(user.verified_at) !== (purpose === 'reset'))
+        return false;
       // Serialize resends. An unsolicited retry must never overwrite an active account.
       const issued = await c.query(
         `INSERT INTO email_tokens(user_id,purpose,digest,expires_at)
@@ -88,7 +89,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   private async link(token: string, purpose: Purpose) {
     const { rows } = await this.db.pool.query<Account>(
       `SELECT u.* FROM users u JOIN email_tokens t ON t.user_id=u.id
-   WHERE t.digest=$1 AND t.purpose=$2 AND t.expires_at>now()`,
+   WHERE u.blocked_at IS NULL AND t.digest=$1 AND t.purpose=$2 AND t.expires_at>now()`,
       [digest(token), purpose],
     );
     if (!rows[0]) throw invalidLink();
@@ -116,6 +117,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       .rows[0];
     const ok = await matches(u?.password_hash ?? this.dummy, dto.password);
     if (!u || !ok) throw invalidLogin();
+    if (u.blocked_at) throw new ForbiddenException('ACCOUNT_BLOCKED');
     if (!u.verified_at) throw new ForbiddenException('EMAIL_NOT_VERIFIED');
     const accessToken = newToken();
     return this.db.tx(async (c) => {
@@ -123,7 +125,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         await c.query<User>(
           'SELECT ' +
             fields +
-            ' FROM users WHERE id=$1 AND password_hash=$2 AND (temporary_until IS NULL OR temporary_until>now()) FOR UPDATE',
+            ' FROM users WHERE id=$1 AND password_hash=$2 AND blocked_at IS NULL AND (temporary_until IS NULL OR temporary_until>now()) FOR UPDATE',
           [u.id, u.password_hash],
         )
       ).rows[0];
@@ -152,7 +154,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     const user = (
       await this.db.pool.query<User>(
         `SELECT ${fields} FROM users u JOIN sessions s ON s.user_id=u.id
-    WHERE s.digest=$1 AND s.expires_at>now() AND u.verified_at IS NOT NULL AND (u.temporary_until IS NULL OR u.temporary_until>now())`,
+    WHERE s.digest=$1 AND s.expires_at>now() AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL AND (u.temporary_until IS NULL OR u.temporary_until>now())`,
         [key],
       )
     ).rows[0];

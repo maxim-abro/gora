@@ -9,6 +9,8 @@ import {
   Max,
   IsInt,
   IsOptional,
+  IsBoolean,
+  ValidateIf,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { Role } from './security';
@@ -41,7 +43,15 @@ export class ChangeDto {
 export class RoleDto {
   @IsIn(['user', 'admin']) role!: Role;
 }
+export class BlockDto {
+  @IsBoolean() blocked!: boolean;
+}
 export class PageDto {
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit = 25;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(1000000) offset = 0;
+  @IsOptional() @IsString() @MaxLength(254) search?: string;
+  @IsOptional() @IsIn(['admin', 'user']) role?: Role;
+  @IsOptional() @IsIn(['active', 'pending', 'blocked']) status?: 'active' | 'pending' | 'blocked';
+
+  @ValidateIf((_, v) => v !== undefined) @Type(() => Number) @IsInt() @Min(1) @Max(100) limit = 25;
+  @ValidateIf((_, v) => v !== undefined) @Type(() => Number) @IsInt() @Min(0) @Max(1000000) offset =
+    0;
 }

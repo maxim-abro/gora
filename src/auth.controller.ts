@@ -1,4 +1,15 @@
-import { Controller, Get, Post, HttpCode, Body } from '@nestjs/common';
+import { browserRequest, credentials, issueCookie, clearCookie } from './browser';
+import type { Request, Response } from 'express';
+import {
+  Controller,
+  Get,
+  Post,
+  HttpCode,
+  Body,
+  Req,
+  Res,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AccessLevel, Current } from './access';
 import { AuthService, Session } from './auth.service';
@@ -48,8 +59,28 @@ export class AuthController {
   @HttpCode(200)
   @AccessLevel('public')
   @Limit(10)
-  login(@Body() dto: CredentialsDto) {
-    return this.auth.login(dto);
+  async login(
+    @Body() dto: CredentialsDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const web = browserRequest(req);
+    const result = await this.auth.login(dto);
+    if (!web) return result;
+    issueCookie(res, result.accessToken, result.expiresAt);
+    return { user: result.user, expiresAt: result.expiresAt };
+  }
+  @Get('session')
+  @AccessLevel('public')
+  async restore(@Req() req: Request) {
+    const header = credentials(req);
+    if (!header) return { user: null };
+    try {
+      return { user: profile((await this.auth.session(header)).user) };
+    } catch (e) {
+      if (e instanceof UnauthorizedException) return { user: null };
+      throw e;
+    }
   }
   @Get('me')
   @AccessLevel('account')
@@ -60,13 +91,26 @@ export class AuthController {
   @HttpCode(200)
   @AccessLevel('account')
   @Limit(6)
-  change(@Current() s: Session, @Body() dto: ChangeDto) {
-    return this.auth.change(s, dto);
+  async change(
+    @Current() s: Session,
+    @Body() dto: ChangeDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.auth.change(s, dto);
+    if (browserRequest(req)) clearCookie(res);
+    return result;
   }
   @Post('logout')
   @HttpCode(200)
   @AccessLevel('account')
-  logout(@Current() s: Session) {
-    return this.auth.logout(s);
+  async logout(
+    @Current() s: Session,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const result = await this.auth.logout(s);
+    if (browserRequest(req)) clearCookie(res);
+    return result;
   }
 }

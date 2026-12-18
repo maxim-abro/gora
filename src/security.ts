@@ -20,6 +20,7 @@ export interface User {
   role: Role;
   verified_at: Date | null;
   temporary_until: Date | null;
+  blocked_at: Date | null;
 }
 export interface Account extends User {
   password_hash: string;

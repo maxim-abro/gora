@@ -1,3 +1,4 @@
+import { credentials } from './browser';
 import {
   CanActivate,
   createParamDecorator,
@@ -30,7 +31,7 @@ export class AccessGuard implements CanActivate {
     ]);
     if (level === 'public') return true;
     const req = ctx.switchToHttp().getRequest<ApiRequest>();
-    const session = await this.auth.session(req.headers.authorization);
+    const session = await this.auth.session(credentials(req));
     if (session.user.temporary_until && level !== 'account')
       throw new ForbiddenException('PASSWORD_CHANGE_REQUIRED');
     if (level === 'admin' && session.user.role !== 'admin')

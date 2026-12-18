@@ -178,3 +178,91 @@ test('account pages are available and login is throttled', async () => {
   for (let i = 0; i <= 10; i++)
     await api('/auth/login', {}, i === 10 ? 429 : 400, undefined, '192.0.2.52');
 });
+test('web sessions require the declared origin and never put bearer tokens in JSON', async () => {
+  const headers = {
+    'X-Gora-Client': 'web',
+    origin: 'http://localhost:5173',
+    'content-type': 'application/json',
+    'X-Forwarded-For': '192.0.2.28',
+  };
+  const res = await fetch(base + '/auth/login', {
+    headers,
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  assert.equal(res.status, 200);
+  const result = await res.json();
+  assert.equal(result.accessToken, undefined);
+  const raw = res.headers.get('set-cookie');
+  assert.match(raw, /HttpOnly/);
+  assert.match(raw, /SameSite=Strict/);
+  const cookie = raw.split(';')[0];
+  const restore = async (extra) =>
+    fetch(base + '/auth/session', { headers: { ...headers, cookie, ...extra } });
+  assert.equal((await (await restore({})).json()).user.email, email);
+  assert.equal((await restore({ origin: 'https://untrusted.example.org' })).status, 403);
+  assert.equal((await (await restore({ 'X-Gora-Client': '' })).json()).user, null);
+  const logout = await fetch(base + '/auth/logout', {
+    headers: { ...headers, cookie },
+    method: 'POST',
+    body: '{}',
+  });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/);
+  assert.equal((await (await restore({})).json()).user, null);
+});
+test('admin search, revoke, blocking and reactivation', async () => {
+  const access = (addr, pw, status = 200) =>
+    api('/auth/login', { email: addr, password: pw }, status, undefined, '192.0.2.42');
+  const admin = await access('admin@example.org', newPassword);
+  const { accessToken: token } = admin;
+  const user = await access(email, password);
+  const path = '/admin/users/' + user.user.id;
+  const found = await api(
+    '/admin/users/search',
+    { search: 'USER@', status: 'active', role: 'user' },
+    200,
+    token,
+  );
+  assert.equal(found.total, 1);
+  assert.equal(found.items[0].email, email);
+  assert.ok(found.items[0].sessions >= 1);
+  await api(path + '/revoke', {}, 200, token);
+  await api('/auth/me', null, 401, user.accessToken);
+  const fresh = await access(email, password);
+  const block = async (id, blocked, expected, who = token) => {
+    const res = await fetch(base + '/admin/users/' + id + '/block', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + who },
+      body: JSON.stringify({ blocked }),
+    });
+    assert.equal(res.status, expected);
+  };
+  await block(admin.user.id, true, 403);
+  await block(admin.user.id, true, 403, fresh.accessToken);
+  await block(user.user.id, true, 200);
+  await api('/auth/me', null, 401, fresh.accessToken);
+  await access(email, password, 403);
+  assert.equal((await api('/admin/users/search', { status: 'blocked' }, 200, token)).total, 1);
+  await block(user.user.id, false, 200);
+  await access(email, password);
+});
+
+test('mail links use the trusted frontend origin and a fragment for one-time credentials', async () => {
+  const mail = new Mailer();
+  const sent = [];
+  mail.smtp.sendMail = async (message) => {
+    sent.push(message);
+  };
+  for (const [purpose, route] of [
+    ['verify', 'verify-email'],
+    ['reset', 'reset-password'],
+  ]) {
+    const token = randomBytes(32).toString('base64url');
+    await mail.send(email, purpose, token);
+    const link = new URL(sent.at(-1).text.split('\n')[2]);
+    assert.equal(link.origin, 'http://localhost:5173');
+    assert.equal(link.search, '');
+    assert.equal(link.hash, '#/' + route + '?token=' + token);
+  }
+});

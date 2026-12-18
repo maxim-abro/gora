@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createTransport } from 'nodemailer';
-import { origin, required, secret } from './config';
+import { required, secret } from './config';
+import { webOrigins } from './browser';
 
 export type Purpose = 'verify' | 'reset';
 export function transport() {
@@ -22,12 +23,12 @@ export function transport() {
 @Injectable()
 export class Mailer {
   private readonly smtp = transport();
-  private readonly base = origin(required('API_ORIGIN'));
+  private readonly base = webOrigins()[0];
   private readonly logger = new Logger(Mailer.name);
   async send(to: string, purpose: Purpose, token: string) {
     const verify = purpose === 'verify';
     const subject = verify ? 'Подтверждение почты GORA' : 'Восстановление доступа к GORA';
-    const url = this.base + (verify ? '/auth/verify-email' : '/auth/reset-password') + '#' + token;
+    const url = this.base + (verify ? '/#/verify-email' : '/#/reset-password') + '?token=' + token;
     const intro = verify
       ? 'Чтобы подтвердить почту, откройте ссылку и введите пароль, указанный при регистрации. Ссылка действует 24 часа.'
       : 'Чтобы задать новый пароль, откройте ссылку в течение 30 минут.';

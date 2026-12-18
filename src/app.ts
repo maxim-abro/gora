@@ -18,7 +18,7 @@ import { AuthService } from './auth.service';
 import { AccessLevel, AccessGuard } from './access';
 import { Db } from './db';
 import { Mailer } from './mail';
-import { origin, required } from './config';
+import { webOrigins } from './browser';
 
 @Controller()
 @AccessLevel('public')
@@ -78,9 +78,10 @@ export async function createApp() {
     next();
   });
   app.enableCors({
-    origin: required('WEB_ORIGINS').split(',').map(origin),
+    origin: webOrigins(),
+    credentials: true,
     methods: ['GET', 'POST', 'PATCH'],
-    allowedHeaders: ['Authorization', 'Content-Type'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'X-Gora-Client'],
   });
   app.useBodyParser('json', { limit: '12kb' });
   app.useGlobalPipes(
