@@ -20,6 +20,8 @@ export default defineNuxtConfig({
   nitro: { preset: 'node-server' },
   routeRules: {
     '/index.html': { redirect: { to: '/', statusCode: 301 } },
+    '/players/**': { headers: { 'x-robots-tag': 'noindex', 'cache-control': 'no-store' } },
+    '/leaderboard': { headers: { 'cache-control': 'no-store' } },
     '/favorites': { headers: { 'x-robots-tag': 'noindex' } },
     '/favorites/**': { headers: { 'x-robots-tag': 'noindex' } },
     '/admin': { headers: { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' } },

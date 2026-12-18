@@ -1,9 +1,18 @@
 export type RGB = [number, number, number]
 
+export const categories = [
+  { id: 'all', name: 'Все' },
+  { id: 'games', name: 'Игры' },
+  { id: 'movies', name: 'Фильмы' },
+  { id: 'cartoons', name: 'Мультики' },
+] as const
+export type Category = typeof categories[number]['id']
+
 export interface Hero {
   id: string
   name: string
-  game: string
+  category: Exclude<Category, 'all'>
+  source: string
   detail: string
   goal: RGB
   // Square framing and mask paths use the original WebP coordinates.
@@ -17,13 +26,13 @@ const ramp = (v: number) => Math.max(0, Math.min(1, v))
 // Goals are local median RGB samples of the material, away from edges and reflections.
 const heroes: Hero[] = [
   {
-    id: 'mario', name: 'Марио', game: 'Super Mario', detail: 'комбинезона',
+    id: 'mario', name: 'Марио', category: 'games', source: 'Super Mario', detail: 'комбинезона',
     frame: [-421, -64, 2176], goal: [27, 86, 214],
     mask: 'M452 750 H881 L988 1110 L961 1320 L1070 1890 H260 L375 1320 L345 1110 Z',
     weight: (r, g, b) => ramp((b - Math.max(r, g) - 5) / 30),
   },
   {
-    id: 'crash', name: 'Краш Бандикут', game: 'Crash Bandicoot 4', detail: 'шорт',
+    id: 'crash', name: 'Краш Бандикут', category: 'games', source: 'Crash Bandicoot 4', detail: 'шорт',
     frame: [0, 0, 1080], goal: [12, 107, 149],
     mask: `M454 597 Q460 562 486 534 Q497 520 525 524 L540 526 L558 545 L576 559
       L602 577 L614 596 Q615 614 587 632 L540 644 L540 656 L516 658 L522 637 L520 614
@@ -32,7 +41,7 @@ const heroes: Hero[] = [
     weight: (r, _g, b) => ramp((b - r - 8) / 34),
   },
   {
-    id: 'scorpion', name: 'Скорпион', game: 'Mortal Kombat 11', detail: 'жилета',
+    id: 'scorpion', name: 'Скорпион', category: 'games', source: 'Mortal Kombat 11', detail: 'жилета',
     frame: [448, 0, 1152], goal: [125, 96, 35],
     mask: `M681 1110 L744 866 L828 865 L829 900 L874 883 Q864 996 890 1105 Z
       M892 885 L917 885 L928 981 L914 1009 L937 1009 L966 1109 L927 1109 Q894 1000 892 885 Z
@@ -41,7 +50,7 @@ const heroes: Hero[] = [
     weight: (r, g, b) => ramp((g - b - 3) / 19) * ramp((r - g) / 10) * ramp((215 - r) / 48),
   },
   {
-    id: 'rayman', name: 'Рейман', game: 'Rayman Legends', detail: 'толстовки',
+    id: 'rayman', name: 'Рейман', category: 'games', source: 'Rayman Legends', detail: 'толстовки',
     frame: [-69, -20, 590], goal: [69, 44, 73],
     mask: `M157 319 L255 239 L286 263 L325 290 L326 388 L290 377 L292 291
       L277 287 L273 310 Q285 315 280 341 L275 363 L250 360 L254 344
@@ -50,7 +59,7 @@ const heroes: Hero[] = [
     weight: (r, g, b) => ramp((Math.min(b, r) - g - 2) / 10) * ramp((b - r + 12) / 8),
   },
   {
-    id: 'baron', name: 'Кровавый Барон', game: 'Ведьмак 3', detail: 'накидки',
+    id: 'baron', name: 'Кровавый Барон', category: 'games', source: 'Ведьмак 3', detail: 'накидки',
     frame: [360, 0, 1080], goal: [151, 3, 2],
     mask: `M461 474 L566 415 L598 365 L784 267 L679 423 L643 593 L615 652 L599 805
       L562 741 L588 642 L528 584 Z
@@ -62,7 +71,7 @@ const heroes: Hero[] = [
     weight: (r, g, b) => ramp((r * .43 - Math.max(g, b)) / 12) * ramp((r - 10) / 24),
   },
   {
-    id: 'jimmy', name: 'Джимми Хопкинс', game: 'Bully', detail: 'школьной куртки',
+    id: 'jimmy', name: 'Джимми Хопкинс', category: 'games', source: 'Bully', detail: 'школьной куртки',
     frame: [0, 0, 1920], goal: [34, 35, 59],
     mask: `M220 855 L447 751 L780 583 L866 650 L813 970 L783 1454 L682 1754 L531 1661
       L535 1160 L212 1100 Z M1027 693 L1215 503 L1503 570 L1575 920 L1415 1713
@@ -71,7 +80,7 @@ const heroes: Hero[] = [
       * ramp((112 - b) / 24),
   },
   {
-    id: 'kratos', name: 'Кратос', game: 'God of War', detail: 'татуировки',
+    id: 'kratos', name: 'Кратос', category: 'games', source: 'God of War', detail: 'татуировки',
     frame: [0, 0, 1152], goal: [121, 78, 75],
     mask: `M618 0 L698 0 C734 45 735 140 707 220 L692 273 L727 355 L637 390
       Q626 356 563 299 Q636 148 618 0 Z
@@ -82,8 +91,12 @@ const heroes: Hero[] = [
   },
 ]
 
-export function shuffledHeroes(previousId?: string) {
-  const order = [...heroes]
+export function heroesIn(category: Category) {
+  return heroes.filter(hero => category === 'all' || hero.category === category)
+}
+
+export function shuffledHeroes(category: Category, previousId?: string) {
+  const order = heroesIn(category)
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[order[i], order[j]] = [order[j], order[i]]

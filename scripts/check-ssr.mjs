@@ -21,11 +21,11 @@ const xml = await sitemap.text()
 const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => {
   const { pathname } = new URL(url)
   assert.equal(url, origin + pathname)
-  assert.match(pathname, /^\/(?:(?:games|tests|museum)(?:\/[a-z0-9-]+)?)?$/)
+  assert.match(pathname, /^\/(?:(?:games|tests|museum|leaderboard)(?:\/[a-z0-9-]+)?)?$/)
   return pathname
 })
 assert.equal(new Set(paths).size, paths.length)
-for (const path of ['/', '/games', '/tests', '/games/choices', '/tests/cinema', '/museum', '/museum/1990', '/museum/2010']) {
+for (const path of ['/', '/games', '/tests', '/leaderboard', '/games/choices', '/tests/cinema', '/museum', '/museum/1990', '/museum/2010']) {
   assert.ok(paths.includes(path), path + ' missing from sitemap')
 }
 
@@ -87,7 +87,7 @@ assert.ok(saved.includes('<link rel="canonical" href="' + origin + '/games/memor
 const filtered = await (await get('/tests?topic=cinema')).text()
 assert.match(filtered, /href="\/tests\/cinema\?topic=cinema"/)
 assert.doesNotMatch(filtered, /href="\/tests\/raid/)
-for (const path of ['/games/unknown-project', '/tests/unknown-project', '/museum/1900', '/missing-page']) {
+for (const path of ['/games/unknown-project', '/tests/unknown-project', '/museum/1900', '/players/invalid', '/missing-page']) {
   assert.match(await (await get(path, 404)).text(), /<meta name="robots" content="noindex/)
 }
 for (const [path, target] of [

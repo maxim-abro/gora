@@ -12,6 +12,7 @@ const navigation = [
   { path: '/', title: 'Главная' },
   { path: '/tests', title: 'Тесты' },
   { path: '/games', title: 'Мини-игры' },
+  { path: '/leaderboard', title: 'Рейтинг' },
   { path: '/museum', title: 'Музей интернета' },
 ]
 

@@ -3,7 +3,7 @@ import { getBrowserId } from '~/gameBrowser'
 import { projects } from '#shared/projects'
 
 type Score = { moves: number; ms: number }
-type Player = { player: string; nickname: string | null; rank: number }
+type Player = { player: string; publicId?: string; nickname: string | null; rank: number }
 export type MemoryBoard = {
   players: number
   top: (Player & Score)[]

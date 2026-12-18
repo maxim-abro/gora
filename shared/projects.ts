@@ -3,9 +3,9 @@ import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router
 export const projects = [
   {
     id: 'hero-rgb',
-    title: 'Герой RGB',
+    title: 'Угадай цвет',
     section: 'games',
-    description: 'Помнишь цвет комбинезона Марио? Подбери оттенок по памяти за одну попытку.',
+    description: 'Выбери категорию и вспомни цвет детали на персонаже. Одна попытка на каждый оттенок.',
   },
   {
     id: 'museum',

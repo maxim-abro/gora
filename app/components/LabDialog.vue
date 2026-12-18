@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Swords, X } from '@lucide/vue'
+import { ChevronLeft, Palette, X } from '@lucide/vue'
 import type { Project } from '#shared/projects'
 import Quiz from './Quiz.vue'
 import Reaction from './Reaction.vue'
 import ColorMix from './ColorMix.vue'
 import Memory from './Memory.vue'
 import HeroRgb from './hero-rgb/HeroRgb.vue'
+import CategoryPicker from './hero-rgb/CategoryPicker.vue'
+import type { Category } from './hero-rgb/heroes'
 import SiteVersion from './SiteVersion.vue'
 
 const props = defineProps<{ project: Project | 'about' }>()
@@ -15,6 +17,7 @@ const isStart = computed(() => props.project !== 'about' && props.project.id ===
 const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
 defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
+const category = ref<Category>()
 // A drag from a range input onto the backdrop can emit a click on the dialog.
 let backdropPointer: number | null = null
 
@@ -35,7 +38,7 @@ onMounted(() => dialog.value?.showModal())
     ref="dialog"
     aria-labelledby="dialog-title"
     class="m-auto max-h-[90dvh] w-[min(34rem,92vw)] overscroll-contain rounded-2xl border border-white/15 bg-panel text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
-    :class="{ 'memory-dialog': isMemory, 'race-dialog': isStart, 'hero-dialog': isHero }"
+    :class="{ 'memory-dialog': isMemory, 'race-dialog': isStart, 'hero-dialog': isHero, 'category-dialog': isHero && !category }"
     @close="$emit('close')"
     @pointerdown.capture="trackBackdrop"
     @pointerup.capture="trackBackdrop"
@@ -49,15 +52,21 @@ onMounted(() => dialog.value?.showModal())
           <span class="sr-only">Старт Формулы-1 на реакцию</span>
         </h2>
         <h2 v-else class="flex items-center gap-3 text-xl" id="dialog-title">
-          <Swords v-if="isHero" class="text-accent" :size="23" />
+          <Palette v-if="isHero" class="text-accent" :size="23" />
           {{ project === 'about' ? 'О лаборатории' : project.title }}
         </h2>
-        <SiteVersion v-if="isHero" class="ml-auto text-xs sm:text-sm" />
+        <button v-if="isHero && category" class="category-back" @click="category = undefined">
+          <ChevronLeft :size="17" />Категории
+        </button>
+        <SiteVersion v-else-if="isHero" class="ml-auto hidden text-xs sm:inline sm:text-sm" />
         <button class="icon-btn -mr-2" aria-label="Закрыть" @click="dialog?.close()"><X :size="21" /></button>
       </header>
       <Reaction v-if="isStart" />
       <Memory v-else-if="isMemory" />
-      <HeroRgb v-else-if="isHero" />
+      <template v-else-if="isHero">
+        <HeroRgb v-if="category" :key="category" :category="category" />
+        <CategoryPicker v-else @select="category = $event" />
+      </template>
       <div v-else class="space-y-5 p-5 leading-relaxed sm:p-7">
         <template v-if="project === 'about'">
           <img class="w-full rounded-xl" src="/art/mountain.webp" alt="Лаборатория на горной вершине" />
@@ -79,6 +88,9 @@ onMounted(() => dialog.value?.showModal())
   max-height: 96dvh;
   background: #10131a;
 }
+.category-dialog { width: min(94vw, 42rem); }
+.category-back { margin-left: auto; display: flex; align-items: center; gap: .15rem; font-size: .86rem; color: var(--color-accent); font-weight: 640; min-height: 2.25rem; }
+.category-back:hover { text-decoration: underline; }
 .hero-dialog header { padding-block: .6rem; }
 .hero-dialog h2 { font-size: 1.45rem; }
 @media (max-width: 760px) {
@@ -86,6 +98,12 @@ onMounted(() => dialog.value?.showModal())
   .hero-dialog h2 { font-size: 1.17rem; }
   .hero-dialog { width: min(96vw, 32rem); }
 }
+@media (max-width: 420px) {
+  .hero-dialog header { padding-inline: .85rem; gap: .4rem; }
+  .hero-dialog h2 { gap: .4rem; font-size: 1.03rem; }
+  .category-back { font-size: .77rem; }
+}
+@media (max-width: 355px) { .hero-dialog h2 svg { display: none; } }
 @media (max-height: 560px) and (orientation: landscape) {
   .hero-dialog { width: min(96vw, 48rem); }
   .hero-dialog header { padding-block: .22rem; }

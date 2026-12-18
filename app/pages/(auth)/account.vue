@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { BadgeCheck, KeyRound, Pencil, ShieldCheck } from '@lucide/vue'
+import { playerPath } from '~/players'
+import { BadgeCheck, KeyRound, Pencil, ShieldCheck, UserRound } from '@lucide/vue'
 import { useSession, ApiError, errorText, type Profile } from '~/account'
 import AuthNickname from '~/components/auth/Nickname.vue'
 import { authPages } from '#shared/site'
@@ -94,6 +95,9 @@ watch(() => account.value?.id, () => { editing.value = false })
         <div class="grid gap-3">
           <NuxtLink v-if="account.role === 'admin'" class="btn primary" to="/admin">
             <ShieldCheck :size="20"/>Панель администратора
+          </NuxtLink>
+          <NuxtLink v-if="account.publicId" class="btn secondary" :to="playerPath(account.publicId)">
+            <UserRound :size="18" />Публичный профиль
           </NuxtLink>
           <NuxtLink class="btn secondary" to="/change-password"><KeyRound :size="18"/>Сменить пароль</NuxtLink>
         </div>

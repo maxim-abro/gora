@@ -189,6 +189,10 @@ footer :is(a,button):hover { color: white; }
       linear-gradient(90deg, #070a12e6, #060913ab 42%, transparent 75%);
   }
 }
+@media (min-width: 901px) and (max-width: 1240px) {
+  .main-nav { gap: clamp(.85rem, 1.8vw, 1.45rem); font-size: .87rem; }
+  .site-header .brand { width: 10.1rem; }
+}
 @media (max-width: 900px) {
   :root { --header: 4.4rem; }
   .brand { width: 10.1rem; }

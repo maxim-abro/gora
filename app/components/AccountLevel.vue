@@ -2,7 +2,7 @@
 import { ChevronDown, Zap } from '@lucide/vue'
 import type { Progress } from '~/progress'
 
-const { progress } = defineProps<{ progress: Progress }>()
+const { progress } = defineProps<{ progress: Progress; publicView?: boolean }>()
 const percent = computed(() => (progress.xp - progress.floor) / (progress.next - progress.floor) * 100)
 </script>
 
@@ -34,7 +34,7 @@ const percent = computed(() => (progress.xp - progress.floor) / (progress.next -
       :aria-valuemin="progress.floor" :aria-valuemax="progress.next" :aria-valuenow="progress.xp">
       <div :style="{ width: percent + '%' }"></div>
     </div>
-    <details>
+    <details v-if="!publicView">
       <summary>Как получать XP <ChevronDown :size="18" /></summary>
       <ul>
         <li v-for="source in progress.sources" :key="source.label">
@@ -62,6 +62,7 @@ const percent = computed(() => (progress.xp - progress.floor) / (progress.next -
 .crest { width: clamp(3.7rem, 6.3vw, 5rem); filter: drop-shadow(0 .4rem .9rem #80ed4518); }
 h2 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 760; letter-spacing: -.045em; line-height: 1.2; }
 .meter { background: #ffffff1a; margin: .7rem 0 1.6rem; border-radius: .4rem; overflow: hidden; }
+.meter:last-child { margin-bottom: 0; }
 .meter div { background: linear-gradient(90deg, #5bbf2a, var(--color-accent)); height: .65rem; border-radius: .4rem; }
 summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; cursor: pointer; font-weight: 650; font-size: .9rem; }
 summary::-webkit-details-marker { display: none; }

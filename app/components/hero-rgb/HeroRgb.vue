@@ -2,9 +2,10 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { Check, RotateCcw } from '@lucide/vue'
 import { colorAccuracy } from '../rgb'
-import { shuffledHeroes, type Hero, type RGB } from './heroes'
+import { shuffledHeroes, type Category, type Hero, type RGB } from './heroes'
 import { createPainter } from './paint'
 
+const { category } = defineProps<{ category: Category }>()
 const { reward, record, summary, clearReward } = useGameReward()
 const channels = [
   { letter: 'R', name: 'Красный', color: '#ff626d' },
@@ -17,7 +18,7 @@ interface Answer {
   score: number
 }
 
-const order = shallowRef(shuffledHeroes())
+const order = shallowRef(shuffledHeroes(category))
 const round = ref(0)
 const hero = computed(() => order.value[round.value])
 const answers = ref<Answer[]>([])
@@ -77,7 +78,7 @@ function advance() {
   mix.value = [128, 128, 128]
   if (finished.value) {
     clearReward()
-    order.value = shuffledHeroes(order.value.at(-1)?.id)
+    order.value = shuffledHeroes(category, order.value.at(-1)?.id)
     answers.value = []
     round.value = 0
   } else {
@@ -118,7 +119,7 @@ function advance() {
     <div class="controls">
       <template v-if="!answer">
         <div aria-live="polite">
-          <div class="game-title">{{ hero.game }}</div>
+          <div class="game-title">{{ hero.source }} · {{ round + 1 }} / {{ order.length }}</div>
           <h3>{{ hero.name }}</h3>
           <p>Вспомни цвет {{ hero.detail }}. Одна попытка.</p>
         </div>
@@ -137,7 +138,7 @@ function advance() {
 
       <template v-else>
         <div role="status">
-          <div class="game-title">{{ hero.name }}</div>
+          <div class="game-title">{{ hero.name }} · {{ round + 1 }} / {{ order.length }}</div>
           <h3>Точность <strong>{{ percent(answer.score) }}</strong></h3>
           <GameReward class="mt-3" :reward="reward" />
           <p>Переключай цвета, чтобы сравнить их на герое.</p>

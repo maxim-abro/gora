@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { ArrowLeft, BookOpen, Check, Copy, Flag, FlaskConical, Layers, MessagesSquare, Palette } from '@lucide/vue'
+import { playerName, playerPath, type PlayerProfile } from '~/players'
+import { origin } from '#shared/site'
+import { memoryTime, moveUnit } from '~/composables/useMemory'
+
+const id = String(useRoute().params.publicId)
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) {
+  throw createError({ statusCode: 404 })
+}
+const { data, error } = await useFetch<PlayerProfile>('/progress/players/' + id, {
+  baseURL: useRuntimeConfig().public.apiOrigin,
+  credentials: 'omit', retry: 0, timeout: 6000,
+})
+if (error.value?.statusCode === 404) throw createError({ statusCode: 404 })
+if (!data.value) throw createError({ statusCode: 503 })
+const player = data.value
+const name = playerName(player)
+const { progress, stats } = player
+const title = name + ' — профиль игрока — GORA Labs'
+const description = 'Уровень ' + progress.level + ' · ' + progress.xp + ' XP. Достижения и рекорды игрока ' + name + ' в GORA Labs.'
+useSeoMeta({ title, description, robots: 'noindex, follow', ogTitle: title, ogDescription: description,
+  ogUrl: origin + playerPath(id), ogImage: origin + '/art/mountain.webp' })
+
+const accuracy = (v: number | null) => v === null ? '—' : v.toLocaleString('ru-RU') + '%'
+const results = [
+  { label: 'Старт Формулы-1', icon: Flag, value: stats.bestStart ? stats.bestStart + ' мс' : '—', note: 'Успешных стартов — ' + stats.starts },
+  { label: 'Пиксельная память', icon: Layers,
+    value: stats.bestMoves && stats.bestTime ? stats.bestMoves + ' ' + moveUnit(stats.bestMoves) + ' · ' + memoryTime(stats.bestTime) : '—',
+    note: 'Побед — ' + stats.wins },
+  { label: 'Сложные выборы', icon: MessagesSquare, value: 'Ответов — ' + stats.votes, note: 'Одобренных вопросов — ' + stats.published },
+  { label: 'Угадай цвет', icon: Palette, value: accuracy(stats.heroAccuracy), note: 'Разных персонажей — ' + stats.heroes },
+  { label: 'Колба RGB', icon: FlaskConical, value: accuracy(stats.colorAccuracy), note: 'Зачтённых оттенков — ' + stats.colors },
+  { label: 'Тесты', icon: BookOpen, value: 'Пройдено — ' + stats.tests, note: 'Прохождений с XP — ' + stats.quizzes },
+]
+const copied = ref(false)
+const copyFailed = ref(false)
+async function copyLink() {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    copied.value = true
+    copyFailed.value = false
+  } catch {
+    copyFailed.value = true
+  }
+}
+</script>
+
+<template>
+  <article class="shell catalog public-profile">
+    <NuxtLink class="back" to="/leaderboard"><ArrowLeft :size="17" />Рейтинг игроков</NuxtLink>
+    <div class="profile-banner">
+      <div class="min-w-0">
+        <div class="identity-row">
+          <PlayerAvatar class="player-icon" :id="id" />
+          <div class="min-w-0">
+            <p>Профиль игрока</p>
+            <h1>{{ name }}</h1>
+          </div>
+        </div>
+        <button class="share" @click="copyLink">
+          <Check v-if="copied" :size="16" /><Copy v-else :size="16" />
+          {{ copied ? 'Ссылка скопирована' : 'Скопировать ссылку' }}
+        </button>
+        <p v-if="copyFailed" class="mt-2 break-all text-sm text-muted" role="status">{{ origin + playerPath(id) }}</p>
+      </div>
+      <AccountLevel :progress="progress" public-view />
+    </div>
+    <section aria-labelledby="player-stats" class="stats">
+      <h2 id="player-stats">Статистика и рекорды</h2>
+      <ul>
+        <li v-for="item in results" :key="item.label">
+          <h3><component :is="item.icon" :size="18" />{{ item.label }}</h3>
+          <b>{{ item.value }}</b>
+          <p>{{ item.note }}</p>
+        </li>
+      </ul>
+    </section>
+    <Achievements :progress="progress" />
+  </article>
+</template>
+
+<style scoped>
+.public-profile { --gap: clamp(2.2rem, 4vw, 3.6rem); }
+.back, .share, .identity-row, .stats h3 { display: inline-flex; align-items: center; gap: .55rem; }
+.back, .share { font-size: .86rem; font-weight: 620; }
+.back { color: var(--color-accent); }
+.back:hover { text-decoration: underline; }
+.share { margin-top: 1.4rem; padding: .6rem 1rem; background: #111821cc; border: 1px solid #ffffff35; border-radius: .65rem; }
+.share:hover { color: var(--color-accent); }
+.profile-banner {
+  display: grid;
+  grid-template-columns: minmax(0,1.1fr) minmax(0,1fr);
+  align-items: center;
+  gap: 2rem;
+  padding: clamp(1.6rem, 3vw, 3rem);
+  margin-top: 1.3rem;
+  border-radius: 1.35rem;
+  border: 1px solid #ffffff20;
+  background: linear-gradient(90deg, #0d111bea, #0a102269), url('/art/mountain.webp') center 42% / cover;
+}
+.identity-row { gap: 1.1rem; display: flex; }
+.player-icon { width: clamp(3.2rem, 5vw, 4.6rem); }
+.identity-row p { color: #ccd5e4; font-size: .88rem; margin-bottom: .25rem; }
+h1 { font-size: clamp(1.5rem, 2.8vw, 2.5rem); line-height: 1.2; font-weight: 780; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.stats { margin-block: var(--gap); font-variant-numeric: tabular-nums; }
+.stats h2 { font-weight: 750; font-size: clamp(1.45rem, 2vw, 1.85rem); letter-spacing: -.04em; margin-bottom: 1.25rem; }
+.stats ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 1rem; }
+.stats li { background: #11151d; border: 1px solid #ffffff14; border-radius: 1rem; padding: 1.35rem; }
+.stats h3 { font-size: .93rem; font-weight: 640; }
+.stats h3 svg { color: var(--color-accent); flex: none; }
+.stats b { display: block; margin-block: .8rem .3rem; font-size: clamp(1.07rem, 1.6vw, 1.4rem); letter-spacing: -.025em; }
+.stats p { font-size: .85rem; color: #b2b9c8; }
+@media (max-width: 920px) {
+  .stats ul { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 760px) {
+  .profile-banner { grid-template-columns: 100%; gap: 1.2rem; padding: 1.2rem; background-position: 70% 40%; }
+  .share { margin-top: 1rem; font-size: .82rem; }
+  .stats ul { gap: .65rem; }
+  .stats li { padding: .95rem; }
+}
+@media (max-width: 550px) {
+  .stats ul { grid-template-columns: 100%; }
+  .stats li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; }
+  .stats b { margin: 0; font-size: .92rem; }
+  .stats p { width: 100%; font-size: .8rem; }
+}
+</style>
