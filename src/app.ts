@@ -12,6 +12,11 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { Request, Response, NextFunction } from 'express';
 import helmet from 'helmet';
 import { AuthController } from './auth.controller';
+import {
+  QuestionsService,
+  QuestionsController,
+  AdminQuestionsController,
+} from './questions.controller';
 import { ChoicesService } from './choices.service';
 import { ChoicesController } from './choices.controller';
 import { AdminController } from './admin.controller';
@@ -46,6 +51,8 @@ class HealthController {
   controllers: [
     AuthController,
     ChoicesController,
+    QuestionsController,
+    AdminQuestionsController,
     AdminController,
     HealthController,
     PagesController,
@@ -54,6 +61,7 @@ class HealthController {
     Db,
     AuthService,
     ChoicesService,
+    QuestionsService,
     Mailer,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
@@ -89,7 +97,7 @@ export async function createApp() {
   app.enableCors({
     origin: webOrigins(),
     credentials: true,
-    methods: ['GET', 'POST', 'PATCH'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'X-Gora-Client'],
   });
   app.useBodyParser('json', { limit: '12kb' });

@@ -263,7 +263,8 @@ test('mail links use the trusted frontend origin and a fragment for one-time cre
     const link = new URL(sent.at(-1).text.split('\n')[2]);
     assert.equal(link.origin, 'http://localhost:5173');
     assert.equal(link.search, '');
-    assert.equal(link.hash, '#/' + route + '?token=' + token);
+    assert.equal(link.pathname, '/' + route);
+    assert.equal(link.hash, '#token=' + token);
   }
 });
 
@@ -425,4 +426,126 @@ test('web login links old guest answers before another device can vote, resolvin
     await web('/choices/vote', { browserId, questionId: 'office', optionId: 'call' }),
     { optionId: 'mail', repeated: true, votes: { call: 0, mail: 1 } },
   );
+});
+
+async function questionApi(method, path, token, status, body) {
+  const res = await fetch(base + path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      'X-Forwarded-For': '192.0.2.88',
+      ...(token ? { authorization: 'Bearer ' + token } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  assert.equal(
+    res.status,
+    status,
+    method + ' ' + path + ' returned ' + res.status + ' ' + (data.message || ''),
+  );
+  return data;
+}
+const catalog = async () => (await questionApi('GET', '/choices/questions', null, 200)).items;
+const dashboard = async (token) => (await questionApi('GET', '/admin/choices', token, 200)).items;
+const questionLogin = async (admin) =>
+  (
+    await api(
+      '/auth/login',
+      admin ? { email: 'admin@example.org', password: newPassword } : { email, password },
+      200,
+      null,
+      '192.0.2.88',
+    )
+  ).accessToken;
+
+test('catalog retains original pairs, moderation is restricted and suggestions stay private', async () => {
+  const admin = await questionLogin(true),
+    user = await questionLogin(false);
+  const items = await catalog();
+  assert.equal(items.length, 20);
+  assert.deepEqual(
+    items.find((q) => q.id === 'limbs').options.map((o) => o.id),
+    ['arms', 'legs'],
+  );
+  const pair = { left: 'Быть невидимым', right: 'Читать мысли' };
+  await questionApi('GET', '/admin/choices', user, 403);
+  await questionApi('POST', '/admin/choices', user, 403, pair);
+  await questionApi('POST', '/choices/suggestions', null, 401, pair);
+  await questionApi('POST', '/choices/suggestions', user, 400, { ...pair, status: 'published' });
+  await questionApi('POST', '/choices/suggestions', user, 400, { ...pair, right: '   ' });
+  await questionApi('POST', '/admin/choices', admin, 400, { left: 'Test', right: 'test ' });
+  const pending = await questionApi('POST', '/choices/suggestions', user, 201, pair);
+  assert.equal(pending.status, 'pending');
+  assert.equal((await catalog()).length, 20);
+  assert.equal((await dashboard(admin)).find((q) => q.id === pending.id).author, email);
+  assert.equal((await questionApi('GET', '/choices/suggestions', admin, 200)).items.length, 0);
+  await api(
+    '/choices/vote',
+    { questionId: pending.id, optionId: 'left', browserId: randomUUID() },
+    400,
+  );
+  const path = '/admin/choices/' + pending.id;
+  const edit = { ...pair, right: 'Слышать мысли', version: pending.version };
+  await questionApi('POST', path + '/approve', user, 403, edit);
+  await questionApi('POST', path + '/approve', admin, 200, edit);
+  await questionApi('POST', path + '/reject', admin, 409, { version: 1 });
+  const added = (await catalog()).find((q) => q.id === pending.id);
+  assert.equal(added.options[1].text, edit.right);
+  assert.equal(added.author, undefined);
+  assert.equal(
+    (await questionApi('GET', '/choices/suggestions', user, 200)).items[0].status,
+    'published',
+  );
+  const another = await questionApi('POST', '/choices/suggestions', user, 201, {
+    ...pair,
+    right: 'Летать',
+  });
+  await questionApi('POST', '/admin/choices/' + another.id + '/reject', admin, 200, { version: 1 });
+  assert.equal(
+    (await catalog()).some((q) => q.id === another.id),
+    false,
+  );
+  assert.equal(
+    (await questionApi('GET', '/choices/suggestions', user, 200)).items[0].status,
+    'rejected',
+  );
+});
+
+test('admin CRUD keeps totals, blocks stale edits and stale votes, and removes a pair from play', async () => {
+  const admin = await questionLogin(true),
+    user = await questionLogin(false);
+  const pair = { left: '  Кофе  ', right: 'Чай' };
+  const { id, version } = await questionApi('POST', '/admin/choices', admin, 201, pair);
+  const path = '/admin/choices/' + id;
+  const published = (await catalog()).find((q) => q.id === id);
+  assert.equal(published.options[0].text, 'Кофе');
+  await questionApi('POST', '/admin/choices', admin, 409, { left: 'Чай', right: 'Кофе' });
+  const vote = { questionId: id, optionId: 'left', browserId: randomUUID(), version };
+  await api('/choices/vote', vote, 200);
+  const edit = { left: 'Эспрессо', right: 'Чай', version };
+  await questionApi('PATCH', path, user, 403, edit);
+  const changed = await questionApi('PATCH', path, admin, 200, edit);
+  await questionApi('PATCH', path, admin, 409, edit);
+  await api('/choices/vote', { ...vote, browserId: randomUUID() }, 409);
+  await api('/choices/vote', { ...vote, version: changed.version, optionId: 'right' }, 200);
+  const stats = (await dashboard(admin)).find((q) => q.id === id);
+  assert.equal(stats.left, 'Эспрессо');
+  assert.deepEqual([stats.leftVotes, stats.rightVotes], [1, 0]);
+  await questionApi('DELETE', path, user, 403, { version: changed.version });
+  await questionApi('DELETE', path, admin, 200, { version: changed.version });
+  assert.equal(
+    (await catalog()).some((q) => q.id === id),
+    false,
+  );
+  assert.equal(
+    (await dashboard(admin)).some((q) => q.id === id),
+    false,
+  );
+  await api('/choices/vote', { ...vote, version: changed.version }, 400);
+  const totals = await db.pool.query(
+    'SELECT count(*)::int AS n FROM choice_votes WHERE question_id=$1',
+    [id],
+  );
+  assert.equal(totals.rows[0].n, 1);
 });

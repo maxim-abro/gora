@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { Db } from './db';
 
 type Vote = { id: string; option_id: string; user_id: string | null };
@@ -42,11 +42,23 @@ export class ChoicesService {
   async vote(
     questionId: string,
     optionId: string,
-    options: string[],
     browser: Buffer,
     userId: string | null,
+    version?: number,
   ) {
     return this.db.tx(async (c) => {
+      const question = (
+        await c.query(
+          'SELECT left_id,right_id,status,version FROM choice_questions WHERE id=$1 FOR SHARE',
+          [questionId],
+        )
+      ).rows[0];
+      if (!question || question.status !== 'published')
+        throw new BadRequestException('INVALID_CHOICE');
+      if (version !== undefined && version !== question.version)
+        throw new ConflictException('QUESTION_CHANGED');
+      const options = [question.left_id, question.right_id];
+      if (!options.includes(optionId)) throw new BadRequestException('INVALID_CHOICE');
       // Serialize only votes for this pair, including guest promotion and simultaneous retries.
       await c.query("SELECT pg_advisory_xact_lock(hashtext('choices:' || $1::text))", [questionId]);
       const local = (

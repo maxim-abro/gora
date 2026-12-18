@@ -28,7 +28,7 @@ export class Mailer {
   async send(to: string, purpose: Purpose, token: string) {
     const verify = purpose === 'verify';
     const subject = verify ? 'Подтверждение почты GORA' : 'Восстановление доступа к GORA';
-    const url = this.base + (verify ? '/#/verify-email' : '/#/reset-password') + '?token=' + token;
+    const url = this.base + (verify ? '/verify-email' : '/reset-password') + '#token=' + token;
     const intro = verify
       ? 'Чтобы подтвердить почту, откройте ссылку и введите пароль, указанный при регистрации. Ссылка действует 24 часа.'
       : 'Чтобы задать новый пароль, откройте ссылку в течение 30 минут.';
