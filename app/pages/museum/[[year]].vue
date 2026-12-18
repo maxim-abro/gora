@@ -4,7 +4,16 @@ import { Monitor } from '@lucide/vue'
 import { projects } from '#shared/projects'
 import { museumPath } from '#shared/site'
 import { eras } from '#shared/museum'
-import FavoriteButton from '../components/FavoriteButton.vue'
+
+definePageMeta({
+  middleware(to) {
+    const year = String(to.params.year || to.query.era || '2000')
+    if (!eras.some(era => era.year === year)) throw createError({ statusCode: 404 })
+    if ('era' in to.query || to.params.year === '2000') {
+      return navigateTo(museumPath(year), { redirectCode: 301, replace: true })
+    }
+  },
+})
 
 const museum = projects.find(p => p.id === 'museum')!
 const route = useRoute()

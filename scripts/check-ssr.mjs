@@ -46,13 +46,13 @@ for (const path of [...paths, ...privatePages]) {
   assert.ok(description && !descriptions.has(description), path + ' description')
   titles.add(title)
   descriptions.add(description)
+  assert.equal((html.match(/<h1\b/g) || []).length, 1, path + ' H1')
   if (privatePages.includes(path)) {
     assert.match(html, /<meta name="robots" content="noindex/)
     assert.equal(response.headers.get('x-robots-tag'), 'noindex')
     if (path !== '/favorites') assert.match(response.headers.get('cache-control'), /no-store/)
     continue
   }
-  assert.equal((html.match(/<h1\b/g) || []).length, 1, path + ' H1')
   assert.match(html, /<meta name="robots" content="index, follow/)
   assert.doesNotMatch(response.headers.get('x-robots-tag') || '', /noindex/)
   assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'), path + ' canonical')
@@ -77,10 +77,20 @@ for (const asset of assets) {
   assert.match(response.headers.get('content-type'), /javascript|css/, asset)
   await response.body.cancel()
 }
-for (const path of ['/games/unknown-project', '/missing-page']) {
+// A saved project keeps its own URL, but points search engines at the public detail page.
+const saved = await (await get('/favorites/memory')).text()
+assert.match(saved, /<meta name="robots" content="noindex/)
+assert.ok(saved.includes('<link rel="canonical" href="' + origin + '/games/memory"'))
+const filtered = await (await get('/tests?topic=cinema')).text()
+assert.match(filtered, /href="\/tests\/cinema\?topic=cinema"/)
+assert.doesNotMatch(filtered, /href="\/tests\/raid/)
+for (const path of ['/games/unknown-project', '/tests/unknown-project', '/museum/1900', '/missing-page']) {
   assert.match(await (await get(path, 404)).text(), /<meta name="robots" content="noindex/)
 }
-for (const [path, target] of [['/museum?era=1990', '/museum/1990'], ['/games/', '/games'], ['/index.html', '/']]) {
+for (const [path, target] of [
+  ['/museum?era=1990', '/museum/1990'], ['/museum/2000', '/museum'], ['/games/museum', '/museum'],
+  ['/games/cinema', '/tests/cinema'], ['/tests/start', '/games/start'], ['/games/', '/games'], ['/index.html', '/'],
+]) {
   assert.equal(new URL((await get(path, 301)).headers.get('location'), base).pathname, target)
 }
 console.log('SSR OK', { publicPages: paths.length, noindex: privatePages.length, images: images.size, assets: assets.size })

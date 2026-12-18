@@ -60,11 +60,14 @@ export function isAdult(project: Project) {
   return 'adult' in project && project.adult
 }
 
+export function projectPath(project: Project) {
+  return project.id === 'museum' ? '/museum' : '/' + project.section + '/' + project.id
+}
+
 export function projectTarget(project: Project, from: RouteLocationNormalizedLoaded): RouteLocationRaw {
-  if (project.id === 'museum') return { name: 'museum' }
+  if (project.id === 'museum') return { path: '/museum' }
   return {
-    name: from.name === 'favorites' ? 'favorites' : project.section,
-    params: { project: project.id },
+    path: from.name === 'favorites' ? '/favorites/' + project.id : projectPath(project),
     query: from.name === 'tests' ? from.query : {},
     state: { openedFromList: true },
   }

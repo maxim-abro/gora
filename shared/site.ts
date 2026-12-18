@@ -1,4 +1,4 @@
-import { projects } from './projects'
+import { projectPath, projects } from './projects'
 import { eras } from './museum'
 
 export const origin = 'https://gora.digital'
@@ -9,7 +9,6 @@ export const authPages = {
   'change-password': 'Смена пароля', account: 'Мой аккаунт',
 }
 export const museumPath = (year: string) => year === '2000' ? '/museum' : '/museum/' + year
-export const projectPath = (p: typeof projects[number]) => p.id === 'museum' ? '/museum' : '/' + p.section + '/' + p.id
 export const publicPaths = [
   '/', '/games', '/tests',
   ...projects.filter(p => p.id !== 'museum').map(projectPath),

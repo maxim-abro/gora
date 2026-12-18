@@ -1,5 +1,5 @@
-import { authPages, origin, projectPath, publicPaths } from './site'
-import { projects } from './projects'
+import { authPages, origin, publicPaths } from './site'
+import { projectPath, projects } from './projects'
 
 type Info = { title: string; description: string; art?: string }
 export const details: Record<string, Info & { how: string }> = {

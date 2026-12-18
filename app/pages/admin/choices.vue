@@ -5,6 +5,8 @@ import { useSession, errorText } from '~/account'
 import { percentages, type Action, type AdminQuestion } from '~/components/choices/questions'
 import QuestionDialog from '~/components/choices/QuestionDialog.vue'
 
+definePageMeta({ layout: 'admin' })
+
 const { api } = useSession()
 
 const items = ref<AdminQuestion[]>([])

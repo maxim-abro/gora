@@ -1,8 +1,5 @@
-import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
-import { sections, authPages } from './shared/site'
-
-const view = (name: string) => fileURLToPath(new URL('./app/views/' + name + '.vue', import.meta.url))
+import { authPages } from './shared/site'
 
 export default defineNuxtConfig({
   compatibilityDate: '2026-12-01',
@@ -18,17 +15,6 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'ru' },
       meta: [{ name: 'theme-color', content: '#090b0f' }],
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
-    },
-  },
-  hooks: {
-    'pages:extend'(pages) {
-      for (const [name, title] of Object.entries(sections)) {
-        pages.push({ name, path: '/' + name + '/:project?', file: view('CatalogPage'), meta: { title } })
-      }
-      pages.push({ name: 'museum', path: '/museum/:year?', file: view('MuseumPage') })
-      for (const [name, title] of Object.entries(authPages)) {
-        pages.push({ name, path: '/' + name, file: view('AuthPage'), meta: { title, auth: true } })
-      }
     },
   },
   nitro: { preset: 'node-server' },

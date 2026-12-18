@@ -11,12 +11,13 @@ export default defineNuxtPlugin(nuxt => {
     function guard() {
       if (!ready.value) return
       const { name, meta, query } = router.currentRoute.value
+      const isAdminPage = meta.layout === 'admin'
       const user = account.value
-      if (!user && (meta.admin || name === 'account' || name === 'change-password')) {
-        void router.replace({ name: 'login', query: meta.admin ? { next: String(name) } : {} })
-      } else if (user?.mustChangePassword && (meta.admin || name === 'account')) {
+      if (!user && (isAdminPage || name === 'account' || name === 'change-password')) {
+        void router.replace({ name: 'login', query: isAdminPage ? { next: String(name) } : {} })
+      } else if (user?.mustChangePassword && (isAdminPage || name === 'account')) {
         void router.replace('/change-password')
-      } else if (user && meta.admin && user.role !== 'admin') {
+      } else if (user && isAdminPage && user.role !== 'admin') {
         void router.replace('/account')
       } else if (user && (name === 'login' || name === 'register')) {
         if (query.next === 'choices') {
@@ -43,7 +44,8 @@ export default defineNuxtPlugin(nuxt => {
         void router.replace({ path, query })
       } else guard()
     }
-    nuxt.hook('app:mounted', () => {
+    // A fragment can switch an email form. Wait for the async layout and page to hydrate first.
+    nuxt.hooks.hookOnce('app:suspense:resolve', () => {
       resolveLink()
       watch(router.currentRoute, resolveLink)
       watch([account, ready], guard)

@@ -3,6 +3,8 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
 import { Ban, Check, ChevronLeft, ChevronRight, KeyRound, LoaderCircle, LockOpen, RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserRound, Users, X } from '@lucide/vue'
 import { useSession, errorText, type Member, type Members } from '~/account'
 
+definePageMeta({ layout: 'admin' })
+
 const { account, api } = useSession()
 
 type Action = 'role' | 'block' | 'revoke'
