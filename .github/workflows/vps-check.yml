@@ -40,8 +40,9 @@ jobs:
           sudo systemctl is-active certbot.timer
           sudo nginx -t
           echo ok | sudo tee /var/www/gora-acme/.well-known/acme-challenge/check
-          http=(curl -fsS --resolve gora.digital:80:127.0.0.1)
-          https=(curl -fsS --resolve gora.digital:443:127.0.0.1)
+          set -x
+          http=(curl -fsS --noproxy '*' --resolve gora.digital:80:127.0.0.1)
+          https=(curl -fsS --noproxy '*' --resolve gora.digital:443:127.0.0.1)
           test "$("${http[@]}" http://gora.digital/.well-known/acme-challenge/check)" = ok
           test "$("${http[@]}" -o /dev/null -w '%{redirect_url}' http://gora.digital/)" = 'https://gora.digital/'
           "${https[@]}" https://gora.digital/ | cmp - /var/lib/gora-web/current/index.html

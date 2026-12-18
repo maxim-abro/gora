@@ -269,4 +269,13 @@ chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/gora-nginx
 systemctl enable --now certbot.timer
 activate_site https
 verify_site https 443
+# The old HTTP workers can still answer briefly after a graceful reload.
+for attempt in {1..10}; do
+  result=$(curl -sS --max-time 5 --noproxy '*' --resolve "$domain:80:127.0.0.1" \
+    -o /dev/null -w '%{http_code} %{redirect_url}' "http://$domain/") || result=unavailable
+  echo "HTTP check: $result"
+  [[ $result == "301 https://$domain/" ]] && break
+  sleep 1
+done
+[[ $result == "301 https://$domain/" ]] || die 'Проверь перенаправление HTTP на HTTPS в Nginx.'
 echo 'Готово. https://gora.digital/ отвечает локально, автообновление включено.'
