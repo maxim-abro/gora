@@ -23,7 +23,8 @@ interface Row extends User {
   sessions: number;
 }
 type Change = { action: 'role'; role: Role } | { action: 'block' | 'unblock' | 'revoke' };
-const columns = 'id,email,nickname,role,verified_at,temporary_until,blocked_at,created_at';
+const columns =
+  'id,email,nickname,nickname_change_available_at,role,verified_at,temporary_until,blocked_at,created_at';
 const adminProfile = (u: Row) => ({
   ...profile(u),
   createdAt: u.created_at,

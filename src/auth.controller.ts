@@ -1,3 +1,4 @@
+import { MemoryService } from './memory.service';
 import { ReactionService } from './reaction.service';
 import { ChoicesService } from './choices.service';
 import {
@@ -40,6 +41,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly choices: ChoicesService,
     private readonly reaction: ReactionService,
+    private readonly memory: MemoryService,
   ) {}
   @Post('register')
   @HttpCode(202)
@@ -96,6 +98,9 @@ export class AuthController {
       });
       await this.reaction.claimGuestResults(digest(browser), result.user.id).catch(() => {
         console.error('Could not reconcile reaction results');
+      });
+      await this.memory.claimGuestResults(digest(browser), result.user.id).catch(() => {
+        console.error('Could not reconcile memory results');
       });
     }
     issueCookie(res, result.accessToken, result.expiresAt);

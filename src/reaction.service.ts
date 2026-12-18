@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { Db } from './db';
-import type { GamePlayer } from './game-player';
+import { resolvePlayer, type GamePlayer } from './game-player';
 
 type Entry = { pilot: string; nickname: string | null; ms: number; rank: number; players: number };
 
@@ -9,49 +9,13 @@ type Entry = { pilot: string; nickname: string | null; ms: number; rank: number;
 export class ReactionService {
   constructor(private readonly db: Db) {}
 
-  // Lock a browser first, then its account, including during concurrent logins on two devices.
-  private async resolve(c: PoolClient, { browser, userId }: GamePlayer, create = false) {
-    await c.query('SELECT pg_advisory_xact_lock(501, $1::int)', [browser.readInt32BE()]);
-    const guest = (
-      await c.query<{ id: string }>('SELECT id FROM reaction_players WHERE browser_hash=$1', [
-        browser,
-      ])
-    ).rows[0];
-    if (userId) {
-      await c.query('SELECT pg_advisory_xact_lock(502, hashtext($1))', [userId]);
-      const account = (
-        await c.query<{ id: string }>('SELECT id FROM reaction_players WHERE user_id=$1', [userId])
-      ).rows[0];
-      if (guest && account) {
-        await c.query('UPDATE reaction_results SET player_id=$1 WHERE player_id=$2', [
-          account.id,
-          guest.id,
-        ]);
-        await c.query('DELETE FROM reaction_players WHERE id=$1', [guest.id]);
-      } else if (guest) {
-        await c.query('UPDATE reaction_players SET user_id=$1, browser_hash=NULL WHERE id=$2', [
-          userId,
-          guest.id,
-        ]);
-      }
-      if (account || guest) return (account ?? guest).id;
-    } else if (guest) return guest.id;
-    if (!create) return null;
-    return (
-      await c.query<{ id: string }>(
-        'INSERT INTO reaction_players(user_id,browser_hash) VALUES ($1,$2) RETURNING id',
-        [userId, userId ? null : browser],
-      )
-    ).rows[0].id;
-  }
-
   claimGuestResults(browser: Buffer, userId: string) {
-    return this.db.tx((c) => this.resolve(c, { browser, userId }));
+    return this.db.tx((c) => resolvePlayer(c, 'reaction', { browser, userId }));
   }
 
   signal(player: GamePlayer) {
     return this.db.tx(async (c) => {
-      const id = await this.resolve(c, player, true);
+      const id = await resolvePlayer(c, 'reaction', player, true);
       const result = await c.query(
         'UPDATE reaction_players SET signal_id=gen_random_uuid(), signal_at=clock_timestamp() WHERE id=$1 RETURNING signal_id AS "attemptId"',
         [id],
@@ -62,7 +26,7 @@ export class ReactionService {
 
   finish(player: GamePlayer, attemptId: string, ms: number) {
     return this.db.tx(async (c) => {
-      const id = await this.resolve(c, player);
+      const id = await resolvePlayer(c, 'reaction', player);
       if (!id) throw new ConflictException('INVALID_START');
       // Consume the latest signal once. Bound the difference between server elapsed time and
       // the local input timestamp, allowing for the network and animation frame.
@@ -89,7 +53,9 @@ export class ReactionService {
   }
 
   standings(player?: GamePlayer) {
-    return this.db.tx(async (c) => this.board(c, player ? await this.resolve(c, player) : null));
+    return this.db.tx(async (c) =>
+      this.board(c, player ? await resolvePlayer(c, 'reaction', player) : null),
+    );
   }
 
   private async board(c: PoolClient, id: string | null) {

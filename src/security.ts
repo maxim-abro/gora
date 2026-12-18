@@ -28,6 +28,7 @@ export interface User {
   id: string;
   email: string;
   nickname: string | null;
+  nickname_change_available_at: Date | null;
   role: Role;
   verified_at: Date | null;
   temporary_until: Date | null;
@@ -40,6 +41,7 @@ export const profile = (u: User) => ({
   id: u.id,
   email: u.email,
   nickname: u.nickname,
+  nicknameChangeAvailableAt: u.nickname_change_available_at,
   role: u.role,
   emailVerified: !!u.verified_at,
   mustChangePassword: !!u.temporary_until,

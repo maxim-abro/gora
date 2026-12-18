@@ -25,7 +25,8 @@ import { ChangeDto, CredentialsDto, RegisterDto, ResetDto, VerifyDto } from './d
 const invalidLogin = () => new UnauthorizedException('INVALID_CREDENTIALS');
 const invalidLink = () => new BadRequestException('INVALID_OR_EXPIRED_LINK');
 const accepted = { accepted: true };
-const fields = 'id,email,nickname,role,verified_at,temporary_until,blocked_at';
+const fields =
+  'id,email,nickname,nickname_change_available_at,role,verified_at,temporary_until,blocked_at';
 function normalizeNickname(raw?: string) {
   const value = raw?.trim();
   if (!value) return null;
@@ -82,16 +83,35 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   }
   async setNickname({ user, key }: Session, raw: string) {
     if (user.temporary_until) throw new ForbiddenException('PASSWORD_CHANGE_REQUIRED');
-    const result = await this.db.pool
-      .query<User>(
-        `UPDATE users SET nickname=$1 WHERE id=$2 AND blocked_at IS NULL
-       AND EXISTS (SELECT 1 FROM sessions WHERE user_id=$2 AND digest=$3 AND expires_at>now())
-       RETURNING ${fields}`,
-        [normalizeNickname(raw), user.id, key],
-      )
+    const name = normalizeNickname(raw);
+    return this.db
+      .tx(async (c) => {
+        // Serialize competing changes from other tabs and devices on the account row.
+        const {
+          rows: [current],
+        } = await c.query<User & { locked: boolean }>(
+          `SELECT ${fields}, nickname_change_available_at > now() AS locked FROM users
+          WHERE id=$1 AND blocked_at IS NULL
+          AND EXISTS (SELECT 1 FROM sessions WHERE user_id=$1 AND digest=$2 AND expires_at>now())
+          FOR UPDATE`,
+          [user.id, key],
+        );
+        if (!current) throw new UnauthorizedException();
+        if (current.nickname === name) return { user: profile(current) };
+        if (current.locked)
+          throw new ConflictException({
+            message: 'NICKNAME_COOLDOWN',
+            nicknameChangeAvailableAt: current.nickname_change_available_at,
+          });
+        const result = await c.query<User>(
+          `UPDATE users SET nickname=$1,
+         nickname_change_available_at=((now() AT TIME ZONE 'UTC') + interval '1 month') AT TIME ZONE 'UTC'
+         WHERE id=$2 RETURNING ${fields}`,
+          [name, user.id],
+        );
+        return { user: profile(result.rows[0]) };
+      })
       .catch(handleNicknameConflict);
-    if (!result.rowCount) throw new UnauthorizedException();
-    return { user: profile(result.rows[0]) };
   }
   async requestMail(
     email: string,

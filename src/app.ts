@@ -17,6 +17,8 @@ import {
   QuestionsController,
   AdminQuestionsController,
 } from './questions.controller';
+import { MemoryController } from './memory.controller';
+import { MemoryService } from './memory.service';
 import { ReactionService } from './reaction.service';
 import { ReactionController } from './reaction.controller';
 import { ChoicesService } from './choices.service';
@@ -54,6 +56,7 @@ class HealthController {
     AuthController,
     ChoicesController,
     ReactionController,
+    MemoryController,
     QuestionsController,
     AdminQuestionsController,
     AdminController,
@@ -65,6 +68,7 @@ class HealthController {
     AuthService,
     ChoicesService,
     ReactionService,
+    MemoryService,
     QuestionsService,
     Mailer,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

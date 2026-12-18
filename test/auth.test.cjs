@@ -668,7 +668,18 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   const live = await api('/reaction/leaderboard', null, 200);
   assert.deepEqual(live.top[0], { ...better.top[0], nickname: 'Racer.007' });
   assert.equal((await stats(first, accessToken)).me.nickname, 'Racer.007');
+  const preserved = (await rename(' Racer.007 ', 200)).user;
+  assert.ok(Date.parse(preserved.nicknameChangeAvailableAt) > Date.now() + 27 * 86400000);
+  const early = await rename('', 409);
+  assert.equal(early.message, 'NICKNAME_COOLDOWN');
+  assert.equal(early.nicknameChangeAvailableAt, preserved.nicknameChangeAvailableAt);
+  assert.equal((await rename('RACER.007', 409)).message, 'NICKNAME_COOLDOWN');
+  await db.pool.query(
+    "UPDATE users SET nickname_change_available_at=now()-interval '1 second' WHERE id=$1",
+    [user.id],
+  );
   assert.equal((await rename('', 200)).user.nickname, null);
+  assert.equal((await rename('Another', 409)).message, 'NICKNAME_COOLDOWN');
   assert.deepEqual((await api('/reaction/leaderboard', null, 200)).top[0], better.top[0]);
 });
 
@@ -703,4 +714,183 @@ test('registration accepts optional nicknames, rejects invalid and duplicate nam
     (await db.pool.query("SELECT id FROM users WHERE email LIKE 'speed%@example.org'")).rowCount,
     1,
   );
+});
+test('nickname change is atomic, including two sessions racing for the first edit', async () => {
+  const ip = '192.0.2.146';
+  const address = 'nickname-race@example.org';
+  await db.pool.query(
+    "INSERT INTO users(email,nickname,password_hash,verified_at) VALUES($1,'Original',$2,now())",
+    [address, await hashPassword(password)],
+  );
+  const signIn = () => api('/auth/login', { email: address, password }, 200, null, ip);
+  const [a, b] = await Promise.all([signIn(), signIn()]);
+  assert.equal(a.user.nicknameChangeAvailableAt, null);
+  assert.equal(
+    (await api('/auth/nickname', { nickname: 'Original' }, 200, a.accessToken, ip)).user
+      .nicknameChangeAvailableAt,
+    null,
+  );
+  const replies = await Promise.all(
+    [a, b].map(async (session, i) => {
+      const res = await fetch(base + '/auth/nickname', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': ip,
+          Authorization: 'Bearer ' + session.accessToken,
+        },
+        body: JSON.stringify({ nickname: 'Unique_' + i }),
+      });
+      return { status: res.status, data: await res.json() };
+    }),
+  );
+  assert.deepEqual(replies.map((r) => r.status).sort(), [200, 409]);
+  const winner = replies.find((r) => r.status === 200).data.user;
+  const loser = replies.find((r) => r.status === 409).data;
+  assert.equal(loser.message, 'NICKNAME_COOLDOWN');
+  assert.equal(loser.nicknameChangeAvailableAt, winner.nicknameChangeAvailableAt);
+  assert.deepEqual((await signIn()).user, winner);
+});
+
+test('memory reveals one card at a time and only records a solved board once', async () => {
+  const browserId = randomUUID();
+  const stats = () => api('/memory/stats', { browserId }, 200);
+  assert.deepEqual(await stats(), { players: 0, top: [], me: null });
+  await api('/memory/start', { browserId, index: 16 }, 400);
+  const stale = await api('/memory/start', { browserId, index: 0 }, 200);
+  const start = await api('/memory/start', { browserId, index: 0 }, 200);
+  assert.deepEqual(Object.keys(start).sort(), ['attemptId', 'face']);
+  const body = { browserId, attemptId: start.attemptId, flip: 2, index: 1 };
+  await api('/memory/reveal', { ...body, attemptId: stale.attemptId }, 409);
+  await api('/memory/reveal', { ...body, browserId: randomUUID() }, 409);
+  await api('/memory/reveal', { ...body, flip: 3 }, 409);
+  await api('/memory/reveal', { ...body, index: 0 }, 409);
+  await api('/memory/reveal', { ...body, moves: 8, ms: 54 }, 400);
+  const { deck } = (
+    await db.pool.query('SELECT deck FROM memory_players WHERE attempt_id=$1', [start.attemptId])
+  ).rows[0];
+  assert.equal(deck[0], start.face);
+  const positions = Array.from({ length: 8 }, (_, n) =>
+    deck.flatMap((face, index) => (face === n ? [index] : [])),
+  );
+  assert.ok(positions.every((p) => p.length === 2));
+  const miss = deck.findIndex((n) => n !== start.face);
+  let flip = 2;
+  const reveal = (index, code = 200) => api('/memory/reveal', { ...body, flip, index }, code);
+  const first = await reveal(miss);
+  assert.deepEqual(first, { face: deck[miss] });
+  assert.deepEqual(await reveal(miss), first);
+  assert.equal((await stats()).players, 0);
+  const sequence = positions.flat();
+  for (const index of sequence.slice(0, -1)) {
+    flip++;
+    if (flip === 5) await reveal(sequence[0], 409);
+    assert.deepEqual(await reveal(index), { face: deck[index] });
+  }
+  assert.equal((await stats()).players, 0);
+  flip++;
+  const [finish, retry] = await Promise.all([reveal(sequence.at(-1)), reveal(sequence.at(-1))]);
+  assert.deepEqual(finish, retry);
+  assert.equal(finish.score.moves, 9);
+  assert.ok(finish.score.ms > 0);
+  assert.deepEqual(finish.board.me.best, finish.score);
+  assert.equal(finish.board.me.rank, 1);
+  assert.deepEqual(await stats(), finish.board);
+  assert.equal(
+    (await db.pool.query('SELECT * FROM memory_results WHERE attempt_id=$1', [body.attemptId]))
+      .rowCount,
+    1,
+  );
+  flip++;
+  await reveal(1, 409);
+});
+
+test('memory ranks by moves then time, handles ties and merges guest results on login', async () => {
+  const { digest } = require('../dist/security');
+  const add = async (browser, id = null) => {
+    const { rows } = await db.pool.query(
+      'INSERT INTO memory_players(browser_hash,user_id) VALUES($1,$2) RETURNING id',
+      [id ? null : digest(browser), id],
+    );
+    return rows[0].id;
+  };
+  const score = (id, moves, ms) =>
+    db.pool.query(
+      'INSERT INTO memory_results(attempt_id,player_id,moves,ms) VALUES(gen_random_uuid(),$1,$2,$3)',
+      [id, moves, ms],
+    );
+  const guest = randomUUID();
+  const player = await add(guest);
+  await score(player, 10, 1000);
+  await score(player, 8, 85000);
+  await score(player, 8, 76000);
+  for (const [moves, ms] of [
+    [8, 88000],
+    [8, 70000],
+    [8, 76000],
+    [11, 9000],
+    [12, 7000],
+    [13, 8000],
+    [15, 10000],
+    [18, 17000],
+    [18, 16000],
+    [21, 34000],
+  ])
+    await score(await add(randomUUID()), moves, ms);
+  const stats = (browserId, token) => api('/memory/stats', { browserId }, 200, token);
+  const current = await stats(guest);
+  assert.equal(current.players, 12);
+  assert.equal(current.top.length, 10);
+  assert.deepEqual(
+    current.top.slice(0, 4).map((r) => [r.moves, r.ms, r.rank]),
+    [
+      [8, 70000, 1],
+      [8, 76000, 2],
+      [8, 76000, 2],
+      [8, 88000, 4],
+    ],
+  );
+  assert.equal(current.me.rank, 2);
+  assert.equal(current.top.filter((r) => r.player === player).length, 1);
+  const addr = 'memory@example.org',
+    ip = '192.0.2.152';
+  const {
+    rows: [user],
+  } = await db.pool.query(
+    "INSERT INTO users(email, nickname,password_hash,verified_at) VALUES($1,'MemoryWinner',$2,now()) RETURNING id",
+    [addr, await hashPassword(password)],
+  );
+  const member = await add(null, user.id);
+  await score(member, 25, 5000);
+  const { accessToken } = await api('/auth/login', { email: addr, password }, 200, null, ip);
+  assert.equal((await stats(randomUUID(), accessToken)).me.rank, 13);
+  const loginWeb = await fetch(base + '/auth/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'X-Gora-Client': 'web',
+      origin: 'http://localhost:5173',
+      'X-Forwarded-For': ip,
+      cookie: 'gora-dev-choices=' + guest,
+    },
+    body: JSON.stringify({ email: addr, password }),
+  });
+  assert.equal(loginWeb.status, 200);
+  const joined = await stats(randomUUID(), accessToken);
+  assert.equal(joined.players, 12);
+  assert.deepEqual(joined.me, {
+    player: member,
+    nickname: 'MemoryWinner',
+    rank: 2,
+    best: { moves: 8, ms: 76000 },
+  });
+  assert.equal((await stats(guest)).me, null);
+  const leaderboard = await api('/memory/leaderboard', null, 200);
+  assert.equal(leaderboard.me, null);
+  assert.deepEqual(
+    leaderboard.top.find((item) => item.player === member),
+    { player: member, rank: 2, nickname: 'MemoryWinner', moves: 8, ms: 76000 },
+  );
+  assert.equal(leaderboard.top[0].nickname, null);
+  assert.ok(!JSON.stringify(leaderboard).includes(addr));
 });
