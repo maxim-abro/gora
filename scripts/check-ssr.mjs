@@ -25,7 +25,7 @@ const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => {
   return pathname
 })
 assert.equal(new Set(paths).size, paths.length)
-for (const path of ['/', '/games', '/tests', '/leaderboard', '/games/choices', '/tests/cinema', '/museum', '/museum/1990', '/museum/2010']) {
+for (const path of ['/', '/games', '/tests', '/leaderboard', '/games/choices', '/tests/cinema', '/museum', '/museum/history', '/museum/1990', '/museum/2010']) {
   assert.ok(paths.includes(path), path + ' missing from sitemap')
 }
 
@@ -56,6 +56,20 @@ for (const path of [...paths, ...privatePages]) {
   }
   assert.match(html, /<meta name="robots" content="index, follow/)
   assert.doesNotMatch(response.headers.get('x-robots-tag') || '', /noindex/)
+  if (path === '/museum/history') {
+    const years = [...html.matchAll(/<article id="year-(\d{4})"/g)].map(match => Number(match[1]))
+    for (let year = 1990; year <= 2000; year++) {
+      assert.equal(years[year - 1990], year, 'Missing chapter for ' + year)
+    }
+    for (const [, chapter] of html.matchAll(/<article id="year-\d{4}"(.*?)<\/article>/gs)) {
+      assert.ok((chapter.match(/href="https:\/\//g) || []).length >= 2, 'Chapter needs sources')
+      assert.match(chapter, /<figure[ >]/)
+      assert.match(chapter, /<button[ >]/)
+    }
+  }
+  if (['/museum', '/museum/1990', '/museum/2010'].includes(path)) {
+    assert.match(html, /href="\/museum\/history"/)
+  }
   assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'), path + ' canonical')
   assert.ok(html.includes('<meta property="og:url" content="' + origin + path + '"'))
   const image = new URL(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1])

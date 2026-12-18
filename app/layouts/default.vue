@@ -30,7 +30,9 @@ watch(() => route.fullPath, () => {
           <img class="brand" src="/gora.svg" alt="Gora digital" width="184" height="29" />
         </NuxtLink>
         <nav class="main-nav" :class="{ 'menu-open': menuOpen }" aria-label="Навигация" id="nav">
-          <NuxtLink v-for="item in navigation" :key="item.path" :to="item.path" @click="menuOpen = false">
+          <NuxtLink v-for="item in navigation" :key="item.path" :to="item.path"
+            :class="{ 'in-section': item.path === '/museum' && route.path.startsWith('/museum/') }"
+            @click="menuOpen = false">
             {{ item.title }}
           </NuxtLink>
         </nav>

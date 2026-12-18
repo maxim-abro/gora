@@ -22,7 +22,7 @@
 
 body {
   @apply bg-base font-sans font-medium text-white antialiased;
-  min-width: 320px;
+  min-width: min(320px, 100%);
 }
 
 body:has(dialog[open]) { overflow: hidden; }
@@ -37,8 +37,8 @@ button, a, input { touch-action: manipulation; }
 .brand { width: 11.6rem; height: auto; }
 .main-nav { @apply flex h-full items-center gap-10 text-[0.94rem] font-semibold text-muted; }
 .main-nav > * { @apply relative flex h-full items-center transition-colors hover:text-white; }
-.main-nav > [aria-current] { color: white; }
-.main-nav > [aria-current]::after {
+.main-nav > :is([aria-current], .in-section) { color: white; }
+.main-nav > :is([aria-current], .in-section)::after {
   content: '';
   position: absolute;
   inset: auto 0 -1px;
@@ -201,8 +201,8 @@ footer :is(a,button):hover { color: white; }
     @apply absolute inset-x-0 top-full hidden h-auto flex-col items-stretch gap-0 border-y border-line bg-base px-[5%] py-3;
   }
   .main-nav > * { min-height: 3rem; }
-  .main-nav > [aria-current] { color: var(--color-accent); }
-  .main-nav > [aria-current]::after { display: none; }
+  .main-nav > :is([aria-current], .in-section) { color: var(--color-accent); }
+  .main-nav > :is([aria-current], .in-section)::after { display: none; }
   .main-nav.menu-open { display: flex; }
   .hero { min-height: 24rem; }
   .hero-copy p { max-width: 22em; }

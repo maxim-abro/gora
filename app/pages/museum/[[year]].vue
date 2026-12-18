@@ -45,6 +45,8 @@ watch(era, () => selectExhibit(0))
       </nav>
     </div>
 
+    <MuseumHistoryLink />
+
     <article class="overflow-hidden rounded-2xl border border-line bg-panel lg:grid lg:grid-cols-[53%_1fr]">
       <div class="relative">
         <img width="960" height="540" fetchpriority="high" :src="'/art/' + era.cover + '.webp'" :alt="era.alt" class="aspect-video h-full w-full object-cover" />
