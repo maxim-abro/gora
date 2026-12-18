@@ -14,6 +14,18 @@ const isStart = computed(() => props.project !== 'about' && props.project.id ===
 const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
 defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
+// A drag from a range input onto the backdrop can emit a click on the dialog.
+let backdropPointer: number | null = null
+
+function trackBackdrop(event: PointerEvent) {
+  if (!event.isPrimary) return
+  if (event.type === 'pointerdown') {
+    backdropPointer = event.target === dialog.value && event.button === 0 ? event.pointerId : null
+  } else if (event.pointerId !== backdropPointer || event.target !== dialog.value) {
+    backdropPointer = null
+  }
+}
+
 onMounted(() => dialog.value?.showModal())
 </script>
 
@@ -24,7 +36,10 @@ onMounted(() => dialog.value?.showModal())
     class="m-auto max-h-[90dvh] w-[min(34rem,92vw)] overscroll-contain rounded-2xl border border-white/15 bg-panel text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
     :class="{ 'race-dialog': isStart, 'hero-dialog': isHero }"
     @close="$emit('close')"
-    @click.self="dialog?.close()"
+    @pointerdown.capture="trackBackdrop"
+    @pointerup.capture="trackBackdrop"
+    @pointercancel="backdropPointer = null"
+    @click.self="backdropPointer !== null && dialog?.close()"
   >
     <div>
       <header class="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-7">

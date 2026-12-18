@@ -15,7 +15,7 @@ export interface Hero {
 const ramp = (v: number) => Math.max(0, Math.min(1, v))
 
 // Goals are local median RGB samples of the material, away from edges and reflections.
-export const heroes: Hero[] = [
+const heroes: Hero[] = [
   {
     id: 'mario', name: 'Марио', game: 'Super Mario', detail: 'комбинезона',
     frame: [-421, -64, 2176], goal: [27, 86, 214],
@@ -71,13 +71,6 @@ export const heroes: Hero[] = [
       * ramp((112 - b) / 24),
   },
   {
-    id: 'arthas', name: 'Артас', game: 'World of Warcraft', detail: 'клинка Ледяной Скорби',
-    frame: [455, 0, 1080], goal: [117, 193, 233],
-    mask: `M455 720 Q610 663 817 608 L804 595 L887 590 L897 605 L932 612
-      L1014 612 L1049 590 L1147 641 L1086 652 Q786 779 455 865 Z`,
-    weight: (r, _g, b) => ramp((b - r) / 44),
-  },
-  {
     id: 'kratos', name: 'Кратос', game: 'God of War', detail: 'татуировки',
     frame: [0, 0, 1152], goal: [121, 78, 75],
     mask: `M618 0 L698 0 C734 45 735 140 707 220 L692 273 L727 355 L637 390
@@ -89,11 +82,16 @@ export const heroes: Hero[] = [
   },
 ]
 
-export function shuffledHeroes() {
+export function shuffledHeroes(previousId?: string) {
   const order = [...heroes]
   for (let i = order.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[order[i], order[j]] = [order[j], order[i]]
+  }
+  // Keep the last hero of the previous game from immediately appearing again.
+  if (order.length > 1 && order[0].id === previousId) {
+    const j = 1 + Math.floor(Math.random() * (order.length - 1))
+    ;[order[0], order[j]] = [order[j], order[0]]
   }
   return order
 }

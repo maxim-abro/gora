@@ -5,7 +5,7 @@ export const projects = [
     id: 'hero-rgb',
     title: 'Герой RGB',
     section: 'games',
-    description: 'Помнишь цвет меча Артаса? Подбери оттенки для восьми героев из игр.',
+    description: 'Помнишь цвет комбинезона Марио? Подбери оттенок по памяти за одну попытку.',
   },
   {
     id: 'museum',

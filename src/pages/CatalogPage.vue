@@ -53,7 +53,7 @@ const visible = computed(() => projects.filter(project => {
             <div v-if="project.id === 'hero-rgb'" class="rgb-cover" aria-hidden="true">
               <span><img src="/art/heroes/kratos.webp" alt="" /></span>
               <span><img src="/art/heroes/scorpion.webp" alt="" /></span>
-              <span><img src="/art/heroes/arthas.webp" alt="" /></span>
+              <span><img src="/art/heroes/baron.webp" alt="" /></span>
             </div>
             <img v-else :src="'./art/' + project.id + '.webp'" alt="" width="685" height="378" />
             <span v-if="isAdult(project)" class="absolute top-3 left-3 rounded-md border border-white/30 bg-black/75 px-2 py-1 text-sm font-bold">18+</span>
@@ -84,5 +84,5 @@ const visible = computed(() => projects.filter(project => {
 .rgb-cover span:last-child { background: #479dff; }
 .rgb-cover img { filter: grayscale(1) brightness(1.55); mix-blend-mode: luminosity; }
 .rgb-cover span:first-child img { object-position: 13% center; }
-.rgb-cover span:last-child img { object-position: right center; scale: 2.75; transform-origin: 30% 0; }
+.rgb-cover span:last-child img { object-position: 70% top; scale: 2.6; transform-origin: 56% top; }
 </style>

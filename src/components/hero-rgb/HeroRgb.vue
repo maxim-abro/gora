@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { ArrowRight, Check, RotateCcw } from '@lucide/vue'
+import { Check, RotateCcw } from '@lucide/vue'
 import { colorAccuracy } from '../rgb'
-import { heroes, shuffledHeroes, type Hero, type RGB } from './heroes'
+import { shuffledHeroes, type Hero, type RGB } from './heroes'
 import { createPainter } from './paint'
 
 const channels = [
@@ -16,7 +16,7 @@ interface Answer {
   score: number
 }
 
-const order = shallowRef(heroes)
+const order = shallowRef(shuffledHeroes())
 const round = ref(0)
 const hero = computed(() => order.value[round.value])
 const answers = ref<Answer[]>([])
@@ -74,7 +74,7 @@ function advance() {
   original.value = false
   mix.value = [128, 128, 128]
   if (finished.value) {
-    order.value = shuffledHeroes()
+    order.value = shuffledHeroes(order.value.at(-1)?.id)
     answers.value = []
     round.value = 0
   } else {
@@ -112,16 +112,9 @@ function advance() {
       </div>
     </div>
     <div class="controls">
-      <div class="progress">
-        <span>{{ hero.game }}</span>
-        <span class="count">Герой {{ round + 1 }} из {{ order.length }}</span>
-        <div class="track" aria-hidden="true">
-          <span v-for="(_, i) in order" :key="i" :class="{ lit: i <= round }"></span>
-        </div>
-      </div>
-
       <template v-if="!answer">
         <div aria-live="polite">
+          <div class="game-title">{{ hero.game }}</div>
           <h3>{{ hero.name }}</h3>
           <p>Вспомни цвет {{ hero.detail }}. Одна попытка.</p>
         </div>
@@ -140,6 +133,7 @@ function advance() {
 
       <template v-else>
         <div role="status">
+          <div class="game-title">{{ hero.name }}</div>
           <h3>Точность <strong>{{ percent(answer.score) }}</strong></h3>
           <p>Переключай цвета, чтобы сравнить их на герое.</p>
         </div>
@@ -152,7 +146,7 @@ function advance() {
           </button>
         </div>
         <button class="btn primary" @click="advance">
-          {{ round + 1 === order.length ? 'Итоги' : 'Следующий герой' }} <ArrowRight :size="18" />
+          {{ round + 1 === order.length ? 'Итоги' : 'Следующий герой' }}
         </button>
       </template>
     </div>
@@ -175,20 +169,12 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; }
   gap: 1.25rem;
   padding: clamp(1.4rem, 3vw, 2.5rem);
 }
-.progress {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .65rem;
-  color: #b6bcc9;
+.game-title {
+  margin-bottom: .45rem;
+  color: var(--color-accent);
   font-size: .9rem;
   font-weight: 600;
 }
-.count { color: var(--color-accent); }
-.track { display: flex; width: 100%; gap: .3rem; }
-.track span { flex: 1; height: .25rem; border-radius: 1rem; background: #313745; }
-.track .lit { background: var(--color-accent); }
 h3 {
   font-size: clamp(1.3rem, 2.4vw, 2.1rem);
   line-height: 1.18;
@@ -283,11 +269,18 @@ input::-moz-range-thumb {
 .summary b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .pair { display: flex; width: 2.25rem; height: 2.25rem; overflow: hidden; border-radius: 50%; border: 1px solid #ffffff25; }
 .pair span { flex: 1; }
+@media (min-width: 761px) {
+  .summary li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc(50% - .35rem);
+  }
+}
 @media (max-width: 760px) {
   .workshop { grid-template-columns: 1fr; }
   canvas { width: min(100%, 96dvh - 26.5rem); min-width: min(12rem, 100%); }
   .controls { gap: .95rem; padding: 1rem 1.2rem 1.2rem; }
-  .progress { font-size: .8rem; gap: .45rem; }
+  .game-title { margin-bottom: .25rem; font-size: .875rem; }
   .sliders { gap: .1rem; }
   .btn { padding-inline: .5rem; }
   h3 { font-size: 1.3rem; }
@@ -316,7 +309,7 @@ input::-moz-range-thumb {
   .workshop { grid-template-columns: minmax(0, 1fr) minmax(18rem, 1.08fr); }
   canvas { width: 100%; min-width: 0; max-width: calc(96dvh - 3.8rem); }
   .controls { padding: .7rem 1rem; gap: .45rem; }
-  .progress { font-size: .8rem; gap: .3rem; }
+  .game-title { margin-bottom: .15rem; font-size: .875rem; }
   input[type="range"] { height: 1.75rem; }
   .sliders { gap: 0; }
   h3 { font-size: 1.13rem; }
