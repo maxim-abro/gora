@@ -1,4 +1,4 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory, parseQuery } from 'vue-router'
 import HomePage from './pages/HomePage.vue'
 import CatalogPage from './pages/CatalogPage.vue'
 import MuseumPage from './pages/MuseumPage.vue'
@@ -15,8 +15,7 @@ const authRoutes = [
 
 export const linkToken = ref('')
 export const router = createRouter({
-  // Hash routes keep shared links and hard refreshes working under /gora/ on Pages.
-  history: createWebHashHistory(),
+  history: createWebHistory(),
   routes: [
     { path: '/', name: 'home', component: HomePage },
     { path: '/tests/:project?', name: 'tests', component: CatalogPage, meta: { title: 'Тесты' } },
@@ -24,7 +23,13 @@ export const router = createRouter({
     { path: '/museum', name: 'museum', component: MuseumPage, meta: { title: 'Музей интернета' } },
     { path: '/favorites/:project?', name: 'favorites', component: CatalogPage, meta: { title: 'Избранное' } },
     ...authRoutes,
-    { path: '/admin', name: 'admin', component: () => import('./pages/AdminPage.vue'), meta: { title: 'Пользователи' } },
+    {
+      path: '/admin', component: () => import('./pages/AdminLayout.vue'), meta: { admin: true },
+      children: [
+        { path: '', name: 'admin', component: () => import('./pages/AdminPage.vue'), meta: { title: 'Пользователи' } },
+        { path: 'choices', name: 'admin-choices', component: () => import('./pages/AdminChoices.vue'), meta: { title: 'Сложные выборы · Админка' } },
+      ],
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
   scrollBehavior(to, from, savedPosition) {
@@ -35,24 +40,28 @@ export const router = createRouter({
 })
 
 router.beforeEach(async to => {
-  // Read one-time credentials from the URL fragment and replace the history entry.
+  // Resolve legacy links in memory. Never send an email token to the HTTP server.
+  if (to.path === '/' && /^#\/[a-z0-9/-]*(\?|$)/i.test(to.hash) && !to.hash.startsWith('#//')) {
+    const [path, query = ''] = to.hash.slice(1).split('?')
+    return { path, query: parseQuery(query), replace: true }
+  }
   if (to.name === 'verify-email' || to.name === 'reset-password') {
-    if ('token' in to.query) {
-      const token = to.query.token
+    if (to.hash.startsWith('#token=') || 'token' in to.query) {
+      const token = to.hash.startsWith('#token=') ? to.hash.slice(7) : to.query.token
       linkToken.value = typeof token === 'string' && /^[a-zA-Z0-9_-]{43}$/.test(token) ? token : ''
       return { name: to.name, replace: true }
     }
   } else linkToken.value = ''
 
-  if (to.meta.auth || to.name === 'admin') {
+  if (to.meta.auth || to.meta.admin) {
     await initialized
     const user = account.value
-    if (!user && ['account', 'change-password', 'admin'].includes(String(to.name))) {
-      return { name: 'login', query: to.name === 'admin' ? { next: 'admin' } : {} }
+    if (!user && (to.meta.admin || to.name === 'account' || to.name === 'change-password')) {
+      return { name: 'login', query: to.meta.admin ? { next: String(to.name) } : {} }
     }
     if (user && (to.name === 'login' || to.name === 'register')) return { name: 'account' }
-    if (user?.mustChangePassword && (to.name === 'admin' || to.name === 'account')) return { name: 'change-password' }
-    if (to.name === 'admin' && user?.role !== 'admin') return { name: 'account' }
+    if (user?.mustChangePassword && (to.meta.admin || to.name === 'account')) return { name: 'change-password' }
+    if (to.meta.admin && user?.role !== 'admin') return { name: 'account' }
   }
   if (!to.params.project) return
   const project = projects.find(item => item.id === to.params.project)
@@ -68,14 +77,18 @@ router.afterEach(to => {
 })
 
 watch(account, (user, previous) => {
-  const page = router.currentRoute.value.name
-  if (previous && !user && ['admin', 'account', 'change-password'].includes(String(page))) {
+  const { name: page, meta, query } = router.currentRoute.value
+  if (previous && !user && (meta.admin || page === 'account' || page === 'change-password')) {
     void router.replace({ name: 'login' })
-  } else if (page === 'admin' && user && (user.role !== 'admin' || user.mustChangePassword)) {
+  } else if (meta.admin && user && (user.role !== 'admin' || user.mustChangePassword)) {
     void router.replace({ name: 'account' })
   } else if (user && !previous && page === 'login') {
     // Handles sign-in in another tab. Local navigation may already be in progress.
-    const admin = router.currentRoute.value.query.next === 'admin' && user.role === 'admin'
-    void router.replace({ name: admin ? 'admin' : 'account' })
+    if (query.next === 'choices') {
+      void router.replace({ path: '/games/choices', query: { suggest: '1' } })
+      return
+    }
+    const admin = user.role === 'admin' && (query.next === 'admin' || query.next === 'admin-choices')
+    void router.replace({ name: admin ? String(query.next) : 'account' })
   }
 })

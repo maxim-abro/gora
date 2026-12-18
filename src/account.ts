@@ -72,6 +72,9 @@ export function errorText(e: unknown) {
   if (e.status === 429) return 'Слишком много попыток. Попробуй через минуту.'
   if (e.status >= 500) return 'Сервер временно недоступен. Попробуй ещё раз чуть позже.'
   switch (e.code) {
+    case 'INVALID_PAIR': return 'Введи два разных варианта ответа.'
+    case 'DUPLICATE_PAIR': return 'Такая пара уже есть. Измени хотя бы один вариант.'
+    case 'QUESTION_CHANGED': return 'Вопрос уже изменён. Обнови список и попробуй снова.'
     case 'INVALID_CREDENTIALS': return 'Неверная почта или пароль.'
     case 'ACCOUNT_BLOCKED': return 'Доступ к аккаунту заблокирован.'
     case 'PASSWORD_REQUIREMENTS': return 'Проверь длину пароля, регистр букв, цифры и спецсимволы.'

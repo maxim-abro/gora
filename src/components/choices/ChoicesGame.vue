@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { ArrowRight, Check, LoaderCircle, RotateCcw, X } from '@lucide/vue'
+import { ArrowRight, Check, LoaderCircle, Plus, RotateCcw, X } from '@lucide/vue'
+import { useRoute, useRouter } from 'vue-router'
+import QuestionDialog from './QuestionDialog.vue'
 import SiteVersion from '../SiteVersion.vue'
 import { useChoices } from './useChoices'
 
 defineEmits<{ close: [] }>()
-const { current, selected, choose, restart, result, pending, submitVote, error, advance } = useChoices()
+const route = useRoute()
+const router = useRouter()
+const suggesting = ref(false)
+const { current, selected, choose, loadCatalog, loading, catalogError, empty, message, result, pending, submitVote, error, advance } = useChoices()
 const dialog = ref<HTMLDialogElement>()
 const stage = ref<HTMLElement>()
 const action = ref<HTMLButtonElement>()
 watch([result, error], () => action.value?.focus({ preventScroll: true }), { flush: 'post' })
 
 function onKey(event: KeyboardEvent) {
-  if (!current.value || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (suggesting.value || !current.value || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   if (event.repeat && ['1', '2', 'Enter', ' '].includes(event.key)) {
     event.preventDefault()
     return
@@ -23,7 +28,13 @@ function onKey(event: KeyboardEvent) {
   }
 }
 
-onMounted(() => dialog.value?.showModal())
+onMounted(() => {
+  dialog.value?.showModal()
+  if (route.query.suggest === '1') {
+    suggesting.value = true
+    void router.replace({ path: route.path })
+  }
+})
 watch(current, () => {
   if (dialog.value) dialog.value.scrollTop = 0
   stage.value?.focus({ preventScroll: true })
@@ -50,11 +61,15 @@ watch(current, () => {
           <span class="age">18+</span>
         </h2>
         <div class="tools">
-          <SiteVersion class="hidden sm:inline" />
+          <SiteVersion class="hidden md:inline" />
+          <button class="suggest" aria-label="Предложить вопрос" title="Предложить вопрос" @click="suggesting = true">
+            <Plus :size="18"/><span>Предложить вопрос</span>
+          </button>
           <button class="icon-btn" aria-label="Закрыть" @click="dialog?.close()"><X :size="23" /></button>
         </div>
       </header>
 
+      <p v-if="message && current" class="py-2 text-center text-sm text-accent" role="status">{{ message }}</p>
       <div
         v-if="current"
         :key="current.id"
@@ -111,17 +126,26 @@ watch(current, () => {
         </template>
         <template v-else-if="pending">Считаем голоса…</template>
       </p>
-      <section v-if="!current" class="finish">
+      <section v-if="loading" class="finish" role="status">
+        <LoaderCircle class="animate-spin text-accent" :size="36"/><span class="sr-only">Загружаем вопросы</span>
+      </section>
+      <section v-else-if="catalogError || empty" class="finish">
+        <h3>{{ catalogError ? 'Не удалось загрузить вопросы' : 'Пока нет вопросов' }}</h3>
+        <p v-if="catalogError" role="alert">{{ catalogError }}</p>
+        <button class="btn secondary mt-5" @click="loadCatalog()"><RotateCcw :size="18"/> Обновить</button>
+      </section>
+      <section v-else-if="!current" class="finish">
         <div class="finish-check" aria-hidden="true"><Check :size="42" :stroke-width="3" /></div>
         <h3 ref="stage" tabindex="-1" autofocus>Всё пройдено!</h3>
         <p>Пары перемешаются. В статистике останутся твои первые ответы.</p>
         <div class="mt-7 flex flex-wrap justify-center gap-3">
-          <button class="btn primary" @click="restart"><RotateCcw :size="18" /> Сыграть заново</button>
+          <button class="btn primary" @click="loadCatalog(true)"><RotateCcw :size="18" /> Сыграть заново</button>
           <button class="btn secondary" @click="dialog?.close()">Выйти</button>
         </div>
       </section>
     </div>
   </dialog>
+  <QuestionDialog v-if="suggesting" action="suggest" @close="suggesting = false" />
 </template>
 
 <style scoped>
@@ -157,6 +181,8 @@ watch(current, () => {
 h2 { gap: .75rem; font-size: 1.16rem; font-weight: 730; letter-spacing: -.025em; }
 .age { font-size: .79rem; border: 1px solid #ffffff38; border-radius: .35rem; padding: .15rem .32rem; color: #c1c5d2; }
 .tools { gap: 1.45rem; }
+.tools .suggest { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; font-size:.86rem; font-weight:650; padding:0 .95rem; height:2.5rem; border-radius:2rem; color:var(--color-accent); }
+.tools .suggest:hover { background:#80ed451c; }
 .tools button { background: #ffffff0d; border: 1px solid #ffffff1a; }
 h3:focus, .split:focus { outline: none; }
 .finish {
@@ -228,6 +254,7 @@ h3:focus, .split:focus { outline: none; }
   background: linear-gradient(transparent 42%, #08091280 62%, #080912ed 83%, var(--night));
 }
 .answer {
+  overflow-wrap:anywhere;
   max-width: 17em;
   align-self: end;
   min-height: 2.45em;
@@ -297,6 +324,7 @@ kbd {
 }
 @keyframes fill-up { from { transform: scaleY(0); } }
 .score {
+  min-width:0;
   display: grid;
   justify-items: center;
   gap: clamp(.9rem, 2.6dvh, 2rem);
@@ -346,6 +374,8 @@ kbd {
   h2 { gap: .4rem; font-size: 1rem; }
   h2 svg { width: 21px; }
   .tools { gap: .65rem; }
+  .tools .suggest { height:2.25rem; padding:0; }
+  .tools .suggest span { display:none; }
   .tools button { width: 2.25rem; height: 2.25rem; }
 }
 @media (orientation: portrait), (max-width: 600px) and (min-height: 550px) {

@@ -171,7 +171,7 @@ async function submit() {
           </div>
           <div class="grid gap-3">
             <RouterLink v-if="account.role === 'admin'" class="btn primary" to="/admin">
-              <ShieldCheck :size="20"/>Управление пользователями
+              <ShieldCheck :size="20"/>Панель администратора
             </RouterLink>
             <RouterLink class="btn secondary" to="/change-password"><KeyRound :size="18"/>Сменить пароль</RouterLink>
           </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { ArrowLeft, Ban, Check, ChevronLeft, ChevronRight, KeyRound, LoaderCircle, LockOpen, RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserRound, Users, X } from '@lucide/vue'
+import { Ban, Check, ChevronLeft, ChevronRight, KeyRound, LoaderCircle, LockOpen, RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserRound, Users, X } from '@lucide/vue'
 import { account, api, errorText, type Member, type Members } from '../account'
 
 type Action = 'role' | 'block' | 'revoke'
@@ -104,10 +104,7 @@ async function apply() {
 </script>
 
 <template>
-  <section class="shell catalog admin-page" aria-labelledby="users-title" v-if="account?.role === 'admin' && !account.mustChangePassword">
-    <RouterLink to="/account" class="mb-6 inline-flex items-center gap-2 text-sm text-muted hover:text-white">
-      <ArrowLeft :size="16"/>Мой аккаунт
-    </RouterLink>
+  <section class="admin-page" aria-labelledby="users-title" v-if="account?.role === 'admin' && !account.mustChangePassword">
     <div class="catalog-header">
       <h1 id="users-title" class="page-title"><Users/> Пользователи</h1>
       <button class="refresh-users" :disabled="loading" @click="load">

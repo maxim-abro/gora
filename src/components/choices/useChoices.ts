@@ -1,8 +1,7 @@
 import { onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { api, errorText } from '../../account'
-import { questions } from './questions'
+import { api, ApiError, errorText } from '../../account'
+import { percentages, type Dilemma } from './questions'
 
-const byId = new Map(questions.map(q => [q.id, q]))
 const sessionKey = 'gora.choices.v2'
 const progressKey = 'gora.choices.completed.v1'
 
@@ -33,8 +32,8 @@ type Session = {
   votes: Record<string, string>
 }
 
-export function nextOrder(): string[] {
-  const shuffled = questions.map(q => q.id)
+function nextOrder(byId: Map<string, Dilemma>): string[] {
+  const shuffled = [...byId.keys()]
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
@@ -43,7 +42,7 @@ export function nextOrder(): string[] {
   return shuffled
 }
 
-function openSession(): Session {
+function openSession(byId: Map<string, Dilemma>): Session {
   try {
     const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null')
     if (Array.isArray(saved?.order) && saved.order.length === byId.size
@@ -54,10 +53,10 @@ function openSession(): Session {
   } catch {
     // Invalid or unavailable session storage.
   }
-  return { order: nextOrder(), votes: {} }
+  return { order: nextOrder(byId), votes: {} }
 }
 
-function readCompleted(session: Session) {
+function readCompleted(session: Session, byId: Map<string, Dilemma>) {
   try {
     const ids = JSON.parse(localStorage.getItem(progressKey) ?? 'null')
     if (Array.isArray(ids)) return new Set<string>(ids.filter(id => byId.has(id)))
@@ -68,17 +67,42 @@ function readCompleted(session: Session) {
 }
 
 export function useChoices() {
-  let session = openSession()
-  let completed = readCompleted(session)
+  let byId = new Map<string, Dilemma>()
+  let session: Session = { order: [], votes: {} }
+  let completed = new Set<string>()
+  const loading = ref(true)
+  const catalogError = ref('')
+  const empty = ref(false)
+  const message = ref('')
   const nextQuestion = () => {
     const id = session.order.find(id => !completed.has(id))
     return id ? byId.get(id) : undefined
   }
-  const current = shallowRef(nextQuestion())
+  const current = shallowRef<Dilemma>()
   const selected = ref<number | null>(null)
   const result = shallowRef<Result>()
   const error = ref('')
   const pending = ref(false)
+
+  async function loadCatalog(reset = false) {
+    loading.value = true
+    current.value = undefined
+    selected.value = null
+    catalogError.value = error.value = ''
+    try {
+      const data = await api<{ items: Dilemma[] }>('/choices/questions')
+      byId = new Map(data.items.map(q => [q.id, q]))
+      empty.value = !byId.size
+      session = reset ? { order: nextOrder(byId), votes: {} } : openSession(byId)
+      completed = reset ? new Set() : readCompleted(session, byId)
+      current.value = nextQuestion()
+      persist()
+    } catch (e) {
+      catalogError.value = errorText(e)
+    } finally {
+      loading.value = false
+    }
+  }
 
   function persist() {
     // Local progress is independent of the server's permanent first votes.
@@ -89,6 +113,7 @@ export function useChoices() {
   async function choose(side: number) {
     const question = current.value
     if (selected.value !== null || !question?.options[side]) return
+    message.value = ''
     selected.value = side
     await submitVote()
   }
@@ -101,20 +126,22 @@ export function useChoices() {
     error.value = ''
     try {
       const data = await api<Vote>('/choices/vote', {
-        questionId: question.id, optionId: question.options[side].id, browserId: await getBrowserId(),
+        questionId: question.id, version: question.version, optionId: question.options[side].id, browserId: await getBrowserId(),
       })
       const picked = question.options.findIndex(o => o.id === data.optionId)
       const [left, right] = question.options.map(o => data.votes[o.id])
       const total = left + right
       if (picked < 0 || !Number.isSafeInteger(total) || total < 1) throw new Error('Invalid vote')
-      const percent = Math.round(100 * left / total)
       selected.value = picked
-      result.value = { percentages: [percent, 100 - percent], total, repeated: data.repeated }
+      result.value = { percentages: percentages(left, right), total, repeated: data.repeated }
       session.votes[question.id] = data.optionId
       completed.add(question.id)
       persist()
     } catch (e) {
-      error.value = errorText(e)
+      if (e instanceof ApiError && ['INVALID_CHOICE', 'QUESTION_CHANGED'].includes(e.code)) {
+        message.value = 'Вопрос изменился. Выбери ответ ещё раз.'
+        await loadCatalog()
+      } else error.value = errorText(e)
     } finally {
       pending.value = false
     }
@@ -127,24 +154,16 @@ export function useChoices() {
     current.value = nextQuestion()
   }
 
-  function restart() {
-    if (current.value) return
-    session = { order: nextOrder(), votes: {} }
-    completed.clear()
-    persist()
-    current.value = nextQuestion()
-  }
-
   function syncProgress(event: StorageEvent) {
-    if (event.key !== progressKey) return
-    completed = readCompleted(session)
+    if (loading.value || event.key !== progressKey) return
+    completed = readCompleted(session, byId)
     if (selected.value === null) current.value = nextQuestion()
   }
 
-  persist()
+  void loadCatalog()
   onMounted(() => window.addEventListener('storage', syncProgress))
   onUnmounted(() => {
     window.removeEventListener('storage', syncProgress)
   })
-  return { current, selected, choose, restart, pending, submitVote, result, error, advance }
+  return { current, selected, choose, loadCatalog, loading, catalogError, empty, message, pending, submitVote, result, error, advance }
 }
