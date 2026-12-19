@@ -1,5 +1,5 @@
 import { t as tryUseNuxtApp, v as vforBound } from '../virtual/entry.mjs';
-import { a9 as ssrRenderList$1 } from '../_/vue.mjs';
+import { a6 as ssrRenderList$1 } from '../_/vue.mjs';
 
 // node_modules/nuxt/dist/app/components/render-list.js
 function bound(source) {

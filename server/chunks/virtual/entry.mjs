@@ -1,4 +1,4 @@
-import { y as createError$1, E as defu, $ as $fetch$1, m as joinURL, F as parseURL, G as stringifyParsedURL, H as isScriptProtocol, I as sanitizeStatusCode, J as decodePath } from '../nitro/nitro.mjs';
+import { c as createError$1, G as defu, $ as $fetch$1, p as joinURL, H as parseURL, I as stringifyParsedURL, J as isScriptProtocol, K as sanitizeStatusCode, L as decodePath } from '../nitro/nitro.mjs';
 import { c as createHooks, b as baseURL } from '../routes/renderer.mjs';
 import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
@@ -1986,7 +1986,7 @@ function resolveLayoutName(route, name) {
 var virtual_nuxt__23build_2Flayouts_default = {
 	admin: defineAsyncComponent(() => import('../build/admin-C0mXKWY5.mjs').then((m) => m.default || m)),
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-CI-k4u46.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-x226OTzh.mjs').then((m) => m.default || m))
 };
 // node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2412,5 +2412,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch as $, ApiError as A, nuxtLinkDefaults as B, ClientOnly as C, defineNuxtRouteMiddleware as D, nuxt_layout_default as E, entry as F, useRoute as a, useRouter as b, createError as c, useRuntimeConfig as d, errorText as e, useSeoMeta as f, details as g, achievementIcon as h, useFavorites as i, fetchDefaults as j, docsBase as k, useNuxtApp as l, asyncDataDefaults as m, isUntrustedError as n, encodeRoutePath as o, prodReporters as p, parseQuery as q, isAbsoluteHref as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useSession as u, vforBound as v, hashMode as w, navigateTo as x, resolveRouteObject as y, isRootedPath as z };
+export { $fetch as $, ApiError as A, isUntrustedError as B, ClientOnly as C, defineNuxtRouteMiddleware as D, nuxt_layout_default as E, entry as F, useRoute as a, useRouter as b, createError as c, useRuntimeConfig as d, errorText as e, useSeoMeta as f, details as g, achievementIcon as h, useFavorites as i, encodeRoutePath as j, isAbsoluteHref as k, hashMode as l, useNuxtApp as m, navigateTo as n, isRootedPath as o, parseQuery as p, nuxtLinkDefaults as q, resolveRouteObject as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useSession as u, vforBound as v, fetchDefaults as w, prodReporters as x, docsBase as y, asyncDataDefaults as z };
 //# sourceMappingURL=entry.mjs.map
