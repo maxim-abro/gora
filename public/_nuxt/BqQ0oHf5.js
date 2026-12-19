@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import"./BoIGozAS.js";import{Ct as e,Pt as t,gt as n}from"#entry";import{t as r}from"./DPtg9PaQ.js";var i=e({__name:`[project]`,setup(e){return(e,i)=>(t(),n(r,{section:`tests`}))}});export{i as default};

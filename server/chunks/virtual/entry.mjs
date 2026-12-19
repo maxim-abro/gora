@@ -1606,7 +1606,7 @@ function createApi(base, onExpired) {
 	};
 }
 // ../../packages/web/notificationStream.ts
-function openNotificationStream(base, refresh, restore) {
+function openNotificationStream(base, refresh, restore, dashboard) {
 	const url = new URL("/progress/notifications/ws", base);
 	url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 	let socket;
@@ -1628,7 +1628,7 @@ function openNotificationStream(base, refresh, restore) {
 		if (stopped || socket || !(void 0).onLine) return;
 		let ws;
 		try {
-			ws = socket = new WebSocket(url);
+			ws = socket = dashboard ? new WebSocket(url, "gora-analytics") : new WebSocket(url);
 		} catch {
 			reconnect();
 			return;
@@ -2018,6 +2018,44 @@ function useSiteSeo() {
 		}] : []
 	}));
 }
+// app/gameBrowser.ts
+var browserKey = "gora.choices.browser.v1";
+var fallbackId;
+function getBrowserId() {
+	const readOrCreate = () => {
+		try {
+			const id = localStorage.getItem(browserKey);
+			if (id && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return id;
+			fallbackId ??= crypto.randomUUID();
+			localStorage.setItem(browserKey, fallbackId);
+		} catch {}
+		return fallbackId ??= crypto.randomUUID();
+	};
+	return (void 0).locks ? (void 0).locks.request(browserKey, readOrCreate) : readOrCreate();
+}
+// app/composables/useAnalytics.ts
+function useEventSender() {
+	const { api } = useSession();
+	return async (project) => {
+		try {
+			const body = { browserId: await getBrowserId() };
+			if (project) body.launch = {
+				id: crypto.randomUUID(),
+				project
+			};
+			const send = () => api("/analytics/events", body, "POST", AbortSignal.timeout(6e3));
+			try {
+				await send();
+			} catch (error) {
+				if (project && (void 0).onLine && (error instanceof TypeError || error instanceof DOMException)) await send();
+			}
+		} catch {}
+	};
+}
+function useSitePresence() {
+	useEventSender();
+	const { ready, account } = useSession();
+}
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
 	return unref(name) ?? route?.meta.layout ?? getRouteRules({ path: route?.path ?? "/" }).appLayout ?? "default";
@@ -2025,7 +2063,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-uQeBUVuY.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-Dj15OsyX.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2335,6 +2373,7 @@ var app_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineCompon
 	setup(__props) {
 		useFavorites();
 		useSiteSeo();
+		useSitePresence();
 		return (_ctx, _push, _parent, _attrs) => {
 			_push(`<!--[-->`);
 			_push(ssrRenderComponent(nuxt_layout_default, null, {
