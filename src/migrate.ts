@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Db } from './db';
-import { seedReadAchievements } from './notifications';
+import { seedReadAchievements, seedLevels } from './notifications';
 export async function migrate(db: Db) {
   const folder = resolve(__dirname, '../migrations');
   await db.tx(async (c) => {
@@ -17,6 +17,7 @@ export async function migrate(db: Db) {
         continue;
       await c.query(readFileSync(resolve(folder, file), 'utf8'));
       if (file === '010_achievement_notifications.sql') await seedReadAchievements(c);
+      if (file === '011_account_events.sql') await seedLevels(c);
       await c.query('INSERT INTO schema_migrations(name) VALUES ($1)', [file]);
       console.log('Applied', file);
     }

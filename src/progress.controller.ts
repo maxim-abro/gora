@@ -14,7 +14,7 @@ import {
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
-import { inbox } from './notifications';
+import { inbox, markRead } from './notifications';
 import { accuracy, heroes, progress } from './progress';
 import { leaderboard, playerStats, publicPlayer } from './player-stats';
 
@@ -114,15 +114,24 @@ export class ProgressController {
     return { ...summary, notifications: await inbox(this.db.pool, userId, summary) };
   }
 
+  // An open tab only needs to fetch the full game stats if the unread set changed.
+  @Get('notifications/unread')
+  async unread(@Current() session: Session) {
+    const { rows } = await this.db.pool.query<{ id: string }>(
+      `SELECT achievement_id AS id FROM achievement_notifications WHERE user_id=$1 AND read_at IS NULL
+       UNION ALL
+       SELECT e.id FROM account_events e JOIN users u ON u.id=e.user_id
+       WHERE e.user_id=$1 AND e.read_at IS NULL AND (e.kind <> 'suggested' OR u.role='admin')`,
+      [session.user.id],
+    );
+    return { ids: rows.map((row) => row.id) };
+  }
+
   @Post('notifications/read')
   @HttpCode(200)
   async markRead(@Current() session: Session, @Body() dto: ReadNotificationsDto) {
     // Only acknowledge the items actually shown, never a later concurrent unlock.
-    await this.db.pool.query(
-      `UPDATE achievement_notifications SET read_at=now()
-       WHERE user_id=$1 AND achievement_id=ANY($2::text[]) AND read_at IS NULL`,
-      [session.user.id, dto.ids],
-    );
+    await this.db.tx((client) => markRead(client, session.user.id, dto.ids));
     return { ok: true };
   }
 

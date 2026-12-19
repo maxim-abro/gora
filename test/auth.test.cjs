@@ -516,7 +516,12 @@ test('catalog retains original pairs, moderation is restricted and suggestions s
     right: 'Летать',
   });
   await questionApi('POST', '/admin/choices/' + another.id + '/reject', admin, 200, { version: 1 });
-  assert.deepEqual(await getProgress(), published);
+  const afterRejection = await getProgress();
+  const [decision, ...previous] = afterRejection.notifications;
+  assert.equal(decision.kind, 'rejected');
+  assert.equal(decision.questionId, another.id);
+  assert.equal(decision.read, false);
+  assert.deepEqual({ ...afterRejection, notifications: previous }, published);
   assert.equal(
     (await catalog()).some((q) => q.id === another.id),
     false,
@@ -916,7 +921,11 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
   );
   const visible = await api('/progress/players/' + user.public_id, null, 200);
   const { notifications, ...publicProgress } = merged;
-  assert.equal(notifications.length, 3);
+  assert.equal(notifications.length, 4);
+  assert.deepEqual(
+    notifications.filter((n) => n.kind === 'level').map((n) => n.level),
+    [2],
+  );
   assert.deepEqual(visible.progress, publicProgress);
   assert.equal(visible.stats.wins, 4);
   assert.equal(visible.stats.bestMoves, 8);
@@ -1119,6 +1128,7 @@ test('notifications are private, deduplicated, and acknowledgements are scoped t
   assert.deepEqual(
     next.notifications.map((n) => [n.id, n.read]),
     [
+      ['level-2', false],
       ['raid', false],
       ['tests', false],
       ['cinema', false],
@@ -1130,7 +1140,7 @@ test('notifications are private, deduplicated, and acknowledgements are scoped t
   const second = await a.request();
   assert.deepEqual(
     second.notifications.filter((n) => !n.read).map((n) => n.id),
-    ['raid', 'tests'],
+    ['level-2', 'raid', 'tests'],
   );
   assert.equal(second.xp, next.xp);
   assert.ok((await b.request()).notifications.every((n) => !n.read));
@@ -1172,4 +1182,124 @@ test('migration keeps old awards read and a newly observed score arrives unread'
     ],
   );
   assert.deepEqual((await player.request()).notifications, updated.notifications);
+});
+
+test('a level jump is recorded once per level, with a silent migration baseline', async () => {
+  const player = await playerForProgress('jump@example.org', '192.0.2.195');
+  const add = (from, to) =>
+    db.pool.query(
+      `INSERT INTO activity_results(user_id,activity,item,best,played_on)
+     SELECT $1,'cinema','cinema',1,current_date-n FROM generate_series($2::int,$3::int) n`,
+      [player.id, from, to],
+    );
+  await add(1, 5);
+  await db.tx(require('../dist/notifications').seedLevels);
+  const levels = (result) => result.notifications.filter((n) => n.kind === 'level');
+  const [old] = levels(await player.request());
+  assert.equal(old.level, 2);
+  assert.equal(old.read, true);
+  assert.equal(old.createdAt, null);
+  await add(6, 20);
+  const requests = await Promise.all([player.request(), player.request(), player.request()]);
+  for (const result of requests) {
+    assert.equal(result.level, 4);
+    assert.deepEqual(
+      levels(result).map((n) => [n.level, n.read]),
+      [
+        [3, false],
+        [4, false],
+        [2, true],
+      ],
+    );
+  }
+  await player.request('/notifications/read', { ids: ['level-3'] });
+  assert.deepEqual(
+    levels(await player.request())
+      .filter((n) => !n.read)
+      .map((n) => n.level),
+    [4],
+  );
+});
+
+test('moderation events reach only active admins and the author, once per committed decision', async () => {
+  const writer = await playerForProgress('writer@example.org', '192.0.2.196');
+  const admin = await playerForProgress('review@example.org', '192.0.2.197');
+  const other = await playerForProgress('review2@example.org', '192.0.2.198');
+  const viewer = await playerForProgress('viewer@example.org', '192.0.2.199');
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=ANY($1::uuid[])", [
+    [admin.id, other.id],
+  ]);
+  await db.pool.query("UPDATE users SET nickname='Writer' WHERE id=$1", [writer.id]);
+  const submit = (body) =>
+    api('/choices/suggestions', body, 201, writer.accessToken, '192.0.2.196');
+  const decide = (q, op, body, status = 200) =>
+    api(
+      '/admin/choices/' + q.id + '/' + op,
+      { version: q.version, ...body },
+      status,
+      admin.accessToken,
+      '192.0.2.197',
+    );
+  const pair = { left: 'Мысли вслух', right: 'Разговор во сне' };
+  const q = await submit(pair);
+  const notices = async (player) => (await player.request()).notifications;
+  const [incoming] = await notices(admin);
+  await api('/progress/notifications/unread', null, 401);
+  assert.deepEqual((await admin.request('/notifications/unread')).ids, [incoming.id]);
+  assert.deepEqual((await viewer.request('/notifications/unread')).ids, []);
+  assert.equal(incoming.kind, 'suggested');
+  assert.equal(incoming.questionId, q.id);
+  assert.equal(incoming.nickname, 'Writer');
+  assert.equal(incoming.read, false);
+  assert.ok(!JSON.stringify(incoming).includes('@'));
+  assert.deepEqual(await notices(writer), []);
+  assert.deepEqual(await notices(viewer), []);
+  await viewer.request('/notifications/read', { ids: [incoming.id] });
+  assert.deepEqual(await notices(admin), [incoming]);
+  await admin.request('/notifications/read', { ids: [incoming.id] });
+  assert.equal((await notices(admin))[0].read, true);
+  assert.equal((await notices(other))[0].read, false);
+  await decide(
+    q,
+    'approve',
+    { left: 'Всегда говорить только правду', right: 'Верить всему, что тебе говорят' },
+    409,
+  );
+  assert.deepEqual(await notices(writer), []);
+  assert.equal((await notices(other))[0].read, false);
+  const edited = { ...pair, left: 'Говорить всё, что думаешь' };
+  await decide(q, 'approve', edited);
+  await decide(q, 'reject', {}, 409);
+  const approved = (await notices(writer)).filter((n) => n.questionId);
+  assert.equal(approved.length, 1);
+  assert.equal(approved[0].kind, 'approved');
+  assert.equal(approved[0].left, edited.left);
+  assert.equal(approved[0].read, false);
+  assert.equal((await notices(other))[0].read, true);
+  assert.equal((await notices(other))[0].status, 'published');
+  assert.deepEqual(await notices(viewer), []);
+  await writer.request('/notifications/read', { ids: [approved[0].id] });
+  const second = await submit({ left: 'Солнце', right: 'Луна' });
+  await db.pool.query("UPDATE users SET role='user' WHERE id=$1", [other.id]);
+  assert.deepEqual(await notices(other), []);
+  assert.deepEqual((await other.request('/notifications/unread')).ids, []);
+  await decide(second, 'reject', {});
+  const events = (await notices(writer)).filter((n) => n.questionId);
+  assert.deepEqual(
+    events.map((n) => [n.kind, n.read]),
+    [
+      ['rejected', false],
+      ['approved', true],
+    ],
+  );
+  assert.equal(events[0].questionId, second.id);
+  assert.ok((await notices(admin)).every((n) => n.kind === 'suggested' && n.read));
+  const own = await api('/choices/suggestions', pair, 201, admin.accessToken, '192.0.2.197');
+  assert.ok(!(await notices(admin)).some((n) => n.questionId === own.id));
+  const direct = await api('/admin/choices', pair, 201, admin.accessToken, '192.0.2.197');
+  assert.equal(
+    (await db.pool.query('SELECT 1 FROM account_events WHERE question_id=$1', [direct.id]))
+      .rowCount,
+    0,
+  );
 });

@@ -17,6 +17,7 @@ import { Transform } from 'class-transformer';
 import { AccessLevel, Current } from './access';
 import { Session } from './auth.service';
 import { Db } from './db';
+import { notifyQuestion, type QuestionEvent } from './notifications';
 
 const clean = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/gu, ' ') : value;
@@ -96,6 +97,7 @@ export class QuestionsService {
       `INSERT INTO choice_questions (left_text,right_text,author_id,status)
        VALUES ($1,$2,$3,$4) RETURNING id,version,status`,
       [pair.left, pair.right, userId, status],
+      status === 'pending' ? 'suggested' : undefined,
     );
   }
 
@@ -114,6 +116,7 @@ export class QuestionsService {
         reviewer ?? null,
         reviewer ? 'pending' : 'published',
       ],
+      reviewer ? 'approved' : undefined,
     );
   }
 
@@ -130,14 +133,19 @@ export class QuestionsService {
         version,
         reviewer ? 'pending' : 'published',
       ],
+      reviewer ? 'rejected' : undefined,
     );
   }
 
-  private async write(sql: string, params: unknown[]) {
+  private async write(sql: string, params: unknown[], event?: QuestionEvent) {
     try {
-      const result = await this.db.pool.query(sql, params);
-      if (!result.rowCount) throw new ConflictException('QUESTION_CHANGED');
-      return result.rows[0];
+      return await this.db.tx(async (client) => {
+        const result = await client.query(sql, params);
+        if (!result.rowCount) throw new ConflictException('QUESTION_CHANGED');
+        const question = result.rows[0];
+        if (event) await notifyQuestion(client, question.id, event);
+        return question;
+      });
     } catch (e) {
       if ((e as { code?: string }).code === '23505') throw new ConflictException('DUPLICATE_PAIR');
       throw e;
