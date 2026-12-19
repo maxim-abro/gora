@@ -1,4 +1,4 @@
-import { D as nuxt_layout_default } from '../virtual/entry.mjs';
+import { E as nuxt_layout_default } from '../virtual/entry.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { R as useSSRContext, g as ssrRenderComponent, y as withCtx, W as ssrRenderClass, ae as ssrRenderSlot, j as createVNode, af as renderSlot, w as mergeProps } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
@@ -20,6 +20,7 @@ import 'devalue';
 import 'nostics/formatters/ansi';
 import 'vue-router';
 import '../_/site.mjs';
+import '@lucide/vue';
 import 'unhead/utils';
 
 // app/layouts/auth.vue

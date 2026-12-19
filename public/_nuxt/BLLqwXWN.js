@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import{Dt as e,Gt as t,J as n,Yt as r,pt as i,vt as a}from"#entry";var o=`0.19.0`,s={class:`font-mono text-sm text-muted`,title:`Версия сайта`},c=Object.assign(a({__name:`SiteVersion`,setup(a){let c=n().public.buildNumber,l=c?`v${o}+${c}`:`v${o}`;return(n,a)=>(e(),i(`span`,s,r(t(l)),1))}}),{__name:`SiteVersion`});export{c as t};
