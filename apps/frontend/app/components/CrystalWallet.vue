@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import type { Wallet } from '@gora/shared'
 import { ArrowRight, Check, Shuffle, X } from '@lucide/vue'
 import { ApiError, useSession } from '~/account'

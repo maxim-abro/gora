@@ -11,6 +11,7 @@ export default defineNuxtConfig({
   vite: { plugins: [tailwindcss()] },
   runtimeConfig: {
     public: {
+      adminOrigin: process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:3001' : 'https://admin.gora.digital',
       apiOrigin: process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:3100' : 'https://api.gora.digital',
       buildNumber: process.env.GORA_BUILD || '',
     },

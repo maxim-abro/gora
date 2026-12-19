@@ -1,0 +1,17 @@
+[Unit]
+Description=Install verified GORA Admin static files
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=gora-admin
+Group=gora-admin
+WorkingDirectory=/var/lib/gora-admin
+ExecStart=/usr/local/bin/gora-admin-update
+TimeoutStartSec=100
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/gora-admin

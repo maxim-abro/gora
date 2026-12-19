@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { avatarLayers, avatarSize } from '~/avatar'
+import { computed } from 'vue'
+import { avatarLayers, avatarSize } from './avatar'
 
 const { id } = defineProps<{ id: string }>()
 const layers = computed(() => avatarLayers(id))

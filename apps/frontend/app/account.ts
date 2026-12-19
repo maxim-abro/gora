@@ -1,41 +1,11 @@
 import type { Profile } from '@gora/shared'
 import { ref } from 'vue'
-import { openNotificationStream } from './notificationStream'
+import { createApi } from '@gora/web/client'
+import { openNotificationStream } from '@gora/web/notificationStream'
 import { createProgress } from './progress'
 
 export type { Profile, Role } from '@gora/shared'
-export type Member = Profile & { blocked: boolean; sessions: number; createdAt: string }
-export type Members = { items: Member[]; total: number }
-
-export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code) }
-}
-
-export function errorText(e: unknown) {
-  if (!(e instanceof ApiError)) return 'Не удалось связаться с сервером. Проверь соединение и попробуй ещё раз.'
-  if (e.status === 429) return 'Слишком много попыток. Попробуй через минуту.'
-  if (e.status >= 500) return 'Сервер временно недоступен. Попробуй ещё раз чуть позже.'
-  switch (e.code) {
-    case 'NICKNAME_COOLDOWN': return 'Менять никнейм можно раз в месяц.'
-    case 'NICKNAME_TAKEN': return 'Этот никнейм уже занят. Выбери другой.'
-    case 'INVALID_NICKNAME': return 'Проверь длину никнейма и допустимые символы.'
-    case 'INVALID_PAIR': return 'Введи два разных варианта ответа.'
-    case 'DUPLICATE_PAIR': return 'Такая пара уже есть. Измени хотя бы один вариант.'
-    case 'QUESTION_CHANGED': return 'Вопрос уже изменён. Обнови список и попробуй снова.'
-    case 'INVALID_CREDENTIALS': return 'Неверная почта или пароль.'
-    case 'ACCOUNT_BLOCKED': return 'Доступ к аккаунту заблокирован.'
-    case 'PASSWORD_REQUIREMENTS': return 'Проверь длину пароля, регистр букв, цифры и спецсимволы.'
-    case 'PASSWORD_UNCHANGED': return 'Новый пароль должен отличаться от текущего.'
-    case 'INVALID_OR_EXPIRED_LINK': return 'Ссылка устарела или уже использована. Запроси новую.'
-    case 'PASSWORD_CHANGE_REQUIRED': return 'Для продолжения смени временный пароль.'
-    case 'UNVERIFIED_USER': return 'Сначала пользователь должен подтвердить почту.'
-    case 'CANNOT_CHANGE_SELF': return 'Нельзя изменить доступ к своему аккаунту.'
-  }
-  if (e.status === 403) return 'У тебя нет прав для этого действия.'
-  if (e.status === 401) return 'Войди в аккаунт заново.'
-  if (e.status === 400) return 'Проверь правильность введённых данных.'
-  return 'Не удалось выполнить запрос. Попробуй снова.'
-}
+export { ApiError, errorText } from '@gora/web/client'
 
 export function createSession(base: string) {
   const linkToken = ref('')
@@ -57,24 +27,12 @@ export function createSession(base: string) {
     return task.finally(() => scoreRequests.delete(task))
   }
 
-  async function request<T>(path: string, data?: object, method = data ? 'POST' : 'GET', signal?: AbortSignal): Promise<T> {
-    const response = await fetch(base + path, {
-      method, credentials: 'include', cache: 'no-store', redirect: 'error',
-      headers: { 'X-Gora-Client': 'web', ...(data ? { 'Content-Type': 'application/json' } : {}) },
-      body: data ? JSON.stringify(data) : undefined,
-      signal: signal ?? AbortSignal.timeout(15000),
-    })
-    const result = await response.json().catch(() => null)
-    if (!response.ok || !result) {
-      const code = typeof result?.message === 'string' ? result.message : ''
-      if (response.status === 401 && code !== 'INVALID_CREDENTIALS' && account.value) {
-        notice.value = 'Сеанс завершён. Войди снова.'
-        setAccount(null)
-      }
-      throw new ApiError(response.status, code)
+  const request = createApi(base, () => {
+    if (account.value) {
+      notice.value = 'Сеанс завершён. Войди снова.'
+      setAccount(null)
     }
-    return result
-  }
+  })
 
   function setAccount(value: Profile | null) {
     epoch++

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for a new GORA Admin release
+
+[Timer]
+OnBootSec=45s
+OnUnitActiveSec=2min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

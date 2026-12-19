@@ -4,22 +4,27 @@
   "workspaces": [
     "apps/frontend",
     "apps/backend",
-    "packages/shared"
+    "apps/admin",
+    "packages/shared",
+    "packages/web"
   ],
   "engines": {
     "node": "^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "dev": "concurrently --kill-others --names web,api --prefix-colors cyan,magenta \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev": "concurrently --kill-others --names web,api,admin --prefix-colors cyan,magenta,green \"npm run dev:frontend\" \"npm run dev:backend\" \"npm run dev:admin\"",
     "dev:frontend": "npm run dev -w apps/frontend",
     "dev:backend": "npm run start:dev -w apps/backend",
+    "dev:admin": "npm run dev -w apps/admin",
     "build": "npm run build --workspaces --if-present",
     "build:frontend": "npm run build -w apps/frontend",
     "build:backend": "npm run build -w apps/backend",
+    "build:admin": "npm run build -w apps/admin",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm test --workspaces --if-present",
     "test:frontend": "npm test -w apps/frontend",
     "test:backend": "npm test -w apps/backend",
+    "test:admin": "npm run test -w apps/admin",
     "check:ssr": "npm run check:ssr -w apps/frontend --",
     "migrate": "npm run migrate -w apps/backend"
   },

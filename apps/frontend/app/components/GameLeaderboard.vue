@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { Flag, RefreshCw, Trophy } from '@lucide/vue'
 import { playerPath } from '~/players'
 import { formatTime as format, type Standings } from '~/composables/useReaction'

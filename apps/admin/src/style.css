@@ -1,0 +1,210 @@
+html.dark {
+  color-scheme: dark;
+  --lime: #86ed50;
+  --surface: #12161e;
+  --line: #272d38;
+  --muted: #9ca7b9;
+  --el-font-family: 'Montserrat Variable', sans-serif;
+  --el-bg-color: var(--surface);
+  --el-bg-color-overlay: #181d27;
+  --el-bg-color-page: #0a0d12;
+  --el-fill-color-blank: var(--surface);
+  --el-fill-color-light: #202632;
+  --el-fill-color: #222a36;
+  --el-border-color: #343c4a;
+  --el-border-color-light: #2a3240;
+  --el-border-color-lighter: var(--line);
+  --el-text-color-primary: #f5f7fb;
+  --el-text-color-regular: #d3dae5;
+  --el-text-color-secondary: var(--muted);
+  --el-text-color-placeholder: #909aae;
+  --el-color-primary: var(--lime);
+  --el-color-primary-light-3: #a4ff78;
+  --el-color-primary-light-5: #7cbd59;
+  --el-color-primary-light-7: #426830;
+  --el-color-primary-light-8: #263d20;
+  --el-color-primary-light-9: #1c301e;
+  --el-color-primary-dark-2: #6ed737;
+  --el-color-danger: #ff7b82;
+  --el-border-radius-base: 9px;
+  --el-component-size: 40px;
+  --el-mask-color: #020409bb;
+  font: 500 14px/1.55 var(--el-font-family);
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-primary);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body,h1,p,dd { margin: 0 }
+button, input, textarea { font: inherit }
+a { color: inherit; text-decoration: none }
+button, a { cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px }
+a:hover { color: var(--lime) }
+svg { flex-shrink: 0 }
+strong { font-weight: 650 }
+h1 { font-size: clamp(23px, 2.45vw, 32px); line-height: 1.24; font-weight: 730; letter-spacing: -.045em }
+.el-button { font-family: inherit; font-size: 13px; font-weight: 620 }
+.el-button > span { gap: 8px }
+.el-button+.el-button { margin-left: 0 }
+.el-button--primary, .el-button--danger:not(.is-plain) {
+  --el-button-text-color: #0b1307;
+  --el-button-hover-text-color: #0b1307;
+  --el-button-active-text-color: #0b1307;
+  --el-button-disabled-text-color: #131811;
+}
+.el-button.is-text { padding: 8px; color: var(--muted) }
+.el-input__wrapper,.el-select__wrapper,.el-textarea__inner { background: #0e1219; font-size: 13px }
+.el-select__wrapper { min-height: 40px }
+.el-overlay { backdrop-filter: blur(5px) }
+.el-message { max-width: 92vw }
+.el-alert { margin-block: 12px }
+.el-drawer, .el-dialog { --el-dialog-bg-color: var(--surface); background: var(--surface) }
+.el-drawer__header { margin: 0; border-bottom: 1px solid var(--line); padding: 22px }
+.el-drawer__body { padding: 22px }
+.el-dialog { border: 1px solid #363e4b; border-radius: 17px; padding: 23px; max-height: 94dvh; overflow-y: auto }
+.el-dialog__headerbtn { top: 10px; right: 9px }
+.el-dialog__title, .el-drawer__title { font-size: 19px; line-height: 1.3; font-weight: 670; letter-spacing: -.025em; color: white }
+.el-dialog__footer { padding-top: 21px }
+.el-dialog label { display: grid; gap: 7px; margin-top: 18px; font-weight: 620; font-size: 13px }
+.el-textarea__inner { padding: 10px 12px 18px; min-height: 88px; resize: vertical }
+.el-textarea .el-input__count { background: #0e1219 }
+.invalid { color: #ff9a9f; margin-top: 12px }
+.summary { margin-top: 15px; padding: 14px; border-radius: 10px; background: #0a0d12; overflow-wrap: anywhere }
+.muted, small, .back { color: var(--muted) }
+.logo { display: block; width: 165px }
+.gate {
+  min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background: radial-gradient(ellipse at 50% 30%, #112a25, transparent 56%), #080b10;
+}
+.gate section { background: var(--surface); max-width: 440px; width: 100%; border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 25px 100px #0005; overflow: hidden }
+.cover { position: relative; height: 170px; background: #0c151c }
+.cover > img:first-child { width: 100%; height: 100%; object-fit: cover; object-position: 76% 50% }
+.cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg,#05090fd9,transparent 65%),linear-gradient(transparent 65%, var(--surface)) }
+.cover .logo { position: absolute; top: 27px; left: 28px; z-index: 1 }
+.gate-body { padding: 14px clamp(21px,5vw,32px) 25px }
+.gate .overline, .back, .sign-in { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 13px }
+.gate .overline { justify-content: flex-start; color: var(--lime); font-weight: 630 }
+.gate h1 { margin-top: 10px; font-size: clamp(22px,6vw,27px) }
+.gate p { margin: 14px 0 24px; line-height: 1.7; color: #b6bfd0 }
+.gate .el-button, .sign-in { width: 100%; min-height: 48px; font-weight: 680; border-radius: 11px }
+.sign-in { background: var(--lime); color: #111b0c; gap: 12px; font-size: 14px }
+.sign-in:hover { background: #a6fa7b; color: #111b0c }
+.back { margin-top: 20px; font-weight: 560 }
+.workspace { --rail: 246px; padding-left: var(--rail) }
+.rail { background: #10131a; position: fixed; inset: 0 auto 0 0; width: var(--rail); border-right: 1px solid var(--line) }
+nav { display: flex; flex-direction: column; min-height: 100%; gap: 5px }
+.rail nav { padding: 0 16px 21px }
+.brand { display: flex; height: 73px; align-items: center; padding: 0 11px; margin-bottom: 12px }
+.mobile-nav .brand { display: none }
+nav small { font-size: 10px; font-weight: 740; text-transform: uppercase; letter-spacing: .12em; margin: 25px 13px 6px; color: #8994a8 }
+nav a:not(.brand) { display: flex; align-items: center; gap: 12px; border-radius: 10px; padding: 13px; font-size: 13px; font-weight: 610; color: #c3ccda }
+nav a:not(.brand):hover { background: #1b2029 }
+nav a.active:not(.brand) { color: var(--lime); background: #82ee5017 }
+nav b, .count { background: #242b37; color: #c7d0de; border-radius: 8px; font-size: 12px; padding: 2px 8px; letter-spacing: 0; font-variant-numeric: tabular-nums }
+nav b { margin-left: auto; color: var(--lime); background: #83ea4e1f }
+.version { padding: 24px 12px 0; margin-top: auto; color: #828da0; font-size: 12px }
+.top { height: 73px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 19px; padding: 0 clamp(20px,3vw,48px); background: #0e1118; font-size: 13px; font-weight: 590 }
+.crumb { color: var(--muted) }
+.top .hamburger { display: none }
+.external, .profile, .role, .identity, .actions, .titlebar, footer, .tools, .titlebar h1 { display: flex; align-items: center; gap: 10px }
+.external { color: #bac5d4; gap: 5px; margin-left: auto; white-space: nowrap }
+.profile { padding-left: 19px; border-left: 1px solid var(--line); min-width: 0 }
+.profile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 22vw }
+.portrait { width: 37px; flex: none }
+.profile .portrait { width: 32px }
+.content { max-width: 1480px; margin: auto; padding: clamp(24px, 3.1vw, 50px) clamp(20px, 3vw, 48px) 55px }
+.titlebar { justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap }
+.actions { justify-content: flex-end; flex-wrap: wrap; gap: 8px }
+.count { font-size: 14px; font-weight: 650; padding: 4px 10px; margin-left: 3px }
+.panel { background: var(--surface); border-radius: 16px; border: 1px solid var(--line); overflow: hidden }
+.tools { padding: 20px 22px; border-bottom: 1px solid var(--line); gap: 12px }
+.tools .el-select { width: 205px; flex: none }
+.tools .el-input { max-width: 440px; margin-right: auto }
+.el-table { --el-table-header-bg-color: #161b24; --el-table-header-text-color: var(--muted); --el-table-row-hover-bg-color: #1b202b; --el-table-text-color: #c5cfdf; font-size: 13px }
+.el-table .el-table__cell { padding: 15px 3px }
+.el-table th.el-table__cell { font-size: 12px; padding-block: 10px }
+.el-table .el-table__cell:first-child { padding-left: 10px }
+.el-table .cell { line-height: 1.48; overflow-wrap: anywhere }
+.el-table td:last-child .cell { padding: 0; text-overflow: clip }
+.el-table .el-table__row { cursor: pointer }
+.el-table__inner-wrapper:before { display: none }
+.el-tag { border: 0; font-weight: 570; white-space: normal; height: auto; padding: 5px 10px; line-height: 1.35 }
+.el-tag.el-tag--success { color: #6adbac; background: #2fbe861a }
+.el-tag.el-tag--warning { color: #f1c679; background: #fbb14a16 }
+.el-tag.el-tag--danger { color: #ff8e97; background: #fe758414 }
+.role { gap: 6px; font-size: 12px; font-weight: 560 }
+.admin { color: #bad0ff }
+.identity { gap: 12px; text-align: left; min-width: 0; overflow-wrap: anywhere }
+.identity strong { color: #f6f7fb; font-size: 14px }
+.identity em { font-size: 11px; color: var(--lime); font-style: normal; margin-left: 4px }
+.identity small { display: block; font-size: 12px; margin-top: 3px }
+.large .portrait { width: 56px }
+.large strong { font-size: 17px }
+.mobile-users { display: none }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 16px; padding-block: 24px; margin-block: 24px; border-block: 1px solid var(--line); font-size: 13px }
+dt { color: var(--muted) }
+dd { text-align: right }
+.manage { display: grid; gap: 10px }
+.manage .el-button { justify-content: start; white-space: normal; height: auto; min-height: 44px; line-height: 1.4 }
+.el-drawer p { margin-bottom: 20px }
+.empty { padding: 52px 15px; color: var(--muted); text-align: center }
+footer { justify-content: space-between; padding: 15px 22px; font-size: 12px; color: var(--muted); flex-wrap: wrap }
+.questions-tools span, .total { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums }
+.questions-tools > span { flex: none }
+article { display: flex; align-items: center; justify-content: space-between; gap: clamp(18px,4vw,70px); padding: 23px 24px; border-bottom: 1px solid var(--line) }
+article:last-child { border-bottom: 0 }
+article.highlight { box-shadow: inset 3px 0 var(--lime); background: #89ee5208 }
+.pair { flex: 1; min-width: 0; overflow-wrap: anywhere; display: grid; gap: 8px }
+.answer { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 570; --side: #ff819a }
+.answer + .answer { --side: #6bbcff }
+.answer i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--side) }
+.answer small { margin-left: auto; font-size: 13px }
+.answer b { font-size: 13px; color: var(--side); text-align: right; min-width: 43px; font-variant-numeric: tabular-nums }
+.bar { border-radius: 12px; height: 5px; overflow: hidden; background: #2a3240; margin-top: 5px }
+.voted { background: #62b7ff }
+.bar div { height: 100%; background: #ff7891 }
+.total { text-align: center; margin-right: 18px; font-size: 12px }
+.total strong { color: white; font-size: 19px; display: block }
+@media (max-width: 1130px) {
+  .workspace { --rail: 0px }
+  .rail { display: none }
+  .top .hamburger { display: inline-flex; padding: 0 10px }
+}
+@media (max-width: 850px) {
+  .desktop-users { display: none }
+  .mobile-users { display:block }
+  .mobile-users .identity { color: inherit; border: none; background: transparent; width: 100%; padding: 16px; border-bottom: 1px solid var(--line) }
+  .chevron { margin-left: auto; color: var(--muted) }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; padding: 15px; gap: 10px }
+  .tools .el-select { width: 100%; min-width: 0 }
+  .tools .el-input { grid-column: 1/-1; max-width: none }
+  .questions-tools { display:flex; flex-wrap: wrap }
+  article { flex-direction: column; align-items: stretch }
+  article .actions { justify-content: flex-end }
+  .total { display: flex; gap: 6px; align-items: center; margin-right: auto }
+}
+@media (max-width: 620px) {
+  .crumb, .wide { display: none }
+  .content { padding-inline: 13px }
+  .titlebar { margin-bottom: 17px; gap: 5px }
+  .top { padding: 0 13px; gap: 13px; height: 62px }
+  .profile { padding-left: 12px }
+  .profile span { max-width: 23vw }
+  .count { margin: 0; font-size: 12px; padding: 4px 7px }
+  article { padding: 18px 14px }
+  article .actions .el-button, .titlebar .el-button { padding-inline: 10px }
+  .tools { padding: 12px }
+  .el-select__wrapper { padding-inline: 8px; font-size: 12px }
+  .el-dialog { padding: 20px 16px }
+  .el-dialog .actions { gap: 7px }
+  .el-dialog .el-button { padding-inline: 10px }
+  footer { padding-inline: 12px; justify-content: center }
+  footer .el-pagination { --el-pagination-button-width: 27px }
+}
+@media(max-width: 380px) {
+  .profile span { display: none }
+  article .actions .el-button { padding-inline: 7px; font-size: 12px }
+  .el-dialog .actions .el-button { width: 100% }
+  .el-dialog .actions { flex-direction: column-reverse }
+}

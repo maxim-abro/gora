@@ -29,7 +29,15 @@ for (const path of ['/', '/games', '/tests', '/leaderboard', '/games/choices', '
   assert.ok(paths.includes(path), path + ' missing from sitemap')
 }
 
-const privatePages = ['/admin', '/admin/choices', '/login', '/register', '/forgot-password', '/reset-password',
+const admin = process.env.NUXT_PUBLIC_ADMIN_ORIGIN || 'https://admin.gora.digital'
+for (const [from, to] of [
+  ['/admin', '/'], ['/admin/choices', '/choices'], ['/admin/choices?review=id-42', '/review?review=id-42'],
+  ['/admin/choices?review=//example.org', '/choices'],
+]) {
+  const response = await get(from, 302)
+  assert.equal(response.headers.get('location'), admin + to)
+}
+const privatePages = ['/login', '/register', '/forgot-password', '/reset-password',
   '/verify-email', '/change-password', '/account', '/favorites']
 const titles = new Set()
 const descriptions = new Set()

@@ -1,0 +1,22 @@
+import { createApp } from 'vue'
+import { createRouter, createWebHistory } from 'vue-router'
+import '@fontsource-variable/montserrat'
+import 'element-plus/dist/index.css'
+import 'element-plus/theme-chalk/dark/css-vars.css'
+import './style.css'
+import App from './App.vue'
+import Users from './Users.vue'
+import Choices from './Choices.vue'
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    { path: '/', alias: '/users', name: 'users', component: Users, meta: { title: 'Пользователи' } },
+    { path: '/choices', name: 'choices', component: Choices, meta: { title: 'Вопросы' } },
+    { path: '/review', name: 'review', component: Choices, meta: { title: 'Модерация' } },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+  scrollBehavior: () => ({ top: 0 }),
+})
+router.afterEach(to => { document.title = to.meta.title + ' · Админка GORA' })
+createApp(App).use(router).mount('#app')

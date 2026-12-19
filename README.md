@@ -1,11 +1,13 @@
 # GORA
 
-[Сайт](https://gora.digital) и [API](https://api.gora.digital/health) разрабатываются в одной рабочей копии. Открой корень `gora` в редакторе или Codex, чтобы работать с обоими приложениями. Для агентов есть [AGENTS.md](AGENTS.md).
+[Сайт](https://gora.digital), [админка](https://admin.gora.digital) и [API](https://api.gora.digital/health) разрабатываются в одной рабочей копии. Открой корень `gora` в редакторе или Codex, чтобы работать со всеми приложениями. Для агентов есть [AGENTS.md](AGENTS.md).
 
 | Каталог | Назначение |
 | --- | --- |
 | [apps/frontend](apps/frontend) | Nuxt 4, SSR, игры, тесты, музей и личный кабинет |
+| [apps/admin](apps/admin) | Панель управления на Vue 3, Vite и Element Plus с тёмной темой |
 | [apps/backend](apps/backend) | NestJS, PostgreSQL, WebSocket и [описание API](apps/backend/README.md) |
+| [packages/web](packages/web) | Клиент API, уведомления, аватарки и расчёт процентов для обоих интерфейсов |
 | [packages/shared](packages/shared) | Общие типы запросов и ответов TypeScript |
 
 ## Первый запуск
@@ -25,7 +27,9 @@ npm run migrate
 npm run dev
 ```
 
-Открывай [фронтенд](http://127.0.0.1:3000) и [проверку API](http://127.0.0.1:3100/health) через `127.0.0.1`. Для cookie и CORS адрес сайта должен совпадать с `WEB_ORIGINS`. По отдельности приложения запускаются через `npm run dev:frontend` и `npm run dev:backend`. Для другого API задай `NUXT_PUBLIC_API_ORIGIN`.
+Открывай [фронтенд](http://127.0.0.1:3000), [админку](http://127.0.0.1:3001) и [проверку API](http://127.0.0.1:3100/health) через `127.0.0.1`. Укажи в существующем `apps/backend/.env` оба адреса в `WEB_ORIGINS=http://127.0.0.1:3000,http://127.0.0.1:3001`. По отдельности приложения запускаются через `npm run dev:frontend`, `npm run dev:admin` и `npm run dev:backend`.
+
+Админка использует сеанс основного сайта. Войди с ролью `admin`. Адреса для Nuxt меняются через `NUXT_PUBLIC_API_ORIGIN` и `NUXT_PUBLIC_ADMIN_ORIGIN`, для Vite при сборке через `VITE_API_ORIGIN` и `VITE_SITE_ORIGIN`. Эти значения открыты всем посетителям. Указывай только адреса без путей и завершающего слеша.
 
 ## Проверки
 
@@ -40,10 +44,10 @@ HOST=127.0.0.1 PORT=3200 npm start -w apps/frontend
 npm run check:ssr
 ```
 
-Для одной части доступны `npm run test:frontend`, `npm run test:backend`, `npm run build:frontend` и `npm run build:backend`. Параметры тестовой БД нужны только API.
+Для одной части доступны `npm run test:frontend`, `npm run test:backend`, `npm run test:admin`, `npm run build:frontend`, `npm run build:admin` и `npm run build:backend`. Параметры тестовой БД нужны только API.
 
 ## Публикация
 
-GitHub Actions проверяет изменения в pull request. В `master` отдельные процессы публикуют [Nuxt](.github/deploy/README.md) в `nuxt-build` и [проверенную ревизию API](apps/backend/README.md#эксплуатация-на-vps) в `api-build`. Изменение одного приложения запускает его процесс. Изменение `packages/shared`, корневого манифеста, lock-файла или версии Node.js запускает оба. Сервер получает релизы по HTTPS. Доступ на запись в эти ветки даёт возможность запускать код от имени соответствующего сервиса.
+GitHub Actions проверяет изменения в pull request. В `master` отдельные процессы публикуют [Nuxt](.github/deploy/README.md) в `nuxt-build`, [админку](apps/admin/ops/README.md) в `admin-build` и [проверенную ревизию API](apps/backend/README.md#эксплуатация-на-vps) в `api-build`. Изменение одного приложения запускает его процесс. Изменение `packages/shared`, корневого манифеста, lock-файла или версии Node.js запускает все три. Изменения `packages/web` запускают сборки Nuxt и админки. Сервер получает релизы по HTTPS. Доступ на запись в эти ветки даёт возможность запускать код от имени соответствующего сервиса.
 
 История обоих репозиториев сохранена. Для истории отдельного файла используй `git log --follow -- apps/backend/src/security.ts` или аналогичный путь фронтенда.

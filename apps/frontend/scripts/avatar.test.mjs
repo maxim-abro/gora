@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avatarLayers, avatarSize } from '../app/avatar.ts'
+import { avatarLayers, avatarSize } from '@gora/web/avatar'
 
 const player = '33acff0e-939c-4530-9666-f71311630836'
 

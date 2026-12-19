@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { Heart, Menu, SquareTerminal, X, UserRound } from '@lucide/vue'
 import { useSession } from '~/account'
 import { useFavorites } from '~/favorites'

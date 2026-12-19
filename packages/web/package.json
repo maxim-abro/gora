@@ -1,0 +1,16 @@
+{
+  "name": "@gora/web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    "./client": "./client.ts",
+    "./notificationStream": "./notificationStream.ts",
+    "./avatar": "./avatar.ts",
+    "./PlayerAvatar.vue": "./PlayerAvatar.vue",
+    "./choices": "./choices.ts"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  }
+}

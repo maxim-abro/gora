@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { ArrowUpRight, Award, Crown, RefreshCw, Trophy, Zap } from '@lucide/vue'
 import { useSession } from '~/account'
 import { playerName, playerPath, type XpBoard } from '~/players'

@@ -150,7 +150,7 @@ watch(current, () => {
     </div>
     <div ref="toastHost" class="contents"></div>
   </dialog>
-  <QuestionDialog v-if="suggesting" action="suggest" :highlight="highlight" @close="suggesting = false; highlight = undefined" />
+  <QuestionDialog v-if="suggesting" :highlight="highlight" @close="suggesting = false; highlight = undefined" />
 </template>
 
 <style scoped>

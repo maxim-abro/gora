@@ -1,0 +1,93 @@
+name: Deploy GORA Admin
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'apps/admin/**'
+      - 'packages/shared/**'
+      - 'packages/web/**'
+      - 'package*.json'
+      - '.nvmrc'
+      - '.github/workflows/admin.yml'
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gora-admin-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci -w apps/admin --no-audit --no-fund
+      - run: bash -n apps/admin/ops/update.sh
+      - run: npm run test:admin
+      - run: npm run typecheck -w apps/admin
+      - run: npm run build:admin
+      - name: Check static output
+        working-directory: apps/admin/dist
+        run: |
+          set -euo pipefail
+          test -s index.html
+          grep -q 'class="dark"' index.html
+          grep -q 'https://api.gora.digital' assets/*.js
+          test -z "$(find . -type l -print -quit)"
+          test -z "$(find . -name '*.map' -print -quit)"
+          echo "$GITHUB_SHA" > SOURCE
+      - uses: actions/upload-artifact@v7
+        with:
+          name: admin-site
+          path: apps/admin/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: admin-site
+          path: ${{ runner.temp }}/release
+      - name: Publish the static application
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin refs/heads/master
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- apps/admin packages/shared packages/web package*.json .nvmrc .github/workflows/admin.yml; then
+            echo "A newer admin revision is pending"
+            exit 0
+          fi
+          if git ls-remote --exit-code origin refs/heads/admin-build >/dev/null; then
+            git fetch --depth=1 origin refs/heads/admin-build
+            git switch -c admin-build FETCH_HEAD
+            git rm -rq --ignore-unmatch -- site
+          else
+            git switch --orphan admin-build
+          fi
+          test -s "$RUNNER_TEMP/release/index.html"
+          test "$(cat "$RUNNER_TEMP/release/SOURCE")" = "$GITHUB_SHA"
+          mv "$RUNNER_TEMP/release" site
+          git add -f -- site
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -q -m "Admin $GITHUB_RUN_NUMBER from $GITHUB_SHA"
+          git push origin HEAD:refs/heads/admin-build

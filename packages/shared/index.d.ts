@@ -27,3 +27,21 @@ export type Wallet = {
   avatarSeed: string
   avatarOptions: string[]
 }
+
+export type Member = Profile & { blocked: boolean; sessions: number; createdAt: string }
+export type Members = { items: Member[]; total: number }
+
+export type Suggestion = {
+  id: string
+  left: string
+  right: string
+  createdAt: string
+  status: 'pending' | 'published' | 'rejected' | 'deleted'
+}
+
+export type AdminQuestion = Suggestion & {
+  version: number
+  author: string | null
+  leftVotes: number
+  rightVotes: number
+}

@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { playerPath } from '~/players'
 import { BadgeCheck, Download, KeyRound, Pencil, ShieldCheck, UserRound } from '@lucide/vue'
-import { downloadAvatar } from '~/avatar'
+import { downloadAvatar } from '@gora/web/avatar'
 import { useSession, ApiError, errorText, type Profile } from '~/account'
 import AuthNickname from '~/components/auth/Nickname.vue'
 import { authPages } from '#shared/site'
@@ -11,6 +12,7 @@ definePageMeta({
   // A notification focuses its card after mount. Keep Nuxt from scrolling back over it.
   scrollToTop: to => !to.query.achievement && !to.query.level,
 })
+const { adminOrigin } = useRuntimeConfig().public
 const { account, api, setAccount, restore, progress, progressFailed, syncProgress } = useSession()
 const avatarSeed = computed(() => progress.value?.wallet?.avatarSeed ?? account.value?.avatarSeed ?? account.value?.publicId)
 const avatarError = ref(false)
@@ -114,9 +116,9 @@ watch(() => account.value?.id, () => { editing.value = false })
           </div>
         </form>
         <div class="grid gap-3">
-          <NuxtLink v-if="account.role === 'admin'" class="btn primary" to="/admin">
+          <a v-if="account.role === 'admin'" class="btn primary" :href="adminOrigin">
             <ShieldCheck :size="20"/>Панель администратора
-          </NuxtLink>
+          </a>
           <NuxtLink v-if="account.publicId" class="btn secondary" :to="playerPath(account.publicId)">
             <UserRound :size="18" />Публичный профиль
           </NuxtLink>

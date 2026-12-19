@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, MessagesSquare, Palette } from '@lucide/vue'
 import { playerName, playerPath, type PlayerProfile } from '~/players'
 import { origin } from '#shared/site'

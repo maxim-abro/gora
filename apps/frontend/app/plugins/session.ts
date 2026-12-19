@@ -1,31 +1,31 @@
+import { adminLink } from '#shared/admin'
 import { parseQuery } from 'vue-router'
 import { createSession } from '../account'
 
 // Session and email tokens belong to one app instance and are never serialized in SSR payloads.
 export default defineNuxtPlugin(nuxt => {
-  const session = createSession(useRuntimeConfig().public.apiOrigin)
+  const { apiOrigin, adminOrigin } = useRuntimeConfig().public
+  const session = createSession(apiOrigin)
   const router = useRouter()
   const { account, linkToken, ready } = session
 
   if (import.meta.client) {
     function guard() {
       if (!ready.value) return
-      const { name, meta, query } = router.currentRoute.value
-      const isAdminPage = meta.layout === 'admin'
+      const { name, query } = router.currentRoute.value
       const user = account.value
-      if (!user && (isAdminPage || name === 'account' || name === 'change-password')) {
-        void router.replace({ name: 'login', query: isAdminPage ? { next: String(name) } : {} })
-      } else if (user?.mustChangePassword && (isAdminPage || name === 'account')) {
+      if (!user && (name === 'account' || name === 'change-password')) {
+        void router.replace('/login')
+      } else if (user?.mustChangePassword && (name === 'account' || name === 'login' || name === 'register')) {
         void router.replace('/change-password')
-      } else if (user && isAdminPage && user.role !== 'admin') {
-        void router.replace('/account')
       } else if (user && (name === 'login' || name === 'register')) {
         if (query.next === 'choices') {
           void router.replace({ path: '/games/choices', query: { suggest: '1' } })
           return
         }
-        const admin = user.role === 'admin' && (query.next === 'admin' || query.next === 'admin-choices')
-        void router.replace({ name: admin ? String(query.next) : 'account' })
+        const target = user.role === 'admin' && adminLink(adminOrigin, query.next, query.review)
+        if (target) window.location.replace(target)
+        else void router.replace('/account')
       }
     }
 
