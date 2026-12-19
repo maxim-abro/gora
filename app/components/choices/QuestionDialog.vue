@@ -4,18 +4,13 @@ import { Check, LoaderCircle, X } from '@lucide/vue'
 import { useSession, errorText } from '~/account'
 import type { Action, AdminQuestion, Suggestion } from './questions'
 
-const { account, api, progress, toastHost } = useSession()
+const { account, api, progress, questionHost } = useSession()
 
 const props = defineProps<{ action: Action; item?: AdminQuestion; highlight?: string }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const dialog = ref<HTMLDialogElement>()
-const host = ref<HTMLElement>()
-const previousHost = toastHost.value
-onBeforeUnmount(() => {
-  if (toastHost.value === host.value) toastHost.value = previousHost?.isConnected ? previousHost : undefined
-})
 const busy = ref(false)
-const sent = ref(false)
+const sent = ref('')
 const issue = ref('')
 const left = ref(props.item?.left ?? '')
 const right = ref(props.item?.right ?? '')
@@ -30,6 +25,15 @@ const [heading, confirm, note] = {
   reject: ['Отклонить вопрос?', 'Отклонить', 'Пара не попадёт в игру. Автор получит уведомление об отклонении.'],
 }[props.action]
 const history = ref<Suggestion[]>([])
+// Update a still-open suggestion form as soon as the moderator decides.
+const reviewed = computed(() => history.value.map(q => {
+  if (q.status !== 'pending') return q
+  const notice = progress.value?.notifications.find(n =>
+    (n.kind === 'approved' || n.kind === 'rejected') && n.questionId === q.id)
+  if (notice?.kind !== 'approved' && notice?.kind !== 'rejected') return q
+  return { ...q, status: notice.status, left: notice.left, right: notice.right }
+}))
+const latest = computed(() => reviewed.value.find(q => q.id === sent.value)?.status)
 const historyError = ref('')
 const labels = { pending: 'На проверке', published: 'Опубликован', rejected: 'Отклонён', deleted: 'Снят с публикации' }
 const normalize = (value: string) => value.trim().replace(/\s+/gu, ' ').normalize('NFC')
@@ -60,7 +64,6 @@ async function loadMine() {
 
 onMounted(() => {
   dialog.value?.showModal()
-  toastHost.value = host.value
   void loadMine()
 })
 watch(() => account.value?.id, () => {
@@ -78,8 +81,8 @@ async function submit() {
   issue.value = ''
   try {
     if (suggesting) {
-      await api('/choices/suggestions', pair)
-      sent.value = true
+      const saved = await api<{ id: string }>('/choices/suggestions', pair)
+      sent.value = saved.id
       left.value = right.value = ''
       await loadMine()
       return
@@ -112,8 +115,11 @@ async function submit() {
     </template>
     <template v-else>
       <div v-if="sent" class="mt-4">
-        <p role="status" class="flex items-center gap-2 text-accent"><Check :size="20"/> Вопрос отправлен на проверку</p>
-        <button class="btn secondary mt-5 w-full" @click="sent = false">Предложить ещё</button>
+        <p role="status" class="flex items-center gap-2" :class="latest === 'rejected' ? 'text-red-300' : 'text-accent'">
+          <X v-if="latest === 'rejected'" :size="20"/><Check v-else :size="20"/>
+          {{ latest === 'published' ? 'Вопрос одобрен' : latest === 'rejected' ? 'Вопрос отклонён' : 'Вопрос отправлен на проверку' }}
+        </p>
+        <button class="btn secondary mt-5 w-full" @click="sent = ''">Предложить ещё</button>
       </div>
       <form v-else @submit.prevent="submit">
         <p class="my-4 text-sm leading-relaxed text-muted">{{ note }}</p>
@@ -136,16 +142,16 @@ async function submit() {
         </div>
       </form>
       <p v-if="historyError" class="mt-4 text-sm text-red-300">{{ historyError }}</p>
-      <details v-if="suggesting && history.length" class="mt-6 border-t border-line pt-4" :open="sent || !!highlight">
+      <details v-if="suggesting && history.length" class="mt-6 border-t border-line pt-4" :open="!!sent || !!highlight">
         <summary class="cursor-pointer text-sm font-semibold">Мои предложения</summary>
-        <div v-for="q in history" :key="q.id" class="pair-summary mt-3" :data-highlight="q.id === highlight || undefined">
+        <div v-for="q in reviewed" :key="q.id" class="pair-summary mt-3" :data-highlight="q.id === highlight || undefined">
           <span :class="q.status === 'published' ? 'text-accent' : q.status === 'pending' ? 'text-amber-300' : 'text-muted'"
             class="mb-1 block text-xs font-semibold">{{ labels[q.status] }}</span>
           {{ q.left }} или {{ q.right }}
         </div>
       </details>
     </template>
-    <div ref="host" class="contents"></div>
+    <div ref="questionHost" class="contents"></div>
   </dialog>
 </template>
 

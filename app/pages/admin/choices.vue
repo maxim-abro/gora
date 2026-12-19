@@ -7,7 +7,7 @@ import QuestionDialog from '~/components/choices/QuestionDialog.vue'
 
 definePageMeta({ layout: 'admin', scrollToTop: to => !to.query.review })
 
-const { api, syncProgress } = useSession()
+const { api, progress, syncProgress } = useSession()
 const route = useRoute()
 const router = useRouter()
 const highlight = ref('')
@@ -67,6 +67,12 @@ async function load() {
 watch(() => route.query.review, (review, previous) => {
   if (review || !previous) void load()
 }, { immediate: true })
+// Refresh the visible queue when another player submits or another admin reviews.
+watch(() => progress.value?.notifications
+  .map(n => n.kind === 'suggested' ? n.id + n.status : '')
+  .filter(Boolean).join(','), (value, previous) => {
+  if (value !== undefined && previous !== undefined && !loading.value) void load()
+})
 onUnmounted(() => controller?.abort())
 watch([pending, search], () => { page.value = 1; feedback.value = '' }, { flush: 'sync' })
 function switchTab(value: boolean) {

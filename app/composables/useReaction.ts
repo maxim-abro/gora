@@ -133,8 +133,8 @@ export function useReaction() {
         if (e instanceof ApiError) throw e
         return send() // Same attemptId, including when only the response was lost.
       })
-      void award()
       if (current !== revision) return
+      void award()
       board.value = data
       unavailable.value = false
     } catch (e) {
@@ -147,9 +147,16 @@ export function useReaction() {
     }
   }
 
+  function falseStart() {
+    stop('early')
+    result.value = undefined
+    record.value = false
+    clearReward()
+  }
+
   function respond(event: Event) {
     if (saving.value) return
-    if (phase.value === 'waiting') return stop('early')
+    if (phase.value === 'waiting') return falseStart()
     if (phase.value !== 'go') {
       clearReward()
       practice.value = false
@@ -158,10 +165,11 @@ export function useReaction() {
       timer = window.setTimeout(() => countdown(1), 450)
       return
     }
-    const now = performance.now()
-    const stamp = Math.abs(now - event.timeStamp) < 1000 ? event.timeStamp : now
+    // Use when the press occurred, even when the main thread delivered it late.
+    const stamp = event.timeStamp >= performance.timeOrigin
+      ? event.timeStamp - performance.timeOrigin : event.timeStamp
     const delta = stamp - goTime
-    if (delta < 0) return stop('early')
+    if (!Number.isFinite(delta) || delta <= 0) return falseStart()
     if (delta > limit) return stop('timeout')
 
     const ms = Math.max(1, Math.round(delta))
@@ -181,6 +189,7 @@ export function useReaction() {
 
   function reset() {
     stop()
+    clearReward()
     warning.value = ''
     practice.value = false
     result.value = undefined

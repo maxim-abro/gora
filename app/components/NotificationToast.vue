@@ -3,7 +3,8 @@ import { X } from '@lucide/vue'
 import { useSession } from '~/account'
 import type { InboxItem } from '~/notifications'
 
-const { progress, inbox, toastHost, notificationsOpen } = useSession()
+const { progress, inbox, toastHost, questionHost, notificationsOpen } = useSession()
+const host = computed(() => questionHost.value ?? toastHost.value)
 const entries = shallowRef<InboxItem[]>([])
 let timer: number | undefined
 
@@ -29,8 +30,8 @@ onUnmounted(dismiss)
 
 <template>
   <!-- Modal games are in the browser's top layer. Keep the alert inside the active dialog. -->
-  <Teleport v-if="entries.length" :to="toastHost || 'body'">
-    <div class="toast" :class="{ modal: toastHost }" @keydown.stop>
+  <Teleport v-if="entries.length" :to="host || 'body'">
+    <div class="toast" :class="{ modal: host }" @keydown.stop>
       <div role="status" aria-atomic="true" class="events">
         <div v-for="entry in entries.slice(0, 3)" :key="entry.id" class="event" :class="entry.tone">
           <div class="symbol"><component :is="entry.icon" :size="24" /></div>

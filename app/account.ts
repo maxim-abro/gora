@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { openNotificationStream } from './notificationStream'
 import { createProgress } from './progress'
 
 export type Role = 'admin' | 'user'
@@ -55,7 +56,17 @@ export function createSession(base: string) {
   const channel = import.meta.client && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('gora-session') : null
   let epoch = 0
 
-  async function api<T = void>(path: string, data?: object, method = data ? 'POST' : 'GET', signal?: AbortSignal): Promise<T> {
+  // A push can arrive before the HTTP response to our own finish or vote.
+  // Let the game's reward calculation see its original XP baseline first.
+  const scoreRequests = new Set<Promise<unknown>>()
+  function api<T = void>(path: string, data?: object, method?: string, signal?: AbortSignal): Promise<T> {
+    const task = request<T>(path, data, method, signal)
+    if (path !== '/reaction/finish' && path !== '/memory/reveal' && path !== '/choices/vote') return task
+    scoreRequests.add(task)
+    return task.finally(() => scoreRequests.delete(task))
+  }
+
+  async function request<T>(path: string, data?: object, method = data ? 'POST' : 'GET', signal?: AbortSignal): Promise<T> {
     const response = await fetch(base + path, {
       method, credentials: 'include', cache: 'no-store', redirect: 'error',
       headers: { 'X-Gora-Client': 'web', ...(data ? { 'Content-Type': 'application/json' } : {}) },
@@ -94,7 +105,23 @@ export function createSession(base: string) {
     }
   }
 
+  const progress = createProgress(account, api)
   async function init() {
+    watch(() => account.value?.mustChangePassword ? undefined : account.value?.id, (id, _, cleanup) => {
+      if (!id) return
+      let active = true
+      let scheduled = false
+      function refresh() {
+        if (scheduled) return
+        scheduled = true
+        void Promise.allSettled(scoreRequests).then(() => window.setTimeout(() => {
+          scheduled = false
+          if (active) void progress.syncProgress()
+        }, 0))
+      }
+      const close = openNotificationStream(base, refresh, restore)
+      cleanup(() => { active = false; close() })
+    }, { flush: 'sync' })
     if (channel) channel.onmessage = () => void restore()
     window.addEventListener('pageshow', e => { if (e.persisted) void restore() })
     document.addEventListener('visibilitychange', () => { if (!document.hidden && account.value) void restore() })
@@ -102,7 +129,7 @@ export function createSession(base: string) {
     ready.value = true
   }
   return { account, linkToken, ready, unavailable, notice, emailHint, api, setAccount, restore, init,
-    ...createProgress(account, api, () => channel?.postMessage('refresh')) }
+    ...progress }
 }
 
 export function useSession() {

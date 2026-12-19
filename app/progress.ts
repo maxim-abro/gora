@@ -39,7 +39,6 @@ export type Reward =
 export function createProgress(
   account: Ref<Profile | null>,
   api: <T>(path: string, data?: object) => Promise<T>,
-  notifyTabs: () => void,
 ) {
   const progress = shallowRef<PrivateProgress>()
   const inbox = computed<InboxItem[]>(() => {
@@ -53,6 +52,7 @@ export function createProgress(
   })
   const notificationsOpen = ref(false)
   const toastHost = shallowRef<HTMLElement>()
+  const questionHost = shallowRef<HTMLElement>()
   const progressFailed = ref(false)
   let queue = Promise.resolve()
   let generation = 0
@@ -102,29 +102,6 @@ export function createProgress(
       ...progress.value,
       notifications: progress.value.notifications.map(n => selected.has(n.id) ? { ...n, read: true } : n),
     }
-    notifyTabs()
-  }
-
-  // Other people can submit or moderate a question while this tab is open.
-  // Only reload game stats when the unread IDs actually changed.
-  if (import.meta.client) {
-    watch(() => account.value?.id, (id, _, cleanup) => {
-      if (!id) return
-      const timer = window.setInterval(async () => {
-        if (document.hidden || !navigator.onLine || account.value?.mustChangePassword) return
-        const snapshot = progress.value
-        if (!snapshot) return
-        try {
-          const { ids } = await api<{ ids: string[] }>('/progress/notifications/unread')
-          if (snapshot !== progress.value) return
-          const known = new Set(snapshot.notifications.filter(n => !n.read).map(n => n.id))
-          if (ids.length !== known.size || ids.some(key => !known.has(key))) await syncProgress()
-        } catch {
-          // A transient poll failure should not replace a working inbox with an error.
-        }
-      }, 30000)
-      cleanup(() => window.clearInterval(timer))
-    })
   }
 
   watch(account, (user, previous) => {
@@ -137,5 +114,5 @@ export function createProgress(
     }
     if (user) void syncProgress()
   }, { flush: 'sync' })
-  return { progress, progressFailed, syncProgress, inbox, markRead, toastHost, notificationsOpen }
+  return { progress, progressFailed, syncProgress, inbox, markRead, toastHost, questionHost, notificationsOpen }
 }

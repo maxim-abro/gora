@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import { useSession } from '~/account'
 import { useReaction, formatTime as format } from '~/composables/useReaction'
 
 const { reward, phase, lights, board, loading, saving, unavailable, best, recent, average,
   record, practice, warning, refresh, respond } = useReaction()
+const { progress } = useSession()
+const racer = computed(() => progress.value?.achievements.find(item => item.id === 'racer'))
+const missed = computed(() => phase.value === 'early' || phase.value === 'timeout')
 const launch = ref<HTMLButtonElement>()
 const racing = computed(() => phase.value === 'waiting' || phase.value === 'go')
 const feedback = computed(() => {
@@ -16,7 +20,7 @@ const signal = computed(() => ({
   ready: { title: 'Пять огней', note: 'Нажми, как только погаснут все пять огней.', action: 'Начать' },
   waiting: { title: 'Внимание…', note: practice.value ? 'Тренировка без рейтинга' : 'Жди, пока погаснут огни.', action: 'Ждать…' },
   go: { title: 'Старт!', note: 'Жми сейчас!', action: 'Поехали!' },
-  early: { title: 'Фальстарт', note: 'Дождись, пока погаснут все огни.', action: 'Ещё раз' },
+  early: { title: 'Фальстарт', note: 'Старт не засчитан. Дождись, пока погаснут все огни.', action: 'Ещё раз' },
   timeout: { title: 'Время вышло', note: 'На старт есть 10 секунд.', action: 'Ещё раз' },
   result: { title: format(recent.value), note: feedback.value, action: 'Ещё раз' },
 })[phase.value])
@@ -53,10 +57,13 @@ function onKey(event: KeyboardEvent) {
           @keydown="onKey" @click="$event.detail === 0 && respond($event)"
         >{{ signal.action }}</button>
         <GameReward v-if="phase === 'result' && reward" class="mt-3 justify-center" :reward="reward" />
+        <div v-else-if="missed && racer && !racer.unlocked" class="race-input-tip">
+          {{ racer.title }} · {{ racer.value }} из {{ racer.target }}
+        </div>
         <div v-else class="race-input-tip">Кнопка или пробел</div>
       </div>
       <div class="race-stats">
-        <div><span>Последний старт</span><b>{{ format(recent) }}</b></div>
+        <div><span>Последняя попытка</span><b>{{ missed ? '—' : format(recent) }}</b></div>
         <div><span>{{ board?.me || !best ? 'Личный рекорд' : 'На устройстве' }}</span><b>{{ format(best) }}</b></div>
         <div><span>Среднее за 5</span><b>{{ format(average) }}</b></div>
       </div>
