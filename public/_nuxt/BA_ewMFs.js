@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{A as e,Dt as t,Gt as n,P as r,Yt as i,gt as a,ht as o,pt as s,ut as c,v as l,vt as u}from"#entry";import{t as d}from"./C0w7hotQ.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=u({__name:`index`,setup(u){let h=r.filter(e=>e.section===`games`);return(r,u)=>(t(),s(`section`,f,[c(`div`,p,[c(`h1`,m,[a(n(l)),o(i(n(e).games),1)])]),a(d,{projects:n(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};

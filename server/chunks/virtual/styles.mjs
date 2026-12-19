@@ -1,7 +1,7 @@
 const interopDefault = r => r.default || r || [];
 const styles = {
   "../../../node_modules/nuxt/dist/app/entry.js": () => import('../build/entry-styles.Bn_IiBXI.mjs').then(interopDefault),
-  "components/AccountLevel.vue": () => import('../build/AccountLevel-styles.BfAmZuT6.mjs').then(interopDefault),
+  "components/AccountLevel.vue": () => import('../build/AccountLevel-styles.B7hZxQwX.mjs').then(interopDefault),
   "components/Achievements.vue": () => import('../build/Achievements-styles.NwQkKfEP.mjs').then(interopDefault),
   "components/NotificationCenter.vue": () => import('../build/NotificationCenter-styles.DqdTVUb8.mjs').then(interopDefault),
   "components/PasswordInput.vue": () => import('../build/PasswordInput-styles.DPxL959S.mjs').then(interopDefault),
@@ -17,14 +17,14 @@ const styles = {
   "layouts/default.vue": () => import('../build/default-styles.VyCJu3Lj.mjs').then(interopDefault),
   "pages/(auth)/account.vue": () => import('../build/account-styles.CzG4eA81.mjs').then(interopDefault),
   "pages/admin/choices.vue": () => import('../build/choices-styles.xi0XBgzp.mjs').then(interopDefault),
-  "pages/admin/index.vue": () => import('../build/index-styles.Db3xakKE.mjs').then(interopDefault),
+  "pages/admin/index.vue": () => import('../build/index-styles.CGTcGMVE.mjs').then(interopDefault),
   "pages/leaderboard.vue": () => import('../build/leaderboard-styles.BRypBUp_.mjs').then(interopDefault),
   "pages/museum/[[year]].vue": () => import('../build/HistoryLink-styles.FH3V605t.mjs').then(interopDefault),
   "pages/museum/history.vue": () => import('../build/history-styles.uXcabiVA.mjs').then(interopDefault),
-  "pages/players/[publicId].vue": () => import('../build/_publicId_-styles.Dd-701g-.mjs').then(interopDefault)
+  "pages/players/[publicId].vue": () => import('../build/_publicId_-styles.C_CeXK_1.mjs').then(interopDefault)
 };
 
-const inlinedCSS = {"Nickname.DKJf-PCl.css":[["components/auth/Nickname.vue"]],"ProjectCover.CNk0Oapo.css":[["components/ProjectCover.vue"]],"Achievements.DNIGutXw.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"questions.CeXYUyz2.css":[["components/choices/QuestionDialog.vue"]],"PlayerAvatar.C5eZIfJn.css":[["components/PlayerAvatar.vue"]],"admin.tL2APQOt.css":[["layouts/admin.vue"]],"auth.DYcYQX6O.css":[["layouts/auth.vue"]],"default.CK46zArI.css":[["layouts/default.vue","components/NotificationCenter.vue"],["layouts/default.vue"]],"account.CUJY8Pza.css":[["pages/(auth)/account.vue"]],"choices.DvDumJqB.css":[["pages/admin/choices.vue"]],"admin.CTERZDpV.css":[["pages/admin/index.vue"]],"leaderboard.DRMBnYoQ.css":[["pages/leaderboard.vue"]],"_year_.DACqSM8Z.css":[["pages/museum/[[year]].vue","components/museum/HistoryLink.vue"]],"history.C3oWX62X.css":[["pages/museum/history.vue","components/museum/Terminal.vue"],["pages/museum/history.vue","components/museum/Desktop.vue"],["pages/museum/history.vue"]],"_publicId_.fo4NOcS7.css":[["pages/players/[publicId].vue"]]};
+const inlinedCSS = {"questions.CeXYUyz2.css":[["components/choices/QuestionDialog.vue"]],"PlayerAvatar.C5eZIfJn.css":[["components/PlayerAvatar.vue"]],"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"Nickname.DKJf-PCl.css":[["components/auth/Nickname.vue"]],"Achievements.BMaYvp4e.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"ProjectCover.CNk0Oapo.css":[["components/ProjectCover.vue"]],"admin.tL2APQOt.css":[["layouts/admin.vue"]],"auth.DYcYQX6O.css":[["layouts/auth.vue"]],"default.CK46zArI.css":[["layouts/default.vue","components/NotificationCenter.vue"],["layouts/default.vue"]],"account.CUJY8Pza.css":[["pages/(auth)/account.vue"]],"choices.DvDumJqB.css":[["pages/admin/choices.vue"]],"admin.CTERZDpV.css":[["pages/admin/index.vue"]],"leaderboard.DRMBnYoQ.css":[["pages/leaderboard.vue"]],"_year_.DACqSM8Z.css":[["pages/museum/[[year]].vue","components/museum/HistoryLink.vue"]],"history.C3oWX62X.css":[["pages/museum/history.vue","components/museum/Terminal.vue"],["pages/museum/history.vue","components/museum/Desktop.vue"],["pages/museum/history.vue"]],"_publicId_.CyKczLY6.css":[["pages/players/[publicId].vue"]]};
 
 export { styles as default, inlinedCSS };
 //# sourceMappingURL=styles.mjs.map
