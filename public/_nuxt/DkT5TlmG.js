@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+var e=`gora.choices.browser.v1`,t;function n(){let n=()=>{try{let n=localStorage.getItem(e);if(n&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(n))return n;t??=crypto.randomUUID(),localStorage.setItem(e,t)}catch{}return t??=crypto.randomUUID()};return navigator.locks?navigator.locks.request(e,n):n()}export{n as t};

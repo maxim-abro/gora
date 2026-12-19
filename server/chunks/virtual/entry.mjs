@@ -4,7 +4,7 @@ import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
 import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
 import { a as projects, b as projectPath, o as origin, p as publicPaths, c as authPages, e as eras, m as museumPath } from '../_/site.mjs';
-import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, Gauge, Zap, FlaskConical, Target, ScanEye, Palette, GraduationCap, Swords, Clapperboard, PenLine, Flag, MessagesSquare, Footprints, Trophy } from '@lucide/vue';
+import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, ScanFace, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, Gauge, Zap, FlaskConical, Target, ScanEye, Palette, GraduationCap, Swords, Clapperboard, PenLine, Flag, MessagesSquare, Footprints, Trophy } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
 import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as cloneVNode, H as createElementBlock, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
@@ -1106,7 +1106,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-REiRW8bP.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-B5xlWKgy.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1127,13 +1127,13 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-RsJ-QE7T.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-B9InGCXV.mjs'))
 	},
 	{
 		name: "admin",
 		path: "/admin",
 		meta: __nuxt_page_meta$6 || {},
-		component: memoizeRouteComponent(() => import('../build/admin-DESVDc27.mjs'))
+		component: memoizeRouteComponent(() => import('../build/admin-EJUdnofh.mjs'))
 	},
 	{
 		name: "change-password",
@@ -1166,7 +1166,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-C04MrJN0.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-rCS3XxbX.mjs'))
 	},
 	{
 		name: "login",
@@ -1603,7 +1603,8 @@ var icons = {
 	explorer: Gamepad2,
 	duel: Popcorn,
 	festival: Tickets,
-	marathon: Film
+	marathon: Film,
+	avatar: ScanFace
 };
 var achievementIcon = (id) => icons[id] ?? Trophy;
 // app/notifications.ts
@@ -1713,7 +1714,7 @@ function createProgress(account, api) {
 					xp: before ? after.xp - before.xp : void 0,
 					level: before && after.level > before.level ? after.level : void 0,
 					badges: before ? after.achievements.filter((a) => a.unlocked && !collected.has(a.id)).map((a) => a.title) : [],
-					daily: !!type && type !== "duel"
+					daily: type === "hero" || type === "color" || type === "quiz"
 				};
 			} catch {
 				if (current === generation) progressFailed.value = true;
@@ -1989,7 +1990,7 @@ function resolveLayoutName(route, name) {
 var virtual_nuxt__23build_2Flayouts_default = {
 	admin: defineAsyncComponent(() => import('../build/admin-BjPvHh_m.mjs').then((m) => m.default || m)),
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-Cs64P4b7.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-BoFotu1m.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({

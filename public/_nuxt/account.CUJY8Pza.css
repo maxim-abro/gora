@@ -1,1 +1,0 @@
-.profile-top[data-v-fe87027b]{grid-template-columns:minmax(0,25rem) minmax(0,1fr);align-items:start;gap:clamp(2rem,8vw,8rem);margin-bottom:clamp(2rem,4vw,3.5rem);display:grid}@media (width<=960px){.profile-top[data-v-fe87027b]{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:2rem}}@media (width<=760px){.profile-top[data-v-fe87027b]{grid-template-columns:100%;gap:.85rem}}
