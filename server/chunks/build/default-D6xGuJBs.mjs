@@ -152,7 +152,7 @@ NotificationCenter_vue_vue_type_script_setup_true_lang_default.setup = (props, c
 };
 var NotificationCenter_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(NotificationCenter_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-79739cb1"]]), { __name: "NotificationCenter" });
 // package.json
-var version = "0.25.0";
+var version = "0.25.1";
 // app/components/SiteVersion.vue?vue&type=script&setup=true&lang.ts
 var SiteVersion_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "SiteVersion",
@@ -353,4 +353,4 @@ default_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 var default_default = /*#__PURE__*/ _plugin_vue_export_helper_default(default_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-dec37437"]]);
 
 export { default_default as default };
-//# sourceMappingURL=default-BsIkxB5G.mjs.map
+//# sourceMappingURL=default-D6xGuJBs.mjs.map

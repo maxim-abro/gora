@@ -119,7 +119,7 @@ function executeAsync(function_) {
 	return [awaitable, restore];
 }
 
-function adminLink(origin, next, review) {
+function adminLink(origin, next, review, player) {
   const valid = typeof review === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(review);
   const queue = valid;
   const url = new URL(queue ? "/review" : "/choices", origin);
@@ -2001,7 +2001,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BsIkxB5G.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-D6xGuJBs.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
