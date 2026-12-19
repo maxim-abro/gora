@@ -26,7 +26,7 @@ const invalidLogin = () => new UnauthorizedException('INVALID_CREDENTIALS');
 const invalidLink = () => new BadRequestException('INVALID_OR_EXPIRED_LINK');
 const accepted = { accepted: true };
 const fields =
-  'id,public_id,email,nickname,nickname_change_available_at,role,verified_at,temporary_until,blocked_at';
+  'id,public_id,avatar_seed,email,nickname,nickname_change_available_at,role,verified_at,temporary_until,blocked_at';
 function normalizeNickname(raw?: string) {
   const value = raw?.trim();
   if (!value) return null;

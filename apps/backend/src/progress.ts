@@ -14,6 +14,8 @@ export function accuracy(goal: number[], mix: number[]) {
 }
 
 export const colorLimit = 10;
+export const xpPerCrystal = 5;
+export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
   votes: number;
   published: number;
@@ -61,6 +63,7 @@ export function progress(s: Stats) {
     },
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
   ];
+  const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
   const games = [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels].filter(Boolean).length;
   // Keep the bonus earned under the original five-game requirement.
   const legacyExplorer = s.earnedExplorer && !s.duels;
@@ -196,6 +199,15 @@ export function progress(s: Stats) {
       40,
     ),
     badge(
+      'miner',
+      'Старатель',
+      'Заработай 100 кристаллов. Потраченные тоже считаются.',
+      'games',
+      earnedCrystals(base),
+      100,
+      25,
+    ),
+    badge(
       'explorer',
       'Вся лаборатория',
       legacyExplorer
@@ -207,7 +219,6 @@ export function progress(s: Stats) {
       75,
     ),
   ];
-  const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
   const bonus = achievements.reduce((sum, item) => sum + (item.unlocked ? item.bonus : 0), 0);
   return { ...levelAt(base + bonus), sources, achievements, bonus, colorLimit };
 }

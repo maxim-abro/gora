@@ -10,17 +10,20 @@ export async function migrate(db: Db) {
     await c.query(
       'CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz DEFAULT now())',
     );
+    const applied = new Set<string>();
     for (const file of readdirSync(folder)
       .filter((f) => f.endsWith('.sql'))
       .sort()) {
       if ((await c.query('SELECT 1 FROM schema_migrations WHERE name=$1', [file])).rowCount)
         continue;
       await c.query(readFileSync(resolve(folder, file), 'utf8'));
-      if (file === '010_achievement_notifications.sql') await seedReadAchievements(c);
-      if (file === '011_account_events.sql') await seedLevels(c);
+      applied.add(file);
       await c.query('INSERT INTO schema_migrations(name) VALUES ($1)', [file]);
       console.log('Applied', file);
     }
+    // Both backfills use the current player query, including columns added after 011.
+    if (applied.has('010_achievement_notifications.sql')) await seedReadAchievements(c);
+    if (applied.has('011_account_events.sql')) await seedLevels(c);
   });
 }
 if (require.main === module) {

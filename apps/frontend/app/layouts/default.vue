@@ -4,6 +4,12 @@ import { useSession } from '~/account'
 import { useFavorites } from '~/favorites'
 
 const { account, progress, notificationsOpen } = useSession()
+const wallet = computed(() => progress.value?.wallet)
+const accountLabel = computed(() => {
+  if (!account.value) return 'Войти'
+  const level = progress.value ? ', уровень ' + progress.value.level : ''
+  return 'Мой аккаунт' + level + (wallet.value ? ', кристаллов ' + wallet.value.balance : '')
+})
 const { favorites } = useFavorites()
 const route = useRoute()
 const menuOpen = ref(false)
@@ -53,13 +59,16 @@ watch(() => route.fullPath, () => {
             <span v-if="favorites.length" class="favorite-count">{{ favorites.length }}</span>
           </NuxtLink>
           <NuxtLink :to="account ? '/account' : '/login'" class="account-link"
-            :aria-label="progress ? 'Мой аккаунт, уровень ' + progress.level : account ? 'Мой аккаунт' : 'Войти'" @click="menuOpen = false">
+            :aria-label="accountLabel" @click="menuOpen = false">
             <span v-if="account" class="account-portrait">
-              <PlayerAvatar :id="account.publicId" class="size-full" />
+              <PlayerAvatar :id="wallet?.avatarSeed ?? account.avatarSeed ?? account.publicId" class="size-full" />
               <b v-if="progress" class="level" :title="progress.xp + ' XP'">{{ progress.level }}</b>
             </span>
             <UserRound v-else :size="19" />
-            <span class="account-label">{{ account ? 'Профиль' : 'Войти' }}</span>
+            <span v-if="wallet" class="account-label balance-label" :title="wallet.balance.toLocaleString('ru-RU') + ' кристаллов'">
+              <span class="header-crystals"><CrystalIcon class="size-[1.15rem]" />{{ wallet.balance > 9999 ? '9999+' : wallet.balance }}</span>
+            </span>
+            <span v-else class="account-label">{{ account ? 'Профиль' : 'Войти' }}</span>
           </NuxtLink>
           <button
             aria-controls="nav"
@@ -100,6 +109,7 @@ watch(() => route.fullPath, () => {
 </template>
 
 <style scoped>
+.header-crystals { display: flex; align-items: center; gap: .28rem; margin-left: .35rem; color: #97ecff; font-variant-numeric: tabular-nums; }
 .account-portrait { position: relative; width: 2rem; height: 2rem; flex: none; }
 .level {
   position: absolute; right: -.32rem; bottom: -.24rem;
@@ -124,5 +134,13 @@ watch(() => route.fullPath, () => {
   .tools { gap: 0; }
   .tools .icon-btn, .tools .account-link { width: 2.2rem; }
   .brand { width: 6.6rem; }
+}
+@media (min-width: 360px) and (max-width: 474px) {
+  .site-header .brand { width: clamp(6.6rem, 29vw, 8.5rem); }
+  .tools { gap: .1rem; }
+  .tools .account-link:has(.balance-label) { width: auto; gap: .35rem; padding: 0 .1rem; }
+  .tools .balance-label { display: inline-flex; }
+  .header-crystals { margin-left: .2rem; font-size: .79rem; gap: .15rem; }
+  .header-crystals svg { width: 1rem; }
 }
 </style>

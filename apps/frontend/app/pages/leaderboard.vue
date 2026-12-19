@@ -47,7 +47,7 @@ const mine = computed(() => account.value?.publicId)
               <span class="sr-only">Место </span>{{ entry.rank }}
             </span>
             <span class="person">
-              <PlayerAvatar class="portrait" :id="entry.publicId" />
+              <PlayerAvatar class="portrait" :id="entry.avatarSeed ?? entry.publicId" />
               <span class="truncate" :title="playerName(entry)">{{ playerName(entry) }}</span>
               <small v-if="entry.publicId === mine">ты</small>
             </span>

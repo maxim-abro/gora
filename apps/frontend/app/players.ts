@@ -2,6 +2,7 @@ import type { Progress } from './progress'
 
 export interface PublicPlayer {
   publicId: string
+  avatarSeed?: string
   nickname: string | null
 }
 

@@ -24,7 +24,7 @@ interface Row extends User {
 }
 type Change = { action: 'role'; role: Role } | { action: 'block' | 'unblock' | 'revoke' };
 const columns =
-  'id,public_id,email,nickname,nickname_change_available_at,role,verified_at,temporary_until,blocked_at,created_at';
+  'id,public_id,avatar_seed,email,nickname,nickname_change_available_at,role,verified_at,temporary_until,blocked_at,created_at';
 const adminProfile = (u: Row) => ({
   ...profile(u),
   createdAt: u.created_at,

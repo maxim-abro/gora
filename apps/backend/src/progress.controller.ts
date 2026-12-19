@@ -3,6 +3,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  ForbiddenException,
   Get,
   HttpCode,
   NotFoundException,
@@ -24,6 +25,7 @@ import {
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
+import { accountWallet } from './wallet';
 import { inbox, markRead, recordMilestones } from './notifications';
 import { accuracy, heroes } from './progress';
 import { leaderboard, playerStats, publicPlayer } from './player-stats';
@@ -38,6 +40,9 @@ class ReadNotificationsDto {
 
 class AvatarDto {
   @IsIn(['download']) action!: 'download';
+}
+class RegenerateAvatarDto {
+  @Matches(/^[0-9a-f]{32}$/) seed!: string;
 }
 class QuizDto {
   @IsIn(['raid', 'cinema']) mode!: 'raid' | 'cinema';
@@ -101,6 +106,14 @@ export class ProgressController {
     return this.get(session);
   }
 
+  @Post('avatar/regenerate')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 15 } })
+  regenerate(@Current() session: Session, @Body() dto: RegenerateAvatarDto) {
+    if (session.user.temporary_until) throw new ForbiddenException('PASSWORD_CHANGE_REQUIRED');
+    return this.summary(session.user.id, { seed: dto.seed, sessionKey: session.key });
+  }
+
   @Post('quiz')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 20 } })
@@ -152,10 +165,11 @@ export class ProgressController {
 
   private async summary(
     userId: string,
-    result?: { activity: string; item: string; score: number },
+    result?:
+      { activity: string; item: string; score: number } | { seed: string; sessionKey: Buffer },
   ) {
     return this.db.tx(async (client) => {
-      if (result) {
+      if (result && 'activity' in result) {
         const conflict =
           result.activity === 'duel'
             ? 'ON CONFLICT DO NOTHING'
@@ -169,7 +183,13 @@ export class ProgressController {
       }
       const summary = await recordMilestones(client, userId);
       if (!summary) throw new NotFoundException();
-      return { ...summary, notifications: await inbox(client, userId, summary) };
+      const wallet = await accountWallet(
+        client,
+        userId,
+        summary,
+        result && 'seed' in result ? result : undefined,
+      );
+      return { ...summary, wallet, notifications: await inbox(client, userId, summary) };
     });
   }
 

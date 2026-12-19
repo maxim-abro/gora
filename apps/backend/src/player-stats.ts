@@ -4,6 +4,7 @@ import { colorLimit, progress, type Stats } from './progress';
 type PlayerRow = Stats & {
   userId: string;
   publicId: string;
+  avatarSeed: string | null;
   nickname: string | null;
   bestStart: number | null;
   bestMoves: number | null;
@@ -24,7 +25,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
       : [colorLimit, 'userId' in filter ? filter.userId : filter.publicId];
   const { rows } = await db.query<PlayerRow>(
     `WITH eligible AS (
-       SELECT id, public_id, nickname FROM users
+       SELECT id, public_id, avatar_seed, nickname FROM users
        WHERE verified_at IS NOT NULL AND blocked_at IS NULL ${target}
      ), votes AS (
        SELECT user_id, count(*)::int AS votes FROM choice_votes v JOIN eligible u ON u.id=v.user_id
@@ -63,7 +64,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
          WHERE activity='color' GROUP BY user_id,played_on
        ) daily GROUP BY user_id
      )
-     SELECT u.id AS "userId", u.public_id AS "publicId", u.nickname,
+     SELECT u.id AS "userId", u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", u.nickname,
        coalesce(v.votes,0) AS votes, coalesce(a.published,0) AS published,
        coalesce(r.starts,0) AS starts, coalesce(r.best<=250,false)::int AS fast, r.best AS "bestStart",
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
@@ -109,6 +110,7 @@ export function publicPlayer(s: PlayerRow) {
   } = s;
   return {
     publicId,
+    ...(s.avatarSeed && { avatarSeed: s.avatarSeed }),
     nickname,
     progress: progress(s),
     stats: {
@@ -139,6 +141,7 @@ export function leaderboard(rows: PlayerRow[]) {
       const { xp, level, achievements } = progress(row);
       return {
         publicId: row.publicId,
+        ...(row.avatarSeed && { avatarSeed: row.avatarSeed }),
         nickname: row.nickname,
         xp,
         level,

@@ -12,12 +12,13 @@ definePageMeta({
   scrollToTop: to => !to.query.achievement && !to.query.level,
 })
 const { account, api, setAccount, restore, progress, progressFailed, syncProgress } = useSession()
+const avatarSeed = computed(() => progress.value?.wallet?.avatarSeed ?? account.value?.avatarSeed ?? account.value?.publicId)
 const avatarError = ref(false)
 function saveAvatar() {
-  if (!account.value) return
+  if (!avatarSeed.value) return
   avatarError.value = false
   try {
-    downloadAvatar(account.value.publicId)
+    downloadAvatar(avatarSeed.value)
   } catch {
     avatarError.value = true
   }
@@ -85,7 +86,7 @@ watch(() => account.value?.id, () => { editing.value = false })
       <template v-if="account">
         <div class="identity">
           <button type="button" class="avatar-download" aria-label="Скачать аватар в PNG" title="Скачать аватар в PNG" @click="saveAvatar">
-            <PlayerAvatar :id="account.publicId" class="size-[4.5rem]" />
+            <PlayerAvatar :id="avatarSeed ?? account.publicId" class="size-[4.5rem]" />
             <span><Download :size="14" aria-hidden="true" />Скачать</span>
           </button>
           <div class="min-w-0">
@@ -125,6 +126,7 @@ watch(() => account.value?.id, () => { editing.value = false })
     </AuthPanel>
     <div v-if="account" class="min-w-0">
       <AccountLevel v-if="progress" :progress="progress" />
+      <CrystalWallet v-if="progress?.wallet" :key="account.id" :wallet="progress.wallet" />
       <p v-if="progressFailed" class="auth-desc" role="status">
         Не удалось обновить прогресс.
         <button class="auth-link" @click="syncProgress()">Повторить</button>

@@ -28,6 +28,7 @@ export type { Role } from '@gora/shared';
 export interface User {
   id: string;
   public_id: string;
+  avatar_seed: string | null;
   email: string;
   nickname: string | null;
   nickname_change_available_at: Date | null;
@@ -42,6 +43,7 @@ export interface Account extends User {
 export const profile = (u: User): Profile => ({
   id: u.id,
   publicId: u.public_id,
+  ...(u.avatar_seed && { avatarSeed: u.avatar_seed }),
   email: u.email,
   nickname: u.nickname,
   nicknameChangeAvailableAt: u.nickname_change_available_at?.toISOString() ?? null,

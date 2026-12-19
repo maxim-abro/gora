@@ -47,7 +47,7 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
         <span class="pilot-name">
           <NuxtLink v-if="entry.publicId" class="profile-link" :to="playerPath(entry.publicId)"
             :title="'Профиль игрока · ' + (entry.nickname || guestName(entry))">
-            <PlayerAvatar class="ranking-avatar" :id="entry.publicId" />
+            <PlayerAvatar class="ranking-avatar" :id="entry.avatarSeed ?? entry.publicId" />
             <span class="truncate">{{ entry.nickname || guestName(entry) }}</span>
           </NuxtLink>
           <span v-else class="truncate">{{ entry.nickname || guestName(entry) }}</span>

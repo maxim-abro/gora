@@ -1,4 +1,4 @@
-import type { DuelCompletion } from '@gora/shared'
+import type { DuelCompletion, Wallet } from '@gora/shared'
 import { computed, shallowRef, ref, watch, type Ref } from 'vue'
 import type { Profile } from './account'
 import { describeNotice, type InboxItem, type Notice } from './notifications'
@@ -25,7 +25,7 @@ export interface Progress {
   achievements: Achievement[]
 }
 
-type PrivateProgress = Progress & { notifications: Notice[] }
+type PrivateProgress = Progress & { notifications: Notice[]; wallet?: Wallet }
 
 export type Completion =
   | ({ type: 'duel' } & DuelCompletion)
@@ -36,7 +36,7 @@ export type Completion =
 export type Reward =
   | { state: 'saving' | 'guest' }
   | { state: 'failed'; retry: () => void }
-  | { state: 'saved'; xp?: number; level?: number; badges: string[]; daily: boolean }
+  | { state: 'saved'; xp?: number; crystals?: number; level?: number; badges: string[]; daily: boolean }
 
 export function createProgress(
   account: Ref<Profile | null>,
@@ -60,7 +60,7 @@ export function createProgress(
   let generation = 0
 
   // Serialize snapshots so a slower refresh cannot overwrite a more recent award.
-  function syncProgress(input?: Completion) {
+  function syncProgress(input?: Completion | { type: 'avatar/regenerate'; seed: string }) {
     const current = generation
     const task = queue.then(async () => {
       if (current !== generation || !account.value) return
@@ -78,16 +78,18 @@ export function createProgress(
         const collected = new Set(before?.achievements.filter(a => a.unlocked).map(a => a.id))
         return {
           state: 'saved' as const,
+          crystals: before?.wallet && after.wallet ? after.wallet.earned - before.wallet.earned : undefined,
           xp: before ? after.xp - before.xp : undefined,
           level: before && after.level > before.level ? after.level : undefined,
           badges: before ? after.achievements.filter(a => a.unlocked && !collected.has(a.id)).map(a => a.title) : [],
           daily: type === 'hero' || type === 'color' || type === 'quiz',
         }
-      } catch {
+      } catch (error) {
+        if (input?.type === 'avatar/regenerate') throw error
         if (current === generation) progressFailed.value = true
       }
     })
-    queue = task.then(() => {})
+    queue = task.then(() => {}, () => {})
     return task
   }
 

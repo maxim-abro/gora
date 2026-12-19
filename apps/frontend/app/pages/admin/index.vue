@@ -145,7 +145,7 @@ async function apply() {
           <tr v-for="user in data.items" :key="user.id">
             <td class="member-name">
               <div class="flex min-w-0 items-center gap-3">
-                <PlayerAvatar class="member-avatar" :id="user.publicId" />
+                <PlayerAvatar class="member-avatar" :id="user.avatarSeed ?? user.publicId" />
                 <div class="min-w-0 font-semibold [overflow-wrap:anywhere]">
                   <div v-if="user.nickname">{{ user.nickname }}</div>
                   <div :class="{ 'text-sm font-medium text-muted': user.nickname }">{{ user.email }}</div>

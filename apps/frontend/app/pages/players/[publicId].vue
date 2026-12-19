@@ -54,7 +54,7 @@ async function copyLink() {
     <div class="profile-banner">
       <div class="min-w-0">
         <div class="identity-row">
-          <PlayerAvatar class="player-icon" :id="player.publicId" />
+          <PlayerAvatar class="player-icon" :id="player.avatarSeed ?? player.publicId" />
           <div class="min-w-0">
             <p>Профиль игрока</p>
             <h1>{{ name }}</h1>

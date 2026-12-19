@@ -30,6 +30,7 @@ export function useGameReward() {
     if (result && input?.type === 'hero') {
       total.value = {
         ...result,
+        crystals: (total.value?.crystals ?? 0) + (result.crystals ?? 0),
         xp: (total.value?.xp ?? 0) + (result.xp ?? 0),
         level: result.level ?? total.value?.level,
         badges: [...(total.value?.badges ?? []), ...result.badges],

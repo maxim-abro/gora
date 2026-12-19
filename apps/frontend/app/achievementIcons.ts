@@ -1,7 +1,7 @@
 import {
   Clapperboard, Flag, FlaskConical, Footprints, Gamepad2, Gauge,
   GraduationCap, Layers, MessagesSquare, Palette, PenLine, ScanEye,
-  Film, Popcorn, Sparkles, Swords, Target, Tickets, Trophy, Zap,
+  Film, Pickaxe, Popcorn, Sparkles, Swords, Target, Tickets, Trophy, Zap,
 } from '@lucide/vue'
 
 const icons: Record<string, typeof Trophy> = {
@@ -9,6 +9,6 @@ const icons: Record<string, typeof Trophy> = {
   cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
   portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
   memory: Layers, sharp: Sparkles, explorer: Gamepad2,
-  duel: Popcorn, festival: Tickets, marathon: Film,
+  duel: Popcorn, festival: Tickets, marathon: Film, miner: Pickaxe,
 }
 export const achievementIcon = (id: string) => icons[id] ?? Trophy

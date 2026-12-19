@@ -8,7 +8,7 @@ defineProps<{ reward?: Reward }>()
 <template>
   <div v-if="reward" class="game-reward" role="status" aria-atomic="true">
     <template v-if="reward.state === 'guest'">
-      <NuxtLink class="text-accent" to="/login">Войди в аккаунт</NuxtLink> для получения XP в следующих раундах
+      <NuxtLink class="text-accent" to="/login">Войди в аккаунт</NuxtLink> для получения XP и кристаллов
     </template>
     <template v-else-if="reward.state === 'saving'">Обновляем опыт…</template>
     <template v-else-if="reward.state === 'failed'">
@@ -18,6 +18,9 @@ defineProps<{ reward?: Reward }>()
     <template v-else-if="reward.state === 'saved'">
       <span v-if="reward.xp" class="points"><Zap :size="14" fill="currentColor" />+{{ reward.xp }} XP</span>
       <template v-else>{{ reward.daily && reward.xp === 0 ? 'Сегодня XP уже получен' : 'Прогресс учтён' }}</template>
+      <span v-if="reward.crystals && reward.crystals > 0" class="crystals" :aria-label="'Кристаллов получено ' + reward.crystals">
+        <CrystalIcon class="size-4" />+{{ reward.crystals }}
+      </span>
       <span v-if="reward.level" class="upgrade"><ChevronsUp :size="18" />Уровень {{ reward.level }}!</span>
       <span v-for="title in reward.badges" :key="title" class="medal"><Trophy :size="15" />{{ title }}</span>
     </template>
@@ -36,6 +39,7 @@ defineProps<{ reward?: Reward }>()
 }
 .game-reward span { display: inline-flex; gap: .28rem; align-items: center; font-weight: 700; }
 .points { padding: .15rem .48rem; background: #80ed4519; color: var(--color-accent); border-radius: .45rem; }
+.crystals { color: #84eaff; background: #54deff14; padding: .15rem .48rem; border-radius: .45rem; }
 .upgrade { color: var(--color-accent); }
 .medal { color: #ffd479; }
 @media (prefers-reduced-motion: no-preference) {

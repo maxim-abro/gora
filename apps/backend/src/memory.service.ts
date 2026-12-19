@@ -12,6 +12,7 @@ type Entry = Score & {
   player: string;
   nickname: string | null;
   publicId: string | null;
+  avatarSeed: string | null;
   rank: number;
   players: number;
 };
@@ -110,7 +111,8 @@ export class MemoryService {
                 row_number() OVER (ORDER BY moves, ms, recorded_at, player_id) AS pos
          FROM best
        )
-       SELECT r.player_id AS player, u.nickname, u.public_id AS "publicId", r.moves, r.ms::float8 AS ms, r.rank, r.players
+       SELECT r.player_id AS player, u.nickname, u.public_id AS "publicId", u.avatar_seed AS "avatarSeed",
+              r.moves, r.ms::float8 AS ms, r.rank, r.players
        FROM ranked r JOIN memory_players p ON p.id=r.player_id
        LEFT JOIN users u ON u.id=p.user_id AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL
        WHERE r.pos<=10 OR r.player_id=$1 ORDER BY r.pos`,
@@ -119,10 +121,11 @@ export class MemoryService {
     const mine = rows.find((row) => row.player === id);
     return {
       players: rows[0]?.players ?? 0,
-      top: rows.slice(0, 10).map(({ player, nickname, publicId, moves, ms, rank }) => ({
+      top: rows.slice(0, 10).map(({ player, nickname, publicId, avatarSeed, moves, ms, rank }) => ({
         player,
         nickname,
         ...(publicId ? { publicId } : {}),
+        ...(avatarSeed && { avatarSeed }),
         moves,
         ms,
         rank,
