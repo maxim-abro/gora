@@ -7,7 +7,7 @@ home=/srv/gora-api
 source_dir=/srv/test-api
 sudo ln -s "$(dirname "$(dirname "$(realpath "$(command -v node)")")")" /opt/gora-node
 sudo useradd --system --user-group --home-dir "$home" --shell /usr/sbin/nologin gora-api
-sudo install -d -o gora-api -g gora-api "$home" "$home/runtime" "$home/app/dist" "$source_dir"
+sudo install -d -o gora-api -g gora-api "$home" "$home/runtime" "$home/app" "$home/app/dist" "$source_dir"
 sudo install -d /etc/gora-api /usr/local/libexec
 sudo install -m 0755 apps/backend/ops/release.sh /usr/local/libexec/gora-api-update
 sudo install -m 0644 apps/backend/ops/{pm2-gora-api.service,gora-api-update.service,gora-api-update.timer} /etc/systemd/system/
