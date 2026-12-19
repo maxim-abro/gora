@@ -7,14 +7,24 @@ import {
   IsIn,
   IsInt,
   isUUID,
+  Matches,
   Max,
   Min,
 } from 'class-validator';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
+import { inbox } from './notifications';
 import { accuracy, heroes, progress } from './progress';
 import { leaderboard, playerStats, publicPlayer } from './player-stats';
+
+class ReadNotificationsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @Matches(/^[a-z0-9_-]{1,64}$/, { each: true })
+  ids!: string[];
+}
 
 class QuizDto {
   @IsIn(['raid', 'cinema']) mode!: 'raid' | 'cinema';
@@ -98,22 +108,35 @@ export class ProgressController {
   }
 
   private async summary(userId: string) {
-    const [player] = await playerStats(this.db, { userId });
+    const [player] = await playerStats(this.db.pool, { userId });
     if (!player) throw new NotFoundException();
-    return progress(player);
+    const summary = progress(player);
+    return { ...summary, notifications: await inbox(this.db.pool, userId, summary) };
+  }
+
+  @Post('notifications/read')
+  @HttpCode(200)
+  async markRead(@Current() session: Session, @Body() dto: ReadNotificationsDto) {
+    // Only acknowledge the items actually shown, never a later concurrent unlock.
+    await this.db.pool.query(
+      `UPDATE achievement_notifications SET read_at=now()
+       WHERE user_id=$1 AND achievement_id=ANY($2::text[]) AND read_at IS NULL`,
+      [session.user.id, dto.ids],
+    );
+    return { ok: true };
   }
 
   @Get('leaderboard')
   @AccessLevel('public')
   async top() {
-    return leaderboard(await playerStats(this.db, 'all'));
+    return leaderboard(await playerStats(this.db.pool, 'all'));
   }
 
   @Get('players/:publicId')
   @AccessLevel('public')
   async player(@Param('publicId') publicId: string) {
     if (!isUUID(publicId, '4')) throw new NotFoundException();
-    const [row] = await playerStats(this.db, { publicId });
+    const [row] = await playerStats(this.db.pool, { publicId });
     if (!row) throw new NotFoundException();
     return publicPlayer(row);
   }

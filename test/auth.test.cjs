@@ -915,7 +915,9 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
     },
   );
   const visible = await api('/progress/players/' + user.public_id, null, 200);
-  assert.deepEqual(visible.progress, merged);
+  const { notifications, ...publicProgress } = merged;
+  assert.equal(notifications.length, 3);
+  assert.deepEqual(visible.progress, publicProgress);
   assert.equal(visible.stats.wins, 4);
   assert.equal(visible.stats.bestMoves, 8);
   assert.equal(visible.stats.bestTime, 76000);
@@ -1090,4 +1092,84 @@ test('XP ranking has ten stable places, shared ranks, verified active players an
   ]) {
     await api('/progress/players/' + key, null, 404);
   }
+});
+
+test('notifications are private, deduplicated, and acknowledgements are scoped to the displayed badges', async () => {
+  const a = await playerForProgress('inbox-a@example.org', '192.0.2.191');
+  const b = await playerForProgress('inbox-b@example.org', '192.0.2.192');
+  const read = '/notifications/read';
+  const quiz = { mode: 'cinema', answers: [1, 0, 2] };
+  assert.deepEqual((await a.request()).notifications, []);
+  await api('/progress' + read, { ids: ['first'] }, 401);
+  await a.request(read, { ids: [], userId: b.id }, 400);
+  await a.request(read, { ids: [] }, 400);
+  await a.request(read, { ids: [1] }, 400);
+  await a.request(read, { ids: ['first'], userId: b.id }, 400);
+  await a.request(read, { ids: ['first'] });
+  await Promise.all([a.request('/quiz', quiz), a.request('/quiz', quiz), b.request('/quiz', quiz)]);
+  const first = await a.request();
+  assert.deepEqual(
+    first.notifications.map((n) => n.id),
+    ['cinema', 'first'],
+  );
+  assert.ok(first.notifications.every((n) => !n.read && Date.parse(n.createdAt)));
+  assert.deepEqual((await a.request('/quiz', quiz)).notifications, first.notifications);
+  await a.request(read, { ids: ['first'] });
+  const next = await a.request('/quiz', { mode: 'raid', answers: [0, 0, 1] });
+  assert.deepEqual(
+    next.notifications.map((n) => [n.id, n.read]),
+    [
+      ['raid', false],
+      ['tests', false],
+      ['cinema', false],
+      ['first', true],
+    ],
+  );
+  const seen = first.notifications.map((n) => n.id);
+  await Promise.all([a.request(read, { ids: seen }), a.request(read, { ids: seen })]);
+  const second = await a.request();
+  assert.deepEqual(
+    second.notifications.filter((n) => !n.read).map((n) => n.id),
+    ['raid', 'tests'],
+  );
+  assert.equal(second.xp, next.xp);
+  assert.ok((await b.request()).notifications.every((n) => !n.read));
+  await a.request(read, { ids: second.notifications.map((n) => n.id) });
+  const session = await api(
+    '/auth/login',
+    { email: 'inbox-a@example.org', password },
+    200,
+    null,
+    '192.0.2.193',
+  );
+  const reopened = await api('/progress', null, 200, session.accessToken);
+  assert.ok(reopened.notifications.every((n) => n.read));
+  const publicData = await api('/progress/players/' + session.user.publicId, null, 200);
+  assert.ok(!JSON.stringify(publicData).includes('notifications'));
+  assert.ok(!JSON.stringify(publicData).includes(a.id));
+});
+
+test('migration keeps old awards read and a newly observed score arrives unread', async () => {
+  const player = await playerForProgress('before-inbox@example.org', '192.0.2.194');
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best) VALUES ($1,'cinema','cinema',1)`,
+    [player.id],
+  );
+  await db.tx(require('../dist/notifications').seedReadAchievements);
+  const existing = await player.request();
+  assert.deepEqual(existing.notifications, [{ id: 'first', createdAt: null, read: true }]);
+  await db.pool.query(
+    `WITH p AS (INSERT INTO reaction_players(user_id) VALUES ($1) RETURNING id)
+     INSERT INTO reaction_results(attempt_id,player_id,ms) SELECT gen_random_uuid(),id,245 FROM p`,
+    [player.id],
+  );
+  const updated = await player.request();
+  assert.deepEqual(
+    updated.notifications.map((n) => [n.id, n.read]),
+    [
+      ['reaction', false],
+      ['first', true],
+    ],
+  );
+  assert.deepEqual((await player.request()).notifications, updated.notifications);
 });

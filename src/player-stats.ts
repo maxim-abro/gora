@@ -1,7 +1,8 @@
-import type { Db } from './db';
+import type { Pool, PoolClient } from 'pg';
 import { colorLimit, progress, type Stats } from './progress';
 
 type PlayerRow = Stats & {
+  userId: string;
   publicId: string;
   nickname: string | null;
   bestStart: number | null;
@@ -15,13 +16,13 @@ type Filter = { userId: string } | { publicId: string } | 'all';
 
 // One snapshot for a single account or the full field. Group each game separately
 // so joining a player's votes and race history never multiplies their XP.
-export async function playerStats(db: Db, filter: Filter) {
+export async function playerStats(db: Pool | PoolClient, filter: Filter) {
   const target = filter === 'all' ? '' : 'userId' in filter ? 'AND id = $2' : 'AND public_id = $2';
   const params =
     filter === 'all'
       ? [colorLimit]
       : [colorLimit, 'userId' in filter ? filter.userId : filter.publicId];
-  const { rows } = await db.pool.query<PlayerRow>(
+  const { rows } = await db.query<PlayerRow>(
     `WITH eligible AS (
        SELECT id, public_id, nickname FROM users
        WHERE verified_at IS NOT NULL AND blocked_at IS NULL ${target}
@@ -58,7 +59,7 @@ export async function playerStats(db: Db, filter: Filter) {
          WHERE activity='color' GROUP BY user_id,played_on
        ) daily GROUP BY user_id
      )
-     SELECT u.public_id AS "publicId", u.nickname,
+     SELECT u.id AS "userId", u.public_id AS "publicId", u.nickname,
        coalesce(v.votes,0) AS votes, coalesce(a.published,0) AS published,
        coalesce(r.starts,0) AS starts, coalesce(r.best<=250,false)::int AS fast, r.best AS "bestStart",
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
