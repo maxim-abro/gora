@@ -617,7 +617,7 @@ function renderHTMLDocumentChunks(html, appChunks) {
 	];
 }
 
-const entryFileName = "DqufqWhQ.js";
+const entryFileName = "5BH1-HS2.js";
 
 /** A stylesheet Vite serves inline in development, which needs no link. */
 function isDevInlineStyle(file) {
