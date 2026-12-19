@@ -617,7 +617,7 @@ function renderHTMLDocumentChunks(html, appChunks) {
 	];
 }
 
-const entryFileName = "CD4x2z5_.js";
+const entryFileName = "C_noCA_M.js";
 
 /** A stylesheet Vite serves inline in development, which needs no link. */
 function isDevInlineStyle(file) {
@@ -712,7 +712,7 @@ function renderDeferredPrefetchHints(links) {
 	return html && `<template data-nuxt-prefetch>${html}</template>`;
 }
 
-const entryIds = [];
+const entryIds = ["../node_modules/nuxt/dist/app/entry.js"];
 
 /**
 * Create a Nuxt SSR renderer, returning a web-standard handler for the requests a Nuxt

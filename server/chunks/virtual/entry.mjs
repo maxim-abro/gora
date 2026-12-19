@@ -6,7 +6,7 @@ import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, 
 import { a as projects, b as projectPath, o as origin, p as publicPaths, c as authPages, e as eras, m as museumPath } from '../_/site.mjs';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
-import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as onScopeDispose, H as isRef, I as defineAsyncComponent, J as watchEffect, K as isVNode, L as createCommentVNode, M as isReadonly, N as nextTick, S as Suspense, O as Fragment, P as useSSRContext, a as isShallow, i as isReactive, t as toRaw, Q as watch } from '../_/vue.mjs';
+import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as cloneVNode, H as createElementBlock, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
 
 function _getAsyncLocalStorage() {
 	return globalThis.AsyncLocalStorage || globalThis.process?.getBuiltinModule?.("node:async_hooks")?.AsyncLocalStorage;
@@ -651,6 +651,8 @@ function _calculatePosition(to, from, savedPosition, defaultHashScrollBehaviour)
 }
 // app/router.options.ts
 var router_options_default = { scrollBehavior(to, from, saved) {
+	const scrollToTop = to.meta.scrollToTop;
+	if ((typeof scrollToTop === "function" ? scrollToTop(to, from) : scrollToTop) === false) return false;
 	if (saved) return saved;
 	if (to.name === from.name && to.fullPath !== from.fullPath) return false;
 	return {
@@ -1047,7 +1049,10 @@ var __nuxt_page_meta$8 = { middleware(to) {
 	});
 } };
 // app/pages/(auth)/account.vue?macro=true&vue&type=script&setup=true&lang.ts
-var __nuxt_page_meta$7 = { layout: "auth" };
+var __nuxt_page_meta$7 = {
+	layout: "auth",
+	scrollToTop: (to) => !to.query.achievement
+};
 // app/pages/admin/index.vue?macro=true&vue&type=script&setup=true&lang.ts
 var __nuxt_page_meta$6 = { layout: "admin" };
 // app/pages/(auth)/change-password.vue?macro=true&vue&type=script&setup=true&lang.ts
@@ -1070,41 +1075,41 @@ var virtual_nuxt__23build_2Froutes_default = [
 		name: "admin-choices",
 		path: "/admin/choices",
 		meta: __nuxt_page_meta$9 || {},
-		component: memoizeRouteComponent(() => import('../build/choices-DCmdheOv.mjs'))
+		component: memoizeRouteComponent(() => import('../build/choices-CUMuOxde.mjs'))
 	},
 	{
 		name: "museum-history",
 		path: "/museum/history",
-		component: memoizeRouteComponent(() => import('../build/history-DRjuS0bV.mjs'))
+		component: memoizeRouteComponent(() => import('../build/history-CEuqglMT.mjs'))
 	},
 	{
 		name: "favorites-project",
 		path: "/favorites/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-5-yIguPZ.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-CEE3tVso.mjs'))
 	},
 	{
 		name: "games-project",
 		path: "/games/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-C45ATbxM.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-to9JfLjO.mjs'))
 	},
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-CIL0UrVC.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-CAL8C_cG.mjs'))
 	},
 	{
 		name: "tests-project",
 		path: "/tests/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-ClKWn_kC.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-CnpgfH6m.mjs'))
 	},
 	{
 		name: "museum-year",
 		path: "/museum/:year?",
 		meta: __nuxt_page_meta$8 || {},
-		component: memoizeRouteComponent(() => import('../build/_year_-BG_4xGf0.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_year_-C7Cj2TOJ.mjs'))
 	},
 	{
 		name: "account",
@@ -1113,13 +1118,13 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-DekrnK7C.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-DWn_U5C1.mjs'))
 	},
 	{
 		name: "admin",
 		path: "/admin",
 		meta: __nuxt_page_meta$6 || {},
-		component: memoizeRouteComponent(() => import('../build/admin-DiogrBmF.mjs'))
+		component: memoizeRouteComponent(() => import('../build/admin-VBXBUdIc.mjs'))
 	},
 	{
 		name: "change-password",
@@ -1128,12 +1133,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$5 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/change-password-utsPP-FT.mjs'))
+		component: memoizeRouteComponent(() => import('../build/change-password-IbfD4eei.mjs'))
 	},
 	{
 		name: "favorites",
 		path: "/favorites",
-		component: memoizeRouteComponent(() => import('../build/favorites-BJXoLB4p.mjs'))
+		component: memoizeRouteComponent(() => import('../build/favorites-BsmKdZbO.mjs'))
 	},
 	{
 		name: "forgot-password",
@@ -1142,17 +1147,17 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$4 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/forgot-password-CpWJusE-.mjs'))
+		component: memoizeRouteComponent(() => import('../build/forgot-password-b8Q1MyOo.mjs'))
 	},
 	{
 		name: "games",
 		path: "/games",
-		component: memoizeRouteComponent(() => import('../build/games--LomNFCf.mjs'))
+		component: memoizeRouteComponent(() => import('../build/games-Bw5U3Vga.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-C0icmKQu.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-CGSXjJA8.mjs'))
 	},
 	{
 		name: "login",
@@ -1161,7 +1166,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$3 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/login-BtiOqfDY.mjs'))
+		component: memoizeRouteComponent(() => import('../build/login-DWkqAr5y.mjs'))
 	},
 	{
 		name: "register",
@@ -1170,7 +1175,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$2 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/register-BHGgInZg.mjs'))
+		component: memoizeRouteComponent(() => import('../build/register-oCA2P4Is.mjs'))
 	},
 	{
 		name: "reset-password",
@@ -1179,12 +1184,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$1 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/reset-password-CpYgn1mW.mjs'))
+		component: memoizeRouteComponent(() => import('../build/reset-password-C3F80iUJ.mjs'))
 	},
 	{
 		name: "tests",
 		path: "/tests",
-		component: memoizeRouteComponent(() => import('../build/tests-Cy4Dz15X.mjs'))
+		component: memoizeRouteComponent(() => import('../build/tests-R2OE02Y0.mjs'))
 	},
 	{
 		name: "verify-email",
@@ -1193,12 +1198,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/verify-email-BpUhH0-d.mjs'))
+		component: memoizeRouteComponent(() => import('../build/verify-email-M5oLAbAo.mjs'))
 	},
 	{
 		name: "index",
 		path: "/",
-		component: memoizeRouteComponent(() => import('../build/pages-BCt5KTnW.mjs'))
+		component: memoizeRouteComponent(() => import('../build/pages-CGnf0V9h.mjs'))
 	},
 	{
 		name: void 0,
@@ -1240,7 +1245,7 @@ var globalMiddleware = [
 		}
 	})
 ];
-var namedMiddleware = { project: () => import('../build/project-Ct68mDLb.mjs') };
+var namedMiddleware = { project: () => import('../build/project-LBcNXGsz.mjs') };
 Object.assign(Object.create(null), {});
 var pageIslandRoutes = Object.assign(Object.create(null), {});
 // node_modules/nuxt/dist/pages/runtime/plugins/router.js
@@ -1516,8 +1521,21 @@ var plugin = /* @__PURE__ */ defineNuxtPlugin({
 // virtual:nuxt:%23build%2Fcomponents.plugin.mjs
 var virtual_nuxt__23build_2Fcomponents_plugin_default = /* @__PURE__ */ defineNuxtPlugin({ name: "nuxt:global-components" });
 // app/progress.ts
-function createProgress(account, api) {
+function createProgress(account, api, notifyTabs) {
 	const progress = shallowRef();
+	const inbox = computed(() => {
+		const snapshot = progress.value;
+		if (!snapshot) return [];
+		const badges = new Map(snapshot.achievements.map((badge) => [badge.id, badge]));
+		return snapshot.notifications.flatMap((item) => {
+			const badge = badges.get(item.id);
+			return badge?.unlocked ? [{
+				...item,
+				badge
+			}] : [];
+		});
+	});
+	const toastHost = shallowRef();
 	const progressFailed = ref(false);
 	let queue = Promise.resolve();
 	let generation = 0;
@@ -1530,6 +1548,11 @@ function createProgress(account, api) {
 			try {
 				const after = await api(type ? "/progress/" + type : "/progress", type ? data : void 0);
 				if (current !== generation) return;
+				const read = new Set(progress.value?.notifications.filter((n) => n.read).map((n) => n.id));
+				after.notifications = (after.notifications ?? []).map((n) => read.has(n.id) ? {
+					...n,
+					read: true
+				} : n);
 				progress.value = after;
 				progressFailed.value = false;
 				const collected = new Set(before?.achievements.filter((a) => a.unlocked).map((a) => a.id));
@@ -1547,6 +1570,20 @@ function createProgress(account, api) {
 		queue = task.then(() => {});
 		return task;
 	}
+	async function markRead(ids) {
+		if (!account.value || !ids.length) return;
+		const current = generation;
+		await api("/progress/notifications/read", { ids });
+		if (current !== generation || !progress.value) return;
+		const selected = new Set(ids);
+		progress.value = {
+			...progress.value,
+			notifications: progress.value.notifications.map((n) => selected.has(n.id) ? {
+				...n,
+				read: true
+			} : n)
+		};
+	}
 	watch(account, (user, previous) => {
 		if (user?.id !== previous?.id) {
 			generation++;
@@ -1559,7 +1596,10 @@ function createProgress(account, api) {
 	return {
 		progress,
 		progressFailed,
-		syncProgress
+		syncProgress,
+		inbox,
+		markRead,
+		toastHost
 	};
 }
 // app/account.ts
@@ -1763,9 +1803,9 @@ function resolveLayoutName(route, name) {
 }
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
-	admin: defineAsyncComponent(() => import('../build/admin-CTpfHDo6.mjs').then((m) => m.default || m)),
-	auth: defineAsyncComponent(() => import('../build/auth-hK7bpN1s.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-B4TklY-a.mjs').then((m) => m.default || m))
+	admin: defineAsyncComponent(() => import('../build/admin-Pq4gcog8.mjs').then((m) => m.default || m)),
+	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
+	default: defineAsyncComponent(() => import('../build/default-D72oQ06_.mjs').then((m) => m.default || m))
 };
 // node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -1980,6 +2020,38 @@ function normalizeSlot(slot, data) {
 	const slotContent = slot(data);
 	return slotContent.length === 1 ? h(slotContent[0]) : h(Fragment, void 0, slotContent);
 }
+// node_modules/nuxt/dist/app/components/client-only.js
+var clientOnlySymbol = Symbol.for("nuxt:client-only");
+var SlotRenderer = (props) => props.slot({});
+SlotRenderer.props = ["slot"];
+var ClientOnly = defineComponent({
+	name: "ClientOnly",
+	inheritAttrs: false,
+	props: [
+		"fallback",
+		"placeholder",
+		"placeholderTag",
+		"fallbackTag"
+	],
+	setup(props, { slots, attrs }) {
+		const mounted = shallowRef(false);
+		const vm = getCurrentInstance();
+		if (vm) vm._nuxtClientOnly = true;
+		provide(clientOnlySymbol, true);
+		return () => {
+			if (mounted.value) {
+				const vnodes = slots.default?.();
+				if (vnodes && vnodes.length === 1 && true) return [cloneVNode(vnodes[0], attrs)];
+				return vnodes;
+			}
+			const slot = slots.fallback || slots.placeholder;
+			if (slot) return h(SlotRenderer, { slot });
+			const fallbackStr = props.fallback || props.placeholder || "";
+			const fallbackTag = sanitizeTag(props.fallbackTag || props.placeholderTag, "span");
+			return createElementBlock(fallbackTag, attrs, fallbackStr);
+		};
+	}
+});
 // node_modules/nuxt/dist/app/composables/state.js
 var useStateKeyPrefix = "$s";
 function useState(...args) {
@@ -2044,13 +2116,16 @@ var app_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineCompon
 		useFavorites();
 		useSiteSeo();
 		return (_ctx, _push, _parent, _attrs) => {
-			_push(ssrRenderComponent(nuxt_layout_default, _attrs, {
+			_push(`<!--[-->`);
+			_push(ssrRenderComponent(nuxt_layout_default, null, {
 				default: withCtx((_, _push, _parent, _scopeId) => {
 					if (_push) _push(ssrRenderComponent(page_default, { "page-key": (route) => route.path }, null, _parent, _scopeId));
 					else return [createVNode(page_default, { "page-key": (route) => route.path }, null, 8, ["page-key"])];
 				}),
 				_: 1
 			}, _parent));
+			_push(ssrRenderComponent(ClientOnly, null, null, _parent));
+			_push(`<!--]-->`);
 		};
 	}
 });
@@ -2156,5 +2231,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch as $, ApiError as A, sanitizeTag as B, defineNuxtRouteMiddleware as C, nuxt_layout_default as D, entry as E, useRoute as a, useRuntimeConfig as b, createError as c, useSeoMeta as d, errorText as e, useRouter as f, details as g, useFavorites as h, fetchDefaults as i, docsBase as j, useNuxtApp as k, asyncDataDefaults as l, isUntrustedError as m, encodeRoutePath as n, parseQuery as o, prodReporters as p, isAbsoluteHref as q, hashMode as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useSession as u, vforBound as v, navigateTo as w, resolveRouteObject as x, isRootedPath as y, nuxtLinkDefaults as z };
+export { $fetch as $, ApiError as A, defineNuxtRouteMiddleware as B, ClientOnly as C, nuxt_layout_default as D, entry as E, useRoute as a, useRuntimeConfig as b, createError as c, useSeoMeta as d, errorText as e, useRouter as f, details as g, useFavorites as h, fetchDefaults as i, docsBase as j, useNuxtApp as k, asyncDataDefaults as l, isUntrustedError as m, encodeRoutePath as n, parseQuery as o, prodReporters as p, isAbsoluteHref as q, hashMode as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useSession as u, vforBound as v, navigateTo as w, resolveRouteObject as x, isRootedPath as y, nuxtLinkDefaults as z };
 //# sourceMappingURL=entry.mjs.map
