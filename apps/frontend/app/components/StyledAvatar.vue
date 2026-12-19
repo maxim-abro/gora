@@ -1,37 +1,31 @@
 <script setup lang="ts">
 import type { CosmeticStyle } from '@gora/shared'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
-import { tier, tint } from '~/cosmetics'
+import { artPath, frameShape, tint } from '~/cosmetics'
 
 const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
 </script>
 
 <template>
-  <span class="styled-avatar" :style="frame && { '--rim': tint(frame) }">
+  <span class="styled-avatar" :data-shape="frame && frameShape(frame)">
     <PlayerAvatar :id="id" class="size-full" />
-    <svg v-if="frame" viewBox="0 0 48 48" class="rim" aria-hidden="true" shape-rendering="crispEdges">
-      <path
-        fill="none"
-        stroke="#0c1020"
-        stroke-width="4"
-        d="M10 4H38V6H42V10H44V38H42V42H38V44H10V42H6V38H4V10H6V6H10Z"
-      />
-      <path
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        d="M10 4H38V6H42V10H44V38H42V42H38V44H10V42H6V38H4V10H6V6H10Z"
-      />
-      <g v-for="n in 4" :key="n" :transform="'rotate(' + n * 90 + ' 24 24)'" fill="currentColor">
-        <path v-if="frame.theme === 'frost'" d="M1 5h4V1h3v4h4v3H8v4H5V8H1zM14 2h3v5h-3z" />
-        <path v-else-if="frame.theme === 'neon'" d="M1 1h14v2H5v2H3v10H1zM6 6h5v2H8v3H6z" />
-        <path v-else d="M3 0h2v2h3v2h3v4H8v3H4V8H2V5H0V3h3zM12 1h3v2h-3z" />
-        <path v-if="tier(frame) > 0" d="M21 2h6v4h-6z" />
-        <path v-if="tier(frame) > 1" d="M17 1h2v2h-2zm12 0h2v2h-2zM23 0h2v8h-2z" />
-        <path v-if="tier(frame) > 2" fill="white" d="M5 5h3v3H5zM23 2h2v2h-2z" />
-        <path v-if="tier(frame) === 4" fill="#ff8d28" d="M11 6h7v2h-5v2h-2zM30 6h7v4h-2V8h-5z" />
-      </g>
-    </svg>
+    <span
+      v-if="frame"
+      class="rim"
+      :class="{ legendary: frame.rarity === 'legendary' }"
+      :style="{ '--sprite': 'url(' + artPath(frame, 'frame') + ')', '--rim': tint(frame) }"
+      aria-hidden="true"
+    >
+      <svg v-if="frame.rarity === 'legendary'" viewBox="0 0 96 96" fill="#fff" :class="frame.theme">
+        <template v-if="frame.theme === 'frost'">
+          <path v-for="x in [48, 14, 82]" :key="x" :transform="'translate(' + x + ' ' + (x === 48 ? 13 : 48) + ')'"
+            d="M0-11 2-2 8 0 2 2 0 11-2 2-8 0-2-2Z" />
+        </template>
+        <path v-else-if="frame.theme === 'neon'" fill="none" stroke="currentColor" stroke-width="2"
+          pathLength="100" stroke-dasharray="8 42" d="M25 15H71L81 25V71L71 81H25L15 71V25Z" />
+        <path v-else d="M48 1l2 5-2 5-2-5zM48 85l2 5-2 5-2-5zM1 48l5-2 5 2-5 2zM85 48l5-2 5 2-5 2z" />
+      </svg>
+    </span>
   </span>
 </template>
 
@@ -43,14 +37,70 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
   position: relative;
   vertical-align: middle;
 }
+/* The opening is 56px wide in a 96px sprite. Tuck the face just under its inner edge. */
+[data-shape] .player-avatar {
+  transform: scale(0.86);
+  border-radius: 0;
+}
+[data-shape='circle'] .player-avatar {
+  border-radius: 50%;
+}
+[data-shape='oct'] {
+  --cut: 29%;
+}
+[data-shape='cut'] {
+  --cut: 14%;
+}
+:is([data-shape='oct'], [data-shape='cut']) .player-avatar {
+  --end: calc(100% - var(--cut));
+  clip-path: polygon(var(--cut) 0, var(--end) 0, 100% var(--cut), 100% var(--end),
+    var(--end) 100%, var(--cut) 100%, 0 var(--end), 0 var(--cut));
+}
 .rim {
   position: absolute;
-  top: -10%;
-  left: -10%;
-  width: 120%;
-  height: 120%;
-  color: var(--rim);
-  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rim) 42%, transparent));
+  inset: -16.667%;
+  background: var(--sprite) center / contain no-repeat;
+  image-rendering: pixelated;
   pointer-events: none;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--rim) 36%, transparent));
+}
+.legendary {
+  filter: drop-shadow(0 0 4px #ff9e3099);
+}
+.rim svg {
+  display: none;
+  width: 100%;
+  height: 100%;
+  color: #fffbc4;
+  filter: drop-shadow(0 0 2px currentColor);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rim svg { display: block; }
+  .legendary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    mask: var(--sprite) center / contain no-repeat;
+    background: linear-gradient(115deg, transparent 42%, #ffffffe0 50%, transparent 58%) 100% 0 / 320% 100%;
+    animation: shine 4.2s ease-in-out infinite;
+  }
+  .frost path { animation: glint 2.6s ease-in-out infinite; }
+  .frost path:nth-child(2) { animation-delay: -0.8s; }
+  .frost path:nth-child(3) { animation-delay: -1.6s; }
+  .neon path { animation: current 2.2s linear infinite; }
+  .sun { animation: orbit 10s linear infinite; }
+}
+@keyframes shine {
+  42%, 100% { background-position: 0 0; }
+}
+@keyframes glint {
+  0%, 70%, 100% { opacity: 0.05; }
+  35% { opacity: 1; }
+}
+@keyframes current {
+  to { stroke-dashoffset: -50; }
+}
+@keyframes orbit {
+  to { transform: rotate(1turn); }
 }
 </style>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CosmeticStyle, CosmeticSlot } from '@gora/shared'
-import { itemName, nickStyle, rarities, slots } from '~/cosmetics'
+import { itemName, nickAttrs, rarities, slots } from '~/cosmetics'
 
 defineProps<{
   item: CosmeticStyle & { slot: CosmeticSlot; serial?: number | null }
@@ -10,11 +10,11 @@ defineProps<{
 </script>
 
 <template>
-  <div class="item" :style="{ '--tier': rarities[item.rarity].color }">
+  <div class="item" :class="{ legendary: item.rarity === 'legendary' }" :style="{ '--tier': rarities[item.rarity].color }">
     <div class="example">
       <ShopScene v-if="item.slot === 'background'" class="absolute inset-0 size-full" :art="item" />
       <StyledAvatar v-else-if="item.slot === 'frame'" class="size-14" :id="seed" :frame="item" />
-      <b v-else class="truncate max-w-full px-2 text-lg" :style="nickStyle(item)">{{ name }}</b>
+      <b v-else class="truncate max-w-full px-2 text-lg" v-bind="nickAttrs(item)">{{ name }}</b>
     </div>
     <div class="caption">
       <small
@@ -33,6 +33,18 @@ defineProps<{
   background: #12161f;
   border: 1px solid color-mix(in srgb, var(--tier) 33%, transparent);
 }
+.item.legendary {
+  border-color: #ffbb47ad;
+  background: linear-gradient(125deg, #47311b, #1b1719 72%);
+  box-shadow: 0 0 14px #f89f2517;
+}
+.legendary .quality::before {
+  width: 0.86rem;
+  height: 0.68rem;
+  transform: none;
+  clip-path: polygon(0 12%, 30% 40%, 50% 0, 70% 40%, 100% 12%, 90% 85%, 10% 85%);
+}
+.legendary small { color: #e6d4be; }
 .example {
   position: relative;
   height: 6.6rem;

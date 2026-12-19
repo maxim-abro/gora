@@ -3,6 +3,7 @@ import type { CosmeticSlot, CosmeticStyle, PackTheme, Rarity } from '@gora/share
 export const themes = {
   frost: {
     title: 'Полярная ночь',
+    frames: ['cut', 'circle', 'oct', 'circle', 'oct'],
     ink: '#49ebff',
     deep: '#1554ac',
     names: ['Иней', 'Мята', 'Айсберг', 'Аврора', 'Полярная звезда'],
@@ -10,6 +11,7 @@ export const themes = {
   },
   neon: {
     title: 'Неон-сити',
+    frames: ['cut', 'square', 'circle', 'cut', 'cut'],
     ink: '#ff80ed',
     deep: '#8421d9',
     names: ['Хром', 'Матрица', 'Импульс', 'Ультрафиолет', 'Сверхновая'],
@@ -17,6 +19,7 @@ export const themes = {
   },
   sun: {
     title: 'Затерянный храм',
+    frames: ['square', 'circle', 'cut', 'oct', 'circle'],
     ink: '#ffb548',
     deep: '#cd4122',
     names: ['Кварц', 'Нефрит', 'Лазурит', 'Аметист', 'Сердце солнца'],
@@ -40,8 +43,15 @@ export const slotKeys = Object.keys(slots) as CosmeticSlot[]
 export const tier = (style: CosmeticStyle) => tiers.indexOf(style.rarity)
 export const itemName = (style: CosmeticStyle) => themes[style.theme].names[tier(style)]
 export const tint = (style: CosmeticStyle) => themes[style.theme].colors[tier(style)]
-export function nickStyle(style?: CosmeticStyle) {
+export const frameShape = (style: CosmeticStyle) => themes[style.theme].frames[tier(style)]
+export const artPath = (style: CosmeticStyle, kind: 'frame' | 'scene') =>
+  `/cosmetics/${style.theme}-${style.rarity}-${kind}.png`
+
+export function nickAttrs(style?: CosmeticStyle) {
   if (!style) return
   const color = tint(style)
-  return { color, textShadow: tier(style) >= 3 ? '0 0 14px ' + color + '88' : undefined }
+  return {
+    style: { color, textShadow: style.rarity === 'epic' ? '0 0 14px ' + color + '88' : undefined },
+    'data-legendary-nick': style.rarity === 'legendary' ? style.theme : undefined,
+  }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nickStyle } from '~/cosmetics'
+import { nickAttrs } from '~/cosmetics'
 import { playerPath } from '~/players'
 import { BadgeCheck, Download, KeyRound, Pencil, ShieldCheck, UserRound } from '@lucide/vue'
 import { downloadAvatar } from '@gora/web/avatar'
@@ -93,7 +93,7 @@ watch(() => account.value?.id, () => { editing.value = false })
             <span><Download :size="14" aria-hidden="true" />Скачать</span>
           </button>
           <div class="min-w-0">
-            <strong class="break-anywhere" :style="account.nickname ? nickStyle(progress?.wallet?.outfit?.nickname) : undefined">{{ account.nickname || account.email }}</strong>
+            <strong class="break-anywhere" v-bind="nickAttrs(account.nickname ? progress?.wallet?.outfit?.nickname : undefined)">{{ account.nickname || account.email }}</strong>
             <div v-if="account.nickname" class="break-anywhere text-sm text-muted">{{ account.email }}</div>
             <div class="mt-1 flex items-center gap-1.5 text-sm text-muted">
               <BadgeCheck class="text-accent" :size="17"/>
@@ -146,7 +146,14 @@ watch(() => account.value?.id, () => { editing.value = false })
 
 <style scoped>
 .identity.decorated { padding:1rem; position:relative; isolation:isolate; overflow:hidden; border-radius:.9rem; background:#050811; }
-.identity-background { position:absolute; inset:0; width:100%; height:100%; opacity:.38; z-index:-1; }
+.identity-background { position:absolute; inset:0; width:100%; height:100%; opacity:.52; z-index:-2; }
+.identity.decorated::before {
+  content:''; position:absolute; inset:0; z-index:-1;
+  background:linear-gradient(90deg,#05081144,#050811a8 32%,#0508118c);
+}
+.identity.decorated .text-muted { color:#d5dbe6; }
+.identity:has([data-shape]) { gap:1.35rem; }
+.avatar-download:has([data-shape]) { gap:.9rem; }
 .avatar-download { display: grid; flex: none; justify-items: center; gap: .45rem; border-radius: 1rem; }
 .avatar-download > span:not(.styled-avatar) { display: flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 650; color: var(--color-accent); }
 .avatar-download:hover .player-avatar { box-shadow: 0 0 0 2px var(--color-accent); }

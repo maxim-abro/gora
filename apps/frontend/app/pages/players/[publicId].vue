@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nickStyle } from '~/cosmetics'
+import { nickAttrs } from '~/cosmetics'
 import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, MessagesSquare, Palette } from '@lucide/vue'
 import { playerName, playerPath, type PlayerProfile } from '~/players'
 import { origin } from '#shared/site'
@@ -59,7 +59,7 @@ async function copyLink() {
           <StyledAvatar :frame="player.outfit?.frame" class="player-icon" :id="player.avatarSeed ?? player.publicId" />
           <div class="min-w-0">
             <p>Профиль игрока</p>
-            <h1 :style="nickStyle(player.outfit?.nickname)">{{ name }}</h1>
+            <h1 v-bind="nickAttrs(player.outfit?.nickname)">{{ name }}</h1>
           </div>
         </div>
         <button class="share" @click="copyLink">
@@ -107,6 +107,7 @@ async function copyLink() {
   background: linear-gradient(90deg, #0d111bea, #0a102269), url('/art/mountain.webp') center 42% / cover;
 }
 .identity-row { gap: 1.1rem; display: flex; }
+.identity-row:has([data-shape]) { gap: clamp(1.2rem, 2vw, 1.65rem); }
 .player-icon { width: clamp(4.5rem, 7vw, 6rem); }
 .identity-row p { color: #ccd5e4; font-size: .88rem; margin-bottom: .25rem; }
 h1 { font-size: clamp(1.5rem, 2.8vw, 2.5rem); line-height: 1.2; font-weight: 780; letter-spacing: -.04em; overflow-wrap: anywhere; }

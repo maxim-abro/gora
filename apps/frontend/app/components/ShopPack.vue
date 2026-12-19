@@ -11,11 +11,11 @@ const { theme } = defineProps<{ theme: PackTheme }>()
     aria-hidden="true"
   >
     <ShopScene
-      class="panorama"
+      still class="panorama"
       :art="{ theme, rarity: theme === 'frost' ? 'rare' : theme === 'neon' ? 'epic' : 'legendary' }"
     />
     <div class="foil">
-      <ShopScene class="cover" :art="{ theme, rarity: 'legendary' }" />
+      <ShopScene still class="cover" :art="{ theme, rarity: 'legendary' }" />
       <div class="insignia">
         <svg viewBox="0 0 32 32" fill="currentColor" shape-rendering="crispEdges">
           <path

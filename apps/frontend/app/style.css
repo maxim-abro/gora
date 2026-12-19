@@ -265,3 +265,32 @@ footer :is(a,button):hover { color: white; }
   .account-link { border:0; background:none; }
   .account-link > svg { width:22px; height:22px; }
 }
+
+/* Nicknames keep their solid rarity color when clipped gradients are unavailable. */
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media (forced-colors: none) {
+    [data-legendary-nick='frost'] {
+      --gleam: #ffda6a, #fffaca 15%, #68edff 34%, #ffffff 46%, #91f2ff 52%, #ffda6a 76%;
+    }
+    [data-legendary-nick='neon'] {
+      --gleam: #ffbd48, #ff80c9 18%, #ffbd48 35%, #fff9e6 43%, #88f8ff 48%, #ff80c9 66%, #ffbd48 84%;
+    }
+    [data-legendary-nick='sun'] {
+      --gleam: #ff9546, #ffcb44 18%, #ffffb5 32%, #fff 40%, #ffe574 48%, #ff9546 70%;
+    }
+    [data-legendary-nick] {
+      background: linear-gradient(105deg, var(--gleam)) 50% 0 / 200% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 40%, transparent));
+      animation: nick-gleam 3.8s ease-in-out infinite alternate;
+    }
+    [data-legendary-nick='neon'] { animation-duration: 2.8s; }
+    [data-legendary-nick='sun'] { animation-duration: 4.8s; }
+  }
+}
+@keyframes nick-gleam {
+  from { background-position: 0 0; }
+  to { background-position: 100% 0; }
+}

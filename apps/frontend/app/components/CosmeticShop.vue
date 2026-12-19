@@ -11,7 +11,7 @@ import type {
 } from '@gora/shared'
 import { Backpack, Check, ChevronRight, ShoppingBag, Sparkles, X } from '@lucide/vue'
 import { useSession, ApiError, errorText } from '~/account'
-import { collections, themes, rarities, tiers, slots, slotKeys, nickStyle } from '~/cosmetics'
+import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs } from '~/cosmetics'
 
 const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
 const { api, account, progress, ready, syncProgress } = useSession()
@@ -250,7 +250,7 @@ async function change(item?: CosmeticItem) {
         <StyledAvatar :id="seed" :frame="outfit.frame" class="size-20" />
         <div class="min-w-0">
           <small>Твой профиль</small>
-          <strong class="break-anywhere block text-2xl" :style="nickStyle(outfit.nickname)">{{
+          <strong class="break-anywhere block text-2xl" v-bind="nickAttrs(outfit.nickname)">{{
             nickname
           }}</strong>
           <NuxtLink v-if="account" :to="'/players/' + account.publicId">Посмотреть профиль ↗</NuxtLink>
@@ -682,7 +682,7 @@ select,
 }
 @media (max-width: 600px) {
   .fitting::after {
-    background: linear-gradient(90deg, #070d1cee, #06091585);
+    background: linear-gradient(90deg, #070d1ce0, #060915b8 78%, #06091566);
   }
   .filters select {
     appearance: none;
@@ -782,7 +782,7 @@ select,
     font-size: 0.9rem;
   }
   .fitting {
-    gap: 1.1rem;
+    gap: 1.35rem;
   }
   .fitting strong {
     font-size: 1.2rem;
