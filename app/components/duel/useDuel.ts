@@ -91,7 +91,7 @@ export function useDuel() {
     const next = { ...current, picks: current.picks + side }
     persist(next)
     for (const film of bracket(draw(next), next.picks).pair) {
-      new Image().src = '/art/duel/' + film.id + '.webp'
+      new Image().src = '/posters/' + film.id
     }
     timer = setTimeout(() => {
       picked.value = undefined

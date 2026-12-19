@@ -33,3 +33,9 @@ sudo systemctl start gora-update.service
 sudo nginx -t
 npm run check:ssr -- https://gora.digital
 ```
+
+## Постеры «Кинодуэли»
+
+Nuxt отдаёт изображения по адресу `/posters/<id Кинопоиска>`. Список соответствий IMDb хранится в `server/duel/catalog.ts`. При первом запросе сервер сохраняет изображение из [MetaHub](https://github.com/Stremio/addon-helloworld) в `.data/duel-posters/v1` относительно рабочего каталога процесса. В продакшене это `/var/lib/gora-web/.data/duel-posters/v1`. Файлы переживают смену релиза и не попадают в Git. Через 60 дней при следующем обращении сервер в фоне проверяет обновление. При сбое источника остаётся последняя рабочая копия.
+
+После первой установки или добавления фильмов можно сразу загрузить всю подборку командой `node scripts/warm-duel-posters.mjs https://gora.digital`. Повторный запуск проверяет доступность картинок и использует существующие копии.

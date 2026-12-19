@@ -3,6 +3,7 @@ import { ArrowRight, Check, ChevronLeft, ExternalLink, ListTree, Play, Undo2 } f
 import { categories, labels, pools } from './tournament'
 import { useDuel } from './useDuel'
 import DuelBracket from './DuelBracket.vue'
+import DuelPoster from './DuelPoster.vue'
 import DuelResult from './DuelResult.vue'
 
 const { category, size, options, game, saved, shared, failure, table, picked, root, path, showGrid,
@@ -58,6 +59,7 @@ function duels(n: number) {
       <button class="btn primary mt-6 w-full" @click="start()">
         Начать турнир · {{ size - 1 }} {{ duels(size - 1) }} <ArrowRight :size="19" />
       </button>
+      <p class="mt-3 text-center text-xs text-muted">Постеры предоставлены через <a href="https://www.stremio.com/" target="_blank" rel="noopener noreferrer" class="underline">MetaHub · Stremio</a></p>
     </template>
     <DuelBracket v-else-if="showGrid" :rounds="table.rounds" :current="game.picks.length" @close="showGrid = false" />
     <DuelResult v-else-if="table.champion" :game="game" :winner="table.champion" :shared="shared" :path="path"
@@ -75,7 +77,7 @@ function duels(n: number) {
           <button class="film" :class="{ won: picked === index, lost: picked !== undefined && picked !== index }"
             :aria-label="'Выбрать «' + film.title + '», ' + film.year" :aria-disabled="picked !== undefined"
             @click="choose(index === 0 ? 0 : 1)">
-            <img :src="'/art/duel/' + film.id + '.webp'" width="320" height="176" alt="">
+            <DuelPoster :id="film.id" />
             <kbd aria-hidden="true"><Check v-if="picked === index" :size="17" /><template v-else>{{ index + 1 }}</template></kbd>
             <span class="copy">
               <strong>{{ film.title }}</strong>
@@ -126,7 +128,7 @@ fieldset button[aria-pressed=true], .resume { color: var(--color-accent); backgr
 .status b { color: white; }
 .track { height: .32rem; margin-top: .65rem; border-radius: 1rem; overflow: hidden; background: #ffffff15; }
 .track span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width .22s; }
-.match h3 { text-align: center; margin-block: clamp(1rem, 3dvh, 1.6rem); }
+.match h3 { text-align: center; margin-block: clamp(.7rem, 1.6dvh, 1.2rem); }
 .pair { position: relative; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.8rem; }
 .candidate { display: grid; grid-template-rows: 1fr auto; min-width: 0; --side: #ff9276; }
 .candidate + .candidate { --side: #6dbfff; }
@@ -136,9 +138,9 @@ fieldset button[aria-pressed=true], .resume { color: var(--color-accent); backgr
   overflow: hidden; border: 1px solid color-mix(in srgb, var(--side) 45%, #191d27);
   transition: transform .18s, opacity .2s, border-color .15s, box-shadow .15s;
 }
-.film img { width: 100%; object-fit: cover; image-rendering: pixelated; aspect-ratio: 20 / 11; max-height: 31dvh; }
+.film .poster { width: 100%; height: clamp(10rem, min(47dvh, 95dvh - 24rem), 28rem); }
 .film kbd { position: absolute; display: grid; place-items: center; left: .72rem; top: .72rem; width: 1.9rem; height: 1.9rem; background: #090b10e6; border: 1px solid #ffffff70; border-radius: .5rem; font-weight: 750; }
-.copy { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 1.25rem 1rem; min-height: 8.5rem; gap: .62rem; }
+.copy { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: .85rem 1.1rem; min-height: 6.35rem; gap: .62rem; }
 .copy strong { font-size: clamp(1.1rem, 2.75vw, 1.42rem); line-height: 1.2; font-weight: 760; letter-spacing: -.028em; overflow-wrap: anywhere; text-wrap: balance; }
 .copy small { color: #c6cbd6; font-size: .8rem; }
 .candidate a { justify-self: center; height: 2.7rem; }
@@ -173,16 +175,23 @@ footer { border-top: 1px solid var(--color-line); padding-top: .7rem; margin-top
   .status { font-size: .77rem; }
   .pair { gap: .75rem; }
   .film { border-radius: .8rem; }
-  .film img { aspect-ratio: 1 / 1; }
+  .film .poster { height: auto; aspect-ratio: 2 / 3; max-height: 42dvh; }
   .copy { padding: 1.1rem .6rem .9rem; gap: .55rem; min-height: 7rem; }
   .copy strong { font-size: clamp(.95rem, 4vw, 1.2rem); }
   .copy small { font-size: .72rem; text-wrap: balance; }
-  .versus { top: min(calc((95vw - 2.55rem) / 2), 31dvh); width: 2.4rem; height: 2.4rem; font-size: .72rem; }
+  .versus { top: min(calc((95vw - 2.55rem) * .75), 42dvh); width: 2.4rem; height: 2.4rem; font-size: .72rem; }
   .duel :deep(.tool) { font-size: .78rem; }
 }
 @media (max-width: 410px) {
   footer :deep(svg) { display: none; }
   .duel footer .tool { font-size: clamp(.67rem, 3.2vw, .78rem); }
+}
+@media (max-height: 710px) and (min-width: 641px) {
+  .duel:has(.match) { padding-block: .8rem; }
+  .match h3 { font-size: 1.35rem; }
+  .copy { min-height: 5.1rem; padding-block: .55rem; gap: .3rem; }
+  .copy strong { font-size: 1.18rem; }
+  footer { padding-top: .25rem; margin-top: .2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .film, .track span { transition: none; }

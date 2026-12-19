@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, ExternalLink, ListTree, Shuffle, Trophy, Undo2 } from '@lucide/vue'
+import DuelPoster from './DuelPoster.vue'
 import { encode, type Film, type Tournament } from './tournament'
 
 const props = defineProps<{
@@ -28,7 +29,7 @@ async function copy() {
       <Trophy :size="22" />{{ shared ? 'Победитель турнира' : 'Твой победитель' }}
     </h3>
     <div class="winner">
-      <img :src="'/art/duel/' + winner.id + '.webp'" alt="">
+      <DuelPoster :id="winner.id" />
       <div>
         <h4>{{ winner.title }}</h4>
         <a :href="'https://www.kinopoisk.ru/film/' + winner.id + '/'" target="_blank" rel="noopener noreferrer">
@@ -62,16 +63,19 @@ async function copy() {
 </template>
 
 <style scoped>
-.winner { position: relative; isolation: isolate; margin: .95rem auto 1.15rem; border: 1px solid #ffdb7099; border-radius: .95rem; overflow: hidden; }
-.winner img, .winner::before { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; z-index: -2; }
-.winner::before { content: ''; background: linear-gradient(transparent 10%, #070914b3 55%, #090b10fa); z-index: -1; }
-.winner div { padding: clamp(4.6rem, 15dvh, 8rem) 1rem 1.5rem; }
-.winner h4 { font-size: clamp(1.4rem, 4vw, 2.35rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.13; text-shadow: 0 2px 10px #000; }
+.winner { display: grid; grid-template-columns: 33% 1fr; align-items: center; margin: .95rem auto 1.15rem; border: 1px solid #ffdb7066; border-radius: .95rem; overflow: hidden; background: radial-gradient(ellipse at 25% 0, #c6953c30, #15151d 90%); }
+.winner .poster { height: clamp(12rem, 34dvh, 23rem); }
+.winner div { padding: 1.4rem; min-width: 0; }
+.winner h4 { font-size: clamp(1.3rem, 3.4vw, 2rem); font-weight: 800; letter-spacing: -.035em; line-height: 1.13; overflow-wrap: anywhere; text-wrap: balance; }
 .winner a { display: inline-flex; align-items: center; gap: .5rem; font-size: .88rem; margin-top: .75rem; }
 .winner a:hover { text-decoration: underline; }
 li { display: grid; grid-template-columns: minmax(7.5rem, 30%) 1fr; gap: .5rem; border-top: 1px solid var(--color-line); font-size: .85rem; padding-block: .5rem; }
 .btn { padding: .68rem 1rem; font-size: .9rem; }
 @media (max-width: 560px) {
+  .winner { grid-template-columns: 1fr; }
+  .winner .poster { height: clamp(11rem, 30dvh, 17rem); }
+  .winner div { padding: .9rem; }
+  .winner a { font-size: .78rem; margin-top: .48rem; }
   .btn { width: 100%; }
   li { grid-template-columns: 1fr; gap: .1rem; }
 }

@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
+import { mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { posterIds } from '../server/duel/catalog.ts'
+import { createPosterCache } from '../server/duel/cache.ts'
 import { bracket, categories, decode, draw, encode, pools, sizes } from '../app/components/duel/tournament.ts'
 
 test('edition 1 contains 250 unique films in two disjoint pools with local artwork', () => {
@@ -84,4 +89,41 @@ test('round overview tracks the current match, qualification and byes', () => {
     assert.equal(game.rounds.flatMap(r => r.matches).length, size - 1)
     assert.equal(game.rounds.at(-1).name, 'Финал')
   }
+})
+
+test('every catalog entry has a distinct poster, including the individual Holmes films', () => {
+  assert.equal(Object.keys(posterIds).length, pools.all.length)
+  assert.equal(new Set(Object.values(posterIds)).size, pools.all.length)
+  for (const film of pools.all) assert.match(posterIds[film.id], /^tt\d{7,10}$/)
+  assert.equal(posterIds[77263], 'tt9418428')
+})
+
+test('posters are downloaded once and persist across server restarts', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'gora-poster-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const expected = readFileSync(new URL('../public/art/duel/326.webp', import.meta.url))
+  let calls = 0
+  const load = createPosterCache(dir, async imdb => {
+    calls++
+    assert.equal(imdb, 'tt0111161')
+    return expected
+  })
+  for (const id of ['toString', '../326', '326.jpg', '0']) assert.equal(await load(id), undefined)
+  const images = await Promise.all([load('326'), load('326')])
+  assert.equal(calls, 1)
+  assert.deepEqual(images[0].bytes, expected)
+  assert.deepEqual(images[1].bytes, expected)
+  const offline = createPosterCache(dir, async () => { throw new Error('offline') })
+  assert.deepEqual((await offline('326')).bytes, expected)
+  await utimes(join(dir, 'tt0111161'), 0, 0)
+  assert.deepEqual((await offline('326')).bytes, expected)
+})
+
+test('an upstream error page cannot be saved as a poster', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'gora-poster-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const invalid = createPosterCache(dir, async () => Buffer.from('<html>'.repeat(1000)))
+  await assert.rejects(invalid('326'), /Invalid poster/)
+  assert.equal(await invalid('326'), undefined)
+  assert.deepEqual(await readdir(dir), [])
 })
