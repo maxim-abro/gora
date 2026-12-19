@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { playerPath } from '~/players'
-import { BadgeCheck, KeyRound, Pencil, ShieldCheck, UserRound } from '@lucide/vue'
+import { BadgeCheck, Download, KeyRound, Pencil, ShieldCheck, UserRound } from '@lucide/vue'
+import { downloadAvatar } from '~/avatar'
 import { useSession, ApiError, errorText, type Profile } from '~/account'
 import AuthNickname from '~/components/auth/Nickname.vue'
 import { authPages } from '#shared/site'
@@ -11,6 +12,23 @@ definePageMeta({
   scrollToTop: to => !to.query.achievement && !to.query.level,
 })
 const { account, api, setAccount, restore, progress, progressFailed, syncProgress } = useSession()
+const { record, reward, clearReward } = useGameReward()
+const avatarError = ref(false)
+const downloaded = computed(() => progress.value?.achievements.some(a => a.id === 'avatar' && a.unlocked))
+function saveAvatar() {
+  if (!account.value) return
+  avatarError.value = false
+  try {
+    downloadAvatar(account.value.publicId)
+  } catch {
+    avatarError.value = true
+    return
+  }
+  if (downloaded.value) clearReward()
+  else if (reward.value?.state !== 'saving') {
+    void record({ type: 'avatar', action: 'download' })
+  }
+}
 const editing = ref(false)
 const pending = ref(false)
 const error = ref('')
@@ -72,7 +90,10 @@ watch(() => account.value?.id, () => { editing.value = false })
     <AuthPanel :title="authPages.account" logout>
       <template v-if="account">
         <div class="identity">
-          <span class="initial" aria-hidden="true">{{ (account.nickname || account.email)[0].toUpperCase() }}</span>
+          <button type="button" class="avatar-download" aria-label="Скачать аватар в PNG" title="Скачать аватар в PNG" @click="saveAvatar">
+            <PlayerAvatar :id="account.publicId" class="size-[4.5rem]" />
+            <span><Download :size="14" aria-hidden="true" />Скачать</span>
+          </button>
           <div class="min-w-0">
             <strong class="break-anywhere">{{ account.nickname || account.email }}</strong>
             <div v-if="account.nickname" class="break-anywhere text-sm text-muted">{{ account.email }}</div>
@@ -88,6 +109,8 @@ watch(() => account.value?.id, () => { editing.value = false })
             </button>
           </div>
         </div>
+        <p v-if="avatarError" role="alert" class="auth-error mb-5">Не удалось создать PNG. Попробуй ещё раз.</p>
+        <GameReward v-else-if="reward" class="mb-5" :reward="reward" />
         <form v-if="editing" class="mb-7 grid gap-4" @submit.prevent="save" @keydown.esc="editing = false">
           <AuthNickname v-model="nickname" ref="field" editing />
           <p v-if="error" class="auth-error" role="alert">{{ error }}</p>
@@ -120,6 +143,9 @@ watch(() => account.value?.id, () => { editing.value = false })
 </template>
 
 <style scoped>
+.avatar-download { display: grid; flex: none; justify-items: center; gap: .45rem; border-radius: 1rem; }
+.avatar-download span { display: flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 650; color: var(--color-accent); }
+.avatar-download:hover .player-avatar { box-shadow: 0 0 0 2px var(--color-accent); }
 .profile-top {
   display: grid;
   grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);

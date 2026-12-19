@@ -95,7 +95,7 @@ const mine = computed(() => account.value?.publicId)
 }
 .metric svg { color: #98a4b8; }
 .person { min-width: 0; font-weight: 700; gap: .8rem; }
-.portrait { width: 2.55rem; }
+.portrait { width: 3rem; }
 small { color: var(--color-accent); font-size: .71rem; text-transform: uppercase; }
 strong { color: var(--color-accent); justify-content: end; white-space: nowrap; }
 .arrow { color: #939fb4; }
@@ -115,7 +115,7 @@ strong { color: var(--color-accent); justify-content: end; white-space: nowrap; 
   .ranking-header p { font-size: .84rem; }
   .rank { grid-row: 1 / 3; padding: .28rem; min-width: 1.8rem; }
   .person { grid-column: 2 / 4; font-size: .91rem; }
-  .portrait { width: 1.55rem; }
+  .portrait { width: 1.75rem; }
   .abbr { display: inline; }
   .metric { grid-row: 2; justify-content: start; font-size: .78rem; gap: .24rem; }
   .metric svg { width: 15px; }

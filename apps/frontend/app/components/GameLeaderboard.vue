@@ -45,9 +45,10 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
       <li v-for="entry in board.top" :key="id(entry)" :class="{ mine: isMine(entry) }">
         <span class="position" :data-rank="entry.rank">{{ entry.rank }}</span>
         <span class="pilot-name">
-          <NuxtLink v-if="entry.publicId" class="profile-link truncate" :to="playerPath(entry.publicId)"
+          <NuxtLink v-if="entry.publicId" class="profile-link" :to="playerPath(entry.publicId)"
             :title="'Профиль игрока · ' + (entry.nickname || guestName(entry))">
-            {{ entry.nickname || guestName(entry) }}
+            <PlayerAvatar class="ranking-avatar" :id="entry.publicId" />
+            <span class="truncate">{{ entry.nickname || guestName(entry) }}</span>
           </NuxtLink>
           <span v-else class="truncate">{{ entry.nickname || guestName(entry) }}</span>
           <small v-if="isMine(entry)">ты</small>
@@ -100,7 +101,8 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
 }
 .leader-list li:last-child { border:0; }
 .pilot-name { display:flex; min-width:0; align-items:center; gap:.2rem; }
-.profile-link { text-decoration: underline; text-decoration-color: #ffffff52; text-underline-offset: .22rem; }
+.ranking-avatar { width: 1.5rem; }
+.profile-link { display:flex; align-items:center; min-width:0; gap:.4rem; text-decoration: underline; text-decoration-color: #ffffff52; text-underline-offset: .22rem; }
 .profile-link:hover { color: var(--mint); text-decoration-color: currentColor; }
 .leader-list .mine { color:var(--mint); }
 .leader-list small { font-size:.68rem; font-weight:700; text-transform:uppercase; padding-left:.2rem; }

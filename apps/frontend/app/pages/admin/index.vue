@@ -145,7 +145,7 @@ async function apply() {
           <tr v-for="user in data.items" :key="user.id">
             <td class="member-name">
               <div class="flex min-w-0 items-center gap-3">
-                <span class="avatar" :class="{staff:user.role==='admin'}">{{ (user.nickname || user.email)[0].toUpperCase() }}</span>
+                <PlayerAvatar class="member-avatar" :id="user.publicId" />
                 <div class="min-w-0 font-semibold [overflow-wrap:anywhere]">
                   <div v-if="user.nickname">{{ user.nickname }}</div>
                   <div :class="{ 'text-sm font-medium text-muted': user.nickname }">{{ user.email }}</div>
@@ -235,9 +235,8 @@ td {border-top:1px solid var(--color-line)}
 td:first-child,th:first-child {padding-left:1.5rem}
 td:last-child {padding-right:1.5rem;text-align:right}
 .member-name {max-width:22vw}
-.member-state,.avatar {display:inline-flex;align-items:center;justify-content:center;border-radius:2rem;background:#80ed4514;color:var(--color-accent)}
-.avatar {width:2.4rem;height:2.4rem;flex:none;font-size:1rem;font-weight:700}
-.avatar:not(.staff) {color:#ccdaef;background:#252c39}
+.member-state {display:inline-flex;align-items:center;justify-content:center;border-radius:2rem;background:#80ed4514;color:var(--color-accent)}
+.member-avatar {width:2.5rem}
 .member-state {padding:.35rem .7rem;font-weight:600;font-size:.79rem}
 .member-state.blocked {background:#ff838319;color:#ffacac}
 .member-state.waiting {background:#ffd38518;color:#ffd385}

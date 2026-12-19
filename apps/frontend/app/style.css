@@ -255,13 +255,13 @@ footer :is(a,button):hover { color: white; }
 .account-main { display:flex; flex-direction:column; }
 @media (max-width:1010px) {
   .account-link { width:2.5rem; padding:0; }
-  .account-link span { display:none; }
+  .account-link .account-label { display:none; }
 }
 @media (max-width:900px) and (min-width:475px) {
   .account-link { width:auto; padding-inline:.95rem; }
-  .account-link span { display:inline; }
+  .account-link .account-label { display:inline; }
 }
 @media (max-width:474px) {
   .account-link { border:0; background:none; }
-  .account-link svg { width:22px; height:22px; }
+  .account-link > svg { width:22px; height:22px; }
 }

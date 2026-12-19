@@ -47,7 +47,6 @@
 .back-link:hover { color:white; }
 .auth-content button:disabled { opacity:.65; }
 .identity { display:flex; gap:1rem; align-items:center; margin-block:1.8rem; }
-.initial { display:grid; place-items:center; flex:none; width:3.25rem; height:3.25rem; border:1px solid #80ed4540; color:var(--color-accent); background:#80ed4519; border-radius:50%; font-size:1.35rem; font-weight:bold; }
 .break-anywhere { overflow-wrap:anywhere; }
 @media (max-width:1100px) {
   .account-scene::after { background:linear-gradient(90deg, #070b14fa 0%, #070b14dc 42%, transparent 90%),linear-gradient(0deg,#090b10,transparent 25%); }

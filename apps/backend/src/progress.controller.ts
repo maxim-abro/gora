@@ -36,6 +36,9 @@ class ReadNotificationsDto {
   ids!: string[];
 }
 
+class AvatarDto {
+  @IsIn(['download']) action!: 'download';
+}
 class QuizDto {
   @IsIn(['raid', 'cinema']) mode!: 'raid' | 'cinema';
   @IsArray()
@@ -90,6 +93,13 @@ export class ProgressController {
     return this.summary(session.user.id);
   }
 
+  @Post('avatar')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
+  avatar(@Current() session: Session, @Body() _body: AvatarDto) {
+    return this.summary(session.user.id, 'avatar');
+  }
+
   @Post('quiz')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 20 } })
@@ -141,10 +151,10 @@ export class ProgressController {
 
   private async summary(
     userId: string,
-    result?: { activity: string; item: string; score: number },
+    result?: 'avatar' | { activity: string; item: string; score: number },
   ) {
     return this.db.tx(async (client) => {
-      if (result) {
+      if (result && result !== 'avatar') {
         const conflict =
           result.activity === 'duel'
             ? 'ON CONFLICT DO NOTHING'
@@ -156,7 +166,11 @@ export class ProgressController {
           [userId, result.activity, result.item, result.score],
         );
       }
-      const summary = await recordMilestones(client, userId);
+      const summary = await recordMilestones(
+        client,
+        userId,
+        result === 'avatar' ? result : undefined,
+      );
       if (!summary) throw new NotFoundException();
       return { ...summary, notifications: await inbox(client, userId, summary) };
     });

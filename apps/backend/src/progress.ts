@@ -30,6 +30,7 @@ export type Stats = {
   duelCategories: number;
   largestDuel: number;
   earnedExplorer: boolean;
+  downloadedAvatar: boolean;
   portraits: number;
   heroes: number;
   accurate: number;
@@ -60,6 +61,7 @@ export function progress(s: Stats) {
       xp: 25,
     },
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
+    { label: 'Первое скачивание аватара', count: Number(s.downloadedAvatar), xp: 5 },
   ];
   const games = [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels].filter(Boolean).length;
   // Keep the bonus earned under the original five-game requirement.
@@ -194,6 +196,13 @@ export function progress(s: Stats) {
       s.efficient,
       1,
       40,
+    ),
+    badge(
+      'avatar',
+      'Пиксельный портрет',
+      'Скачай свой аватар в профиле.',
+      'account',
+      Number(s.downloadedAvatar),
     ),
     badge(
       'explorer',

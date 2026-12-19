@@ -54,7 +54,7 @@ async function copyLink() {
     <div class="profile-banner">
       <div class="min-w-0">
         <div class="identity-row">
-          <PlayerAvatar class="player-icon" :id="id" />
+          <PlayerAvatar class="player-icon" :id="player.publicId" />
           <div class="min-w-0">
             <p>Профиль игрока</p>
             <h1>{{ name }}</h1>
@@ -102,7 +102,7 @@ async function copyLink() {
   background: linear-gradient(90deg, #0d111bea, #0a102269), url('/art/mountain.webp') center 42% / cover;
 }
 .identity-row { gap: 1.1rem; display: flex; }
-.player-icon { width: clamp(3.2rem, 5vw, 4.6rem); }
+.player-icon { width: clamp(4.5rem, 7vw, 6rem); }
 .identity-row p { color: #ccd5e4; font-size: .88rem; margin-bottom: .25rem; }
 h1 { font-size: clamp(1.5rem, 2.8vw, 2.5rem); line-height: 1.2; font-weight: 780; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .stats { margin-block: var(--gap); font-variant-numeric: tabular-nums; }

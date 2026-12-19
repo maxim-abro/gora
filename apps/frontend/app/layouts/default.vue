@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Heart, Menu, SquareTerminal, X, UserRound, ShieldCheck } from '@lucide/vue'
+import { Heart, Menu, SquareTerminal, X, UserRound } from '@lucide/vue'
 import { useSession } from '~/account'
 import { useFavorites } from '~/favorites'
 
@@ -54,9 +54,12 @@ watch(() => route.fullPath, () => {
           </NuxtLink>
           <NuxtLink :to="account ? '/account' : '/login'" class="account-link"
             :aria-label="progress ? 'Мой аккаунт, уровень ' + progress.level : account ? 'Мой аккаунт' : 'Войти'" @click="menuOpen = false">
-            <b v-if="progress" class="level" :title="progress.xp + ' XP'">{{ progress.level }}</b>
-            <component v-else :is="account?.role === 'admin' ? ShieldCheck : UserRound" :size="19" />
-            <span>{{ account ? 'Профиль' : 'Войти' }}</span>
+            <span v-if="account" class="account-portrait">
+              <PlayerAvatar :id="account.publicId" class="size-full" />
+              <b v-if="progress" class="level" :title="progress.xp + ' XP'">{{ progress.level }}</b>
+            </span>
+            <UserRound v-else :size="19" />
+            <span class="account-label">{{ account ? 'Профиль' : 'Войти' }}</span>
           </NuxtLink>
           <button
             aria-controls="nav"
@@ -97,10 +100,12 @@ watch(() => route.fullPath, () => {
 </template>
 
 <style scoped>
+.account-portrait { position: relative; width: 2rem; height: 2rem; flex: none; }
 .level {
-  display: grid; place-items: center; min-width: 1.55rem; height: 1.55rem; padding-inline: .26rem;
-  border-radius: .5rem; background: var(--color-accent); color: #102107;
-  font-size: .85rem; font-weight: 820; font-variant-numeric: tabular-nums;
+  position: absolute; right: -.32rem; bottom: -.24rem;
+  display: grid; place-items: center; min-width: 1.12rem; height: 1.12rem; padding-inline: .2rem;
+  border-radius: .43rem; background: var(--color-accent); color: #102107; border: 2px solid #101319;
+  font-size: .66rem; line-height: 1; font-weight: 820; font-variant-numeric: tabular-nums;
 }
 @media (min-width: 1241px) and (max-width: 1350px) {
   .main-nav { gap: 1.55rem; }
@@ -110,7 +115,7 @@ watch(() => route.fullPath, () => {
   .main-nav { gap: clamp(.75rem, 1.6vw, 1.25rem); }
   .tools { gap: .38rem; }
   .tools .account-link { width: 2.5rem; padding: 0; }
-  .tools .account-link span { display: none; }
+  .tools .account-link .account-label { display: none; }
 }
 @media (max-width: 530px) {
   .tools { gap: .25rem; }

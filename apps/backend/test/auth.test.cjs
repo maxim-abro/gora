@@ -1551,3 +1551,28 @@ test('racer stays at 9/10 on a false start, an invalid finish and a superseded s
   assert.equal(final.notifications.filter((n) => n.id === 'racer').length, 1);
   assert.deepEqual(peer.events, ['changed']);
 });
+
+test('avatar export rewards its owner once, including concurrent requests and read notices', async () => {
+  const player = await playerForProgress('avatar@example.org', '192.0.2.217');
+  const body = { action: 'download' };
+  await api('/progress/avatar', body, 401);
+  await player.request('/avatar', { ...body, userId: randomUUID() }, 400);
+  await player.request('/avatar', { action: 'view' }, 400);
+  assert.equal((await player.request()).xp, 0);
+  const download = () => player.request('/avatar', body);
+  const [first, concurrent] = await Promise.all([download(), download()]);
+  assert.deepEqual(first, concurrent);
+  assert.deepEqual(earned(first), ['avatar']);
+  assert.equal(first.xp, 5 + 15);
+  assert.equal(first.bonus, 15);
+  assert.deepEqual(
+    first.notifications.map((n) => n.id),
+    ['avatar'],
+  );
+  await player.request('/notifications/read', { ids: ['avatar'] });
+  const again = await download();
+  assert.equal(again.xp, first.xp);
+  assert.equal(again.notifications.length, 1);
+  assert.equal(again.notifications[0].read, true);
+  assert.deepEqual(await player.request(), again);
+});

@@ -28,6 +28,7 @@ export interface Progress {
 type PrivateProgress = Progress & { notifications: Notice[] }
 
 export type Completion =
+  | { type: 'avatar'; action: 'download' }
   | ({ type: 'duel' } & DuelCompletion)
   | { type: 'hero'; hero: string; mix: number[] }
   | { type: 'color'; goal: number[]; mix: number[] }
@@ -81,7 +82,7 @@ export function createProgress(
           xp: before ? after.xp - before.xp : undefined,
           level: before && after.level > before.level ? after.level : undefined,
           badges: before ? after.achievements.filter(a => a.unlocked && !collected.has(a.id)).map(a => a.title) : [],
-          daily: !!type && type !== 'duel',
+          daily: type === 'hero' || type === 'color' || type === 'quiz',
         }
       } catch {
         if (current === generation) progressFailed.value = true
