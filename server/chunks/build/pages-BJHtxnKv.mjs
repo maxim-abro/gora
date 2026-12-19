@@ -1,9 +1,9 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-C7YJ3QYA.mjs';
-import { a as useRoute, b as useRouter } from '../virtual/entry.mjs';
+import { u as useRoute, d as useRouter } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-CXZw3wBX.mjs';
 import { Gamepad2, Dices, Zap, Monitor } from '@lucide/vue';
 import { a as projects, i as isAdult } from '../_/site.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, Y as createTextVNode, V as ssrRenderAttr, h as renderVNode, k as resolveDynamicComponent, x as ssrInterpolate, a0 as openBlock, a1 as createBlock, $ as toDisplayString, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, U as createTextVNode, V as ssrRenderAttr, h as renderVNode, k as resolveDynamicComponent, x as ssrInterpolate, $ as openBlock, a0 as createBlock, _ as toDisplayString, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

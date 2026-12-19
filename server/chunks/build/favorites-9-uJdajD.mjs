@@ -3,7 +3,7 @@ import { P as ProjectGrid_default } from './ProjectGrid-DKNJ6ME4.mjs';
 import { Heart } from '@lucide/vue';
 import { s as sections, a as projects } from '../_/site.mjs';
 import { i as useFavorites } from '../virtual/entry.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, Y as createTextVNode, E as computed, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, U as createTextVNode, E as computed, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

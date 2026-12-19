@@ -1,11 +1,11 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-C7YJ3QYA.mjs';
-import { a as useRoute } from '../virtual/entry.mjs';
+import { u as useRoute } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-CXZw3wBX.mjs';
 import { p as publicAssetsURL } from '../routes/renderer.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { F as FavoriteButton_default } from './FavoriteButton-DfrpyUVt.mjs';
 import { i as isAdult, d as projectTarget } from '../_/site.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, x as ssrInterpolate, j as createVNode, a0 as openBlock, a1 as createBlock, N as createCommentVNode, $ as toDisplayString, V as ssrRenderAttr, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, x as ssrInterpolate, j as createVNode, $ as openBlock, a0 as createBlock, N as createCommentVNode, _ as toDisplayString, V as ssrRenderAttr, R as useSSRContext } from '../_/vue.mjs';
 
 // \0virtual:public?%2Fart%2Fheroes%2Fkratos.webp
 var _virtual_public__2Fart_2Fheroes_2Fkratos_default = publicAssetsURL("/art/heroes/kratos.webp");

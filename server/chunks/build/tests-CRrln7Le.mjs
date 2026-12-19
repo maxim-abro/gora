@@ -1,10 +1,10 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-C7YJ3QYA.mjs';
-import { a as useRoute } from '../virtual/entry.mjs';
+import { u as useRoute } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-CXZw3wBX.mjs';
 import { P as ProjectGrid_default } from './ProjectGrid-DKNJ6ME4.mjs';
 import { Zap, Grid2x2, Gamepad2, Clapperboard } from '@lucide/vue';
 import { s as sections, a as projects } from '../_/site.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, h as renderVNode, j as createVNode, k as resolveDynamicComponent, a0 as openBlock, a1 as createBlock, Y as createTextVNode, $ as toDisplayString, E as computed, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, h as renderVNode, j as createVNode, k as resolveDynamicComponent, $ as openBlock, a0 as createBlock, U as createTextVNode, _ as toDisplayString, E as computed, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

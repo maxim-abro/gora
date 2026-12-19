@@ -119,6 +119,14 @@ function executeAsync(function_) {
 	return [awaitable, restore];
 }
 
+function adminLink(origin, next, review) {
+  const valid = typeof review === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(review);
+  const queue = valid;
+  const url = new URL(queue ? "/review" : "/choices", origin);
+  if (queue && valid) url.searchParams.set("review", review);
+  return url.href;
+}
+
 const details = {
   "hero-rgb": {
     title: "\u0423\u0433\u0430\u0434\u0430\u0439 \u0446\u0432\u0435\u0442 \u2014 \u0438\u0433\u0440\u0430 \u043D\u0430 \u043F\u0430\u043C\u044F\u0442\u044C \u0441 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430\u043C\u0438 \u0438 \u043F\u0430\u043B\u0438\u0442\u0440\u043E\u0439 RGB",
@@ -171,9 +179,7 @@ const pages = {
   "/museum/history": { title: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0420\u0443\u043D\u0435\u0442\u0430 \u0441 1990 \u043F\u043E 2000 \u0433\u043E\u0434 \u2014 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u0430\u044F \u0445\u0440\u043E\u043D\u0438\u043A\u0430", description: "\u041F\u0440\u043E\u0441\u043B\u0435\u0434\u0438 \u043F\u0443\u0442\u044C \u043E\u0442 \xAB\u0420\u0435\u043B\u043A\u043E\u043C\u0430\xBB \u0438 \u0434\u043E\u043C\u0435\u043D\u0430 .su \u0434\u043E \u042F\u043D\u0434\u0435\u043A\u0441\u0430 \u0438 \xAB\u041D\u0430\u0440\u043E\u0434\u0430\xBB. \u041E\u0442\u043A\u0440\u043E\u0439 \u0445\u0440\u043E\u043D\u0438\u043A\u0443 \u043F\u043E \u0433\u043E\u0434\u0430\u043C, \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u043F\u0438\u0441\u044C\u043C\u043E \u0432 \u041A\u041E\u04188-\u0420 \u0438 \u043E\u0444\u043E\u0440\u043C\u0438 \u0441\u0432\u043E\u044E \u0434\u043E\u043C\u0430\u0448\u043D\u044E\u044E \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443.", art: "museum-1990" },
   "/museum/1990": { title: "\u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442 1990-\u0445 \u2014 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u0434\u043E\u0441\u0442\u0443\u043F\u0430, \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0438 \u0438 \u043F\u043E\u0447\u0442\u0430", description: "\u041D\u0430\u0431\u0435\u0440\u0438 \u043D\u043E\u043C\u0435\u0440 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u0430, \u043D\u0430\u0439\u0434\u0438 \u0441\u0430\u0439\u0442 \u0432 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0435 \u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u043E\u0447\u0442\u043E\u0432\u044B\u0439 \u044F\u0449\u0438\u043A. \u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438, \u043A\u0430\u043A \u0432\u044B\u0445\u043E\u0434\u0438\u043B\u0438 \u0432 \u0441\u0435\u0442\u044C \u0432 1990-\u0435, \u0432 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u043E\u043C \u043C\u0443\u0437\u0435\u0435 GORA Labs.", art: "museum-1990" },
   "/museum/2010": { title: "\u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442 2010-\u0445 \u2014 \u0441\u043C\u0430\u0440\u0442\u0444\u043E\u043D\u044B, \u0444\u043E\u0442\u043E \u0438 \u0441\u043E\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0435 \u0441\u0435\u0442\u0438", description: "\u0417\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 2010-\u0445. \u0412\u0441\u043F\u043E\u043C\u043D\u0438 \u043A\u0432\u0430\u0434\u0440\u0430\u0442\u043D\u044B\u0435 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0438, \u043C\u0443\u0437\u044B\u043A\u0443 \u043D\u0430 \u0441\u0442\u0435\u043D\u0435 \u0438 \u043F\u0435\u0440\u0432\u044B\u0435 \u0432\u043F\u0435\u0447\u0430\u0442\u043B\u0435\u043D\u0438\u044F \u043E\u0442 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430.", art: "museum-2010" },
-  "/favorites": { title: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0438\u0433\u0440\u044B \u0438 \u0442\u0435\u0441\u0442\u044B", description: "\u041E\u0442\u043A\u0440\u043E\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u044E \u043F\u0440\u043E\u0435\u043A\u0442\u043E\u0432 GORA Labs, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u0442\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u043B \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435." },
-  "/admin": { title: "\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044F\u043C\u0438", description: "\u041F\u043E\u0438\u0441\u043A \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u0435\u0439 GORA Labs, \u0443\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0440\u043E\u043B\u044F\u043C\u0438, \u0434\u043E\u0441\u0442\u0443\u043F\u043E\u043C \u0438 \u0430\u043A\u0442\u0438\u0432\u043D\u044B\u043C\u0438 \u0441\u0435\u0430\u043D\u0441\u0430\u043C\u0438." },
-  "/admin/choices": { title: "\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0432\u043E\u043F\u0440\u043E\u0441\u0430\u043C\u0438 \xAB\u0421\u043B\u043E\u0436\u043D\u044B\u0445 \u0432\u044B\u0431\u043E\u0440\u043E\u0432\xBB", description: "\u041F\u0443\u0431\u043B\u0438\u043A\u0430\u0446\u0438\u044F \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432, \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0439 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0438 \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430 \u043E\u0442\u0432\u0435\u0442\u043E\u0432 \u043D\u0430 \u043A\u0430\u0436\u0434\u0443\u044E \u043F\u0430\u0440\u0443." }
+  "/favorites": { title: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0438\u0433\u0440\u044B \u0438 \u0442\u0435\u0441\u0442\u044B", description: "\u041E\u0442\u043A\u0440\u043E\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u044E \u043F\u0440\u043E\u0435\u043A\u0442\u043E\u0432 GORA Labs, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u0442\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u043B \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435." }
 };
 const descriptions = {
   login: "\u0412\u043E\u0439\u0434\u0438 \u0432 GORA Labs \u043F\u043E \u044D\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u043E\u0439 \u043F\u043E\u0447\u0442\u0435 \u0438 \u043F\u0430\u0440\u043E\u043B\u044E, \u0447\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u0435\u043C \u0438 \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0442\u044C \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u0434\u043B\u044F \u0438\u0433\u0440\u044B.",
@@ -1044,10 +1050,7 @@ function getRouteRules(arg) {
 	}
 }
 // app/pages/admin/choices.vue?macro=true&vue&type=script&setup=true&lang.ts
-var __nuxt_page_meta$9 = {
-	layout: "admin",
-	scrollToTop: (to) => !to.query.review
-};
+var __nuxt_page_meta$9 = { middleware: (to) => navigateTo(adminLink((/* @__PURE__ */ useRuntimeConfig()).public.adminOrigin, "admin-choices", to.query.review), { external: true }) };
 // app/pages/museum/[[year]].vue?macro=true&vue&type=script&setup=true&lang.ts
 var __nuxt_page_meta$8 = { middleware(to) {
 	const year = String(to.params.year || to.query.era || "2000");
@@ -1063,7 +1066,7 @@ var __nuxt_page_meta$7 = {
 	scrollToTop: (to) => !to.query.achievement && !to.query.level
 };
 // app/pages/admin/index.vue?macro=true&vue&type=script&setup=true&lang.ts
-var __nuxt_page_meta$6 = { layout: "admin" };
+var __nuxt_page_meta$6 = { middleware: () => navigateTo((/* @__PURE__ */ useRuntimeConfig()).public.adminOrigin + "/", { external: true }) };
 // app/pages/(auth)/change-password.vue?macro=true&vue&type=script&setup=true&lang.ts
 var __nuxt_page_meta$5 = { layout: "auth" };
 // app/pages/(auth)/forgot-password.vue?macro=true&vue&type=script&setup=true&lang.ts
@@ -1084,7 +1087,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 		name: "admin-choices",
 		path: "/admin/choices",
 		meta: __nuxt_page_meta$9 || {},
-		component: memoizeRouteComponent(() => import('../build/choices-ms7N7w1k.mjs'))
+		component: memoizeRouteComponent(() => import('../build/choices-CeG8ke6Z.mjs'))
 	},
 	{
 		name: "museum-history",
@@ -1106,7 +1109,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-CItYdhuU.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-tGXJ3IvJ.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1127,13 +1130,13 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-CoOXubXt.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-DIkvHja3.mjs'))
 	},
 	{
 		name: "admin",
 		path: "/admin",
 		meta: __nuxt_page_meta$6 || {},
-		component: memoizeRouteComponent(() => import('../build/admin-XBxnJJwM.mjs'))
+		component: memoizeRouteComponent(() => import('../build/admin-B5wk5imA.mjs'))
 	},
 	{
 		name: "change-password",
@@ -1142,7 +1145,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$5 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/change-password-DPBt7Dqx.mjs'))
+		component: memoizeRouteComponent(() => import('../build/change-password-DqJPwgCJ.mjs'))
 	},
 	{
 		name: "favorites",
@@ -1156,7 +1159,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$4 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/forgot-password-Bz2jF972.mjs'))
+		component: memoizeRouteComponent(() => import('../build/forgot-password-BczBY_w1.mjs'))
 	},
 	{
 		name: "games",
@@ -1166,7 +1169,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-MdrTPqoP.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-CmzO0VXp.mjs'))
 	},
 	{
 		name: "login",
@@ -1175,7 +1178,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$3 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/login-DR6VLZB6.mjs'))
+		component: memoizeRouteComponent(() => import('../build/login-BjyHQB6w.mjs'))
 	},
 	{
 		name: "register",
@@ -1184,7 +1187,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$2 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/register-CSScQqPD.mjs'))
+		component: memoizeRouteComponent(() => import('../build/register-C4Vh1gzw.mjs'))
 	},
 	{
 		name: "reset-password",
@@ -1193,7 +1196,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$1 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/reset-password-tEYBCk4o.mjs'))
+		component: memoizeRouteComponent(() => import('../build/reset-password-x-A78MES.mjs'))
 	},
 	{
 		name: "tests",
@@ -1207,7 +1210,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/verify-email-DZcKeGDJ.mjs'))
+		component: memoizeRouteComponent(() => import('../build/verify-email-Be-EGtD0.mjs'))
 	},
 	{
 		name: "index",
@@ -1529,7 +1532,65 @@ var plugin = /* @__PURE__ */ defineNuxtPlugin({
 });
 // virtual:nuxt:%23build%2Fcomponents.plugin.mjs
 var virtual_nuxt__23build_2Fcomponents_plugin_default = /* @__PURE__ */ defineNuxtPlugin({ name: "nuxt:global-components" });
-// app/notificationStream.ts
+// ../../packages/web/client.ts
+var ApiError = class extends Error {
+	status;
+	code;
+	constructor(status, code) {
+		super(code);
+		this.status = status;
+		this.code = code;
+	}
+};
+function errorText(e) {
+	if (!(e instanceof ApiError)) return "Не удалось связаться с сервером. Проверь соединение и попробуй ещё раз.";
+	if (e.status === 429) return "Слишком много попыток. Попробуй через минуту.";
+	if (e.status >= 500) return "Сервер временно недоступен. Попробуй ещё раз чуть позже.";
+	switch (e.code) {
+		case "NICKNAME_COOLDOWN": return "Менять никнейм можно раз в месяц.";
+		case "NICKNAME_TAKEN": return "Этот никнейм уже занят. Выбери другой.";
+		case "INVALID_NICKNAME": return "Проверь длину никнейма и допустимые символы.";
+		case "INVALID_PAIR": return "Введи два разных варианта ответа.";
+		case "DUPLICATE_PAIR": return "Такая пара уже есть. Измени хотя бы один вариант.";
+		case "QUESTION_CHANGED": return "Вопрос уже изменён. Обнови список и попробуй снова.";
+		case "INVALID_CREDENTIALS": return "Неверная почта или пароль.";
+		case "ACCOUNT_BLOCKED": return "Доступ к аккаунту заблокирован.";
+		case "PASSWORD_REQUIREMENTS": return "Проверь длину пароля, регистр букв, цифры и спецсимволы.";
+		case "PASSWORD_UNCHANGED": return "Новый пароль должен отличаться от текущего.";
+		case "INVALID_OR_EXPIRED_LINK": return "Ссылка устарела или уже использована. Запроси новую.";
+		case "PASSWORD_CHANGE_REQUIRED": return "Для продолжения смени временный пароль.";
+		case "UNVERIFIED_USER": return "Сначала пользователь должен подтвердить почту.";
+		case "CANNOT_CHANGE_SELF": return "Нельзя изменить доступ к своему аккаунту.";
+	}
+	if (e.status === 403) return "У тебя нет прав для этого действия.";
+	if (e.status === 401) return "Войди в аккаунт заново.";
+	if (e.status === 400) return "Проверь правильность введённых данных.";
+	return "Не удалось выполнить запрос. Попробуй снова.";
+}
+function createApi(base, onExpired) {
+	return async function request(path, data, method = data ? "POST" : "GET", signal) {
+		const response = await fetch(base + path, {
+			method,
+			credentials: "include",
+			cache: "no-store",
+			redirect: "error",
+			headers: {
+				"X-Gora-Client": "web",
+				...data ? { "Content-Type": "application/json" } : {}
+			},
+			body: data ? JSON.stringify(data) : void 0,
+			signal: signal ?? AbortSignal.timeout(15e3)
+		});
+		const result = await response.json().catch(() => null);
+		if (!response.ok || !result) {
+			const code = typeof result?.message === "string" ? result.message : "";
+			if (response.status === 401 && code !== "INVALID_CREDENTIALS") onExpired();
+			throw new ApiError(response.status, code);
+		}
+		return result;
+	};
+}
+// ../../packages/web/notificationStream.ts
 function openNotificationStream(base, refresh, restore) {
 	const url = new URL("/progress/notifications/ws", base);
 	url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -1764,40 +1825,6 @@ function createProgress(account, api) {
 	};
 }
 // app/account.ts
-var ApiError = class extends Error {
-	status;
-	code;
-	constructor(status, code) {
-		super(code);
-		this.status = status;
-		this.code = code;
-	}
-};
-function errorText(e) {
-	if (!(e instanceof ApiError)) return "Не удалось связаться с сервером. Проверь соединение и попробуй ещё раз.";
-	if (e.status === 429) return "Слишком много попыток. Попробуй через минуту.";
-	if (e.status >= 500) return "Сервер временно недоступен. Попробуй ещё раз чуть позже.";
-	switch (e.code) {
-		case "NICKNAME_COOLDOWN": return "Менять никнейм можно раз в месяц.";
-		case "NICKNAME_TAKEN": return "Этот никнейм уже занят. Выбери другой.";
-		case "INVALID_NICKNAME": return "Проверь длину никнейма и допустимые символы.";
-		case "INVALID_PAIR": return "Введи два разных варианта ответа.";
-		case "DUPLICATE_PAIR": return "Такая пара уже есть. Измени хотя бы один вариант.";
-		case "QUESTION_CHANGED": return "Вопрос уже изменён. Обнови список и попробуй снова.";
-		case "INVALID_CREDENTIALS": return "Неверная почта или пароль.";
-		case "ACCOUNT_BLOCKED": return "Доступ к аккаунту заблокирован.";
-		case "PASSWORD_REQUIREMENTS": return "Проверь длину пароля, регистр букв, цифры и спецсимволы.";
-		case "PASSWORD_UNCHANGED": return "Новый пароль должен отличаться от текущего.";
-		case "INVALID_OR_EXPIRED_LINK": return "Ссылка устарела или уже использована. Запроси новую.";
-		case "PASSWORD_CHANGE_REQUIRED": return "Для продолжения смени временный пароль.";
-		case "UNVERIFIED_USER": return "Сначала пользователь должен подтвердить почту.";
-		case "CANNOT_CHANGE_SELF": return "Нельзя изменить доступ к своему аккаунту.";
-	}
-	if (e.status === 403) return "У тебя нет прав для этого действия.";
-	if (e.status === 401) return "Войди в аккаунт заново.";
-	if (e.status === 400) return "Проверь правильность введённых данных.";
-	return "Не удалось выполнить запрос. Попробуй снова.";
-}
 function createSession(base) {
 	const linkToken = ref("");
 	const ready = ref(false);
@@ -1813,30 +1840,12 @@ function createSession(base) {
 		scoreRequests.add(task);
 		return task.finally(() => scoreRequests.delete(task));
 	}
-	async function request(path, data, method = data ? "POST" : "GET", signal) {
-		const response = await fetch(base + path, {
-			method,
-			credentials: "include",
-			cache: "no-store",
-			redirect: "error",
-			headers: {
-				"X-Gora-Client": "web",
-				...data ? { "Content-Type": "application/json" } : {}
-			},
-			body: data ? JSON.stringify(data) : void 0,
-			signal: signal ?? AbortSignal.timeout(15e3)
-		});
-		const result = await response.json().catch(() => null);
-		if (!response.ok || !result) {
-			const code = typeof result?.message === "string" ? result.message : "";
-			if (response.status === 401 && code !== "INVALID_CREDENTIALS" && account.value) {
-				notice.value = "Сеанс завершён. Войди снова.";
-				setAccount(null);
-			}
-			throw new ApiError(response.status, code);
+	const request = createApi(base, () => {
+		if (account.value) {
+			notice.value = "Сеанс завершён. Войди снова.";
+			setAccount(null);
 		}
-		return result;
-	}
+	});
 	function setAccount(value) {
 		epoch++;
 		account.value = value;
@@ -1907,7 +1916,8 @@ var virtual_nuxt__23build_2Fplugins_server_default = [
 	plugin,
 	virtual_nuxt__23build_2Fcomponents_plugin_default,
 	/* @__PURE__ */ defineNuxtPlugin((nuxt) => {
-		const session = createSession((/* @__PURE__ */ useRuntimeConfig()).public.apiOrigin);
+		const { apiOrigin, adminOrigin } = (/* @__PURE__ */ useRuntimeConfig()).public;
+		const session = createSession(apiOrigin);
 		useRouter();
 		const { account, linkToken, ready } = session;
 		return { provide: { session } };
@@ -1990,9 +2000,8 @@ function resolveLayoutName(route, name) {
 }
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
-	admin: defineAsyncComponent(() => import('../build/admin-BjPvHh_m.mjs').then((m) => m.default || m)),
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-C9Fhteit.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-BsIkxB5G.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2418,5 +2427,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch as $, ApiError as A, isUntrustedError as B, ClientOnly as C, defineNuxtRouteMiddleware as D, nuxt_layout_default as E, entry as F, useRoute as a, useRouter as b, createError as c, useRuntimeConfig as d, errorText as e, useSeoMeta as f, details as g, achievementIcon as h, useFavorites as i, encodeRoutePath as j, isAbsoluteHref as k, hashMode as l, useNuxtApp as m, navigateTo as n, isRootedPath as o, parseQuery as p, nuxtLinkDefaults as q, resolveRouteObject as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useSession as u, vforBound as v, fetchDefaults as w, prodReporters as x, docsBase as y, asyncDataDefaults as z };
+export { $fetch as $, ApiError as A, isUntrustedError as B, ClientOnly as C, defineNuxtRouteMiddleware as D, nuxt_layout_default as E, entry as F, useRuntimeConfig as a, useSeoMeta as b, createError as c, useRouter as d, details as e, useSession as f, errorText as g, achievementIcon as h, useFavorites as i, encodeRoutePath as j, isAbsoluteHref as k, hashMode as l, useNuxtApp as m, navigateTo as n, isRootedPath as o, parseQuery as p, nuxtLinkDefaults as q, resolveRouteObject as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useRoute as u, vforBound as v, fetchDefaults as w, prodReporters as x, docsBase as y, asyncDataDefaults as z };
 //# sourceMappingURL=entry.mjs.map
