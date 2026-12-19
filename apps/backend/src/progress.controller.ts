@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post } from '@nestjs/common';
+import type { DuelCompletion } from '@gora/shared';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   ArrayMaxSize,
@@ -35,6 +45,18 @@ class QuizDto {
   @Min(0, { each: true })
   @Max(2, { each: true })
   answers!: number[];
+}
+// Edition 1: power-of-two brackets and the full pool for each category.
+const duelSizes: Record<DuelCompletion['category'], number[]> = {
+  all: [4, 8, 16, 32, 64, 128, 250],
+  movies: [4, 8, 16, 32, 64, 128, 235],
+  cartoons: [4, 8, 15],
+};
+class DuelDto implements DuelCompletion {
+  @IsIn(Object.keys(duelSizes)) category!: DuelCompletion['category'];
+  @IsInt() size!: number;
+  @IsInt() @Min(0) @Max(0xffffffff) seed!: number;
+  @Matches(/^[01]{3,249}$/) picks!: string;
 }
 class MixDto {
   @IsArray()
@@ -84,6 +106,22 @@ export class ProgressController {
     return this.save(session.user.id, 'hero', dto.hero, accuracy(heroes[dto.hero], dto.mix));
   }
 
+  @Post('duel')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 30 } })
+  duel(@Current() session: Session, @Body() dto: DuelDto) {
+    const { category, size, seed, picks } = dto;
+    if (!duelSizes[category].includes(size) || picks.length !== size - 1)
+      throw new BadRequestException('INVALID_DUEL');
+    // A knockout tournament needs exactly one elimination per entrant except the winner.
+    // Keep the draw identity, not the player's preferences or the share link.
+    return this.summary(session.user.id, {
+      activity: 'duel',
+      item: [category, size, seed].join(':'),
+      score: size,
+    });
+  }
+
   @Post('color')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 30 } })
@@ -106,13 +144,18 @@ export class ProgressController {
     result?: { activity: string; item: string; score: number },
   ) {
     return this.db.tx(async (client) => {
-      if (result)
+      if (result) {
+        const conflict =
+          result.activity === 'duel'
+            ? 'ON CONFLICT DO NOTHING'
+            : `ON CONFLICT (user_id,played_on,activity,item) DO UPDATE SET best=excluded.best
+             WHERE activity_results.best < excluded.best`;
         await client.query(
           `INSERT INTO activity_results(user_id,activity,item,best) VALUES ($1,$2,$3,$4)
-       ON CONFLICT (user_id,played_on,activity,item) DO UPDATE SET best=excluded.best
-       WHERE activity_results.best < excluded.best`,
+           ${conflict}`,
           [userId, result.activity, result.item, result.score],
         );
+      }
       const summary = await recordMilestones(client, userId);
       if (!summary) throw new NotFoundException();
       return { ...summary, notifications: await inbox(client, userId, summary) };

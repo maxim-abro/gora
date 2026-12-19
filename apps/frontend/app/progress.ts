@@ -1,3 +1,4 @@
+import type { DuelCompletion } from '@gora/shared'
 import { computed, shallowRef, ref, watch, type Ref } from 'vue'
 import type { Profile } from './account'
 import { describeNotice, type InboxItem, type Notice } from './notifications'
@@ -27,6 +28,7 @@ export interface Progress {
 type PrivateProgress = Progress & { notifications: Notice[] }
 
 export type Completion =
+  | ({ type: 'duel' } & DuelCompletion)
   | { type: 'hero'; hero: string; mix: number[] }
   | { type: 'color'; goal: number[]; mix: number[] }
   | { type: 'quiz'; mode: 'raid' | 'cinema'; answers: number[] }
@@ -79,7 +81,7 @@ export function createProgress(
           xp: before ? after.xp - before.xp : undefined,
           level: before && after.level > before.level ? after.level : undefined,
           badges: before ? after.achievements.filter(a => a.unlocked && !collected.has(a.id)).map(a => a.title) : [],
-          daily: !!type,
+          daily: !!type && type !== 'duel',
         }
       } catch {
         if (current === generation) progressFailed.value = true

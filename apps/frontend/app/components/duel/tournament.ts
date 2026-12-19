@@ -1,3 +1,4 @@
+import type { DuelCompletion } from '@gora/shared'
 import { films } from './films.ts'
 
 const animated = (film: Film) => film.genre === 'мультфильм' || film.genre === 'аниме'
@@ -17,7 +18,7 @@ export const sizes = (category: Category) => {
 
 // Version both the list order and shuffle so links never silently produce another draw.
 const edition = '1'
-export type Tournament = { category: Category; size: number; seed: number; picks: string }
+export type Tournament = DuelCompletion
 export function encode(game: Tournament) {
   return [edition, game.category, game.size, game.seed.toString(36), game.picks].join('-')
 }

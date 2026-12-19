@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Check, Copy, ExternalLink, ListTree, Shuffle, Trophy, Undo2 } from '@lucide/vue'
+import type { Reward } from '~/progress'
 import DuelPoster from './DuelPoster.vue'
 import { encode, type Film, type Tournament } from './tournament'
 
@@ -7,6 +8,7 @@ const props = defineProps<{
   game: Tournament
   winner: Film
   shared: boolean
+  reward?: Reward
   path: { round: string; loser: Film }[]
 }>()
 defineEmits<{ replay: []; setup: []; undo: []; grid: [] }>()
@@ -37,6 +39,7 @@ async function copy() {
         </a>
       </div>
     </div>
+    <GameReward v-if="!shared" :reward="reward" class="mb-4 justify-center" />
     <div class="flex flex-wrap justify-center gap-2">
       <button class="btn primary" @click="$emit('replay')"><Shuffle :size="17" />Сыграть с теми же парами</button>
       <button class="btn secondary" @click="copy">

@@ -1000,9 +1000,10 @@ test('progress is private, validates submissions and daily retries only improve 
   assert.deepEqual(await request(), later);
 });
 
-test('a vote, start, board, hero and shade each add XP once and combine across projects', async () => {
+test('XP combines across all games and quizzes and preserves a prior explorer award', async (t) => {
   const ip = '192.0.2.181';
   const { request, id, accessToken } = await playerForProgress('gamer@example.org', ip);
+  t.after(() => db.pool.query('DELETE FROM users WHERE id=$1', [id]));
   assert.equal((await request()).xp, 0);
   const vote = { browserId: randomUUID(), questionId: 'limbs', optionId: 'arms' };
   await api('/choices/vote', vote, 200, accessToken, ip);
@@ -1042,10 +1043,121 @@ test('a vote, start, board, hero and shade each add XP once and combine across p
   assert.equal(ten.xp, start.xp + 45 + 25);
   assert.deepEqual(await request('/color', { ...shade, goal: [0, 0, 22] }), ten);
   await request('/quiz', { mode: 'cinema', answers: [0, 0, 0] });
-  const all = await request('/quiz', { mode: 'raid', answers: [0, 0, 0] });
+  const seven = await request('/quiz', { mode: 'raid', answers: [0, 0, 0] });
+  assert.ok(!earned(seven).includes('explorer'));
+  assert.equal(seven.achievements.find((a) => a.id === 'explorer').value, 7);
+  const all = await request('/duel', { category: 'movies', size: 4, seed: 1, picks: '110' });
+  assert.equal(all.xp, seven.xp + 25 + 15 + 75);
   assert.ok(earned(all).includes('explorer'));
   assert.equal(all.xp, all.sources.reduce((n, s) => n + s.xp * s.count, 0) + all.bonus);
   assert.deepEqual(await request(), all);
+  const {
+    rows: [player],
+  } = await db.pool.query('SELECT public_id FROM users WHERE id=$1', [id]);
+  const { top } = await api('/progress/leaderboard', null, 200);
+  assert.equal(top.find((p) => p.publicId === player.public_id).xp, all.xp);
+
+  const questions = (await catalog()).filter((q) => q.id !== vote.questionId).slice(0, 19);
+  for (const q of questions) {
+    await api(
+      '/choices/vote',
+      {
+        browserId: vote.browserId,
+        questionId: q.id,
+        optionId: q.options[0].id,
+        version: q.version,
+      },
+      200,
+      accessToken,
+      ip,
+    );
+  }
+  const voted = await request();
+  assert.equal(voted.xp, all.xp + 19 * 5 + 25 + 50);
+  assert.ok(['choice', 'decisive'].every((name) => earned(voted).includes(name)));
+
+  // A player who earned the old seven-project bonus must not lose it or earn it twice.
+  await db.pool.query("DELETE FROM activity_results WHERE user_id=$1 AND activity='duel'", [id]);
+  const legacy = await request();
+  assert.ok(earned(legacy).includes('explorer'));
+  assert.equal(legacy.xp, voted.xp - 25 - 15);
+  assert.equal(
+    (await request('/duel', { category: 'all', size: 4, seed: 2, picks: '000' })).xp,
+    voted.xp,
+  );
+});
+
+test('a completed duel earns daily XP, unique badges and public stats, never crediting a draw twice', async () => {
+  const { request, id } = await playerForProgress('duel@example.org', '192.0.2.208');
+  const draw = { category: 'all', size: 4, seed: 0, picks: '101' };
+  const finish = (changes = {}, status = 200) => request('/duel', { ...draw, ...changes }, status);
+  await api('/progress/duel', draw, 401);
+  for (const invalid of [
+    { picks: '' },
+    { picks: '01' },
+    { picks: '012' },
+    { picks: '0101' },
+    { picks: 101 },
+    { category: 'unknown' },
+    { seed: -1 },
+    { seed: 2 ** 32 },
+    { size: 5, picks: '0101' },
+    { category: 'cartoons', size: 16, picks: '1'.repeat(15) },
+    { xp: 500 },
+  ])
+    await finish(invalid, 400);
+  assert.equal((await request()).xp, 0);
+  const [first, simultaneous] = await Promise.all([finish(), finish({ picks: '100' })]);
+  assert.deepEqual(first, simultaneous);
+  assert.equal(first.xp, 25 + 15 + 15);
+  assert.deepEqual(earned(first), ['first', 'duel']);
+  assert.equal(first.notifications.filter((n) => n.id === 'duel' && !n.read).length, 1);
+  assert.deepEqual(await finish(), first);
+  assert.equal((await finish({ seed: 1 })).xp, first.xp);
+  const full = await finish({ size: 250, picks: '1'.repeat(249) });
+  assert.equal(full.xp, first.xp + 50);
+  assert.ok(earned(full).includes('marathon'));
+  assert.deepEqual(await finish({ size: 250, picks: '0'.repeat(249) }), full);
+  const movies = await finish({ category: 'movies', size: 235, picks: '0'.repeat(234) });
+  assert.equal(movies.xp, full.xp + 25);
+  const all = await finish({ category: 'cartoons', size: 15, picks: '0'.repeat(14) });
+  assert.equal(all.xp, movies.xp + 25 + 30);
+  assert.ok(earned(all).includes('festival'));
+  assert.equal(all.notifications.filter((n) => n.kind === 'level').length, 1);
+  const {
+    rows: [player],
+  } = await db.pool.query('SELECT public_id FROM users WHERE id=$1', [id]);
+  const profile = await api('/progress/players/' + player.public_id, null, 200);
+  assert.equal(profile.stats.duels, 5);
+  assert.equal(profile.stats.largestDuel, 250);
+  assert.equal(profile.progress.xp, all.xp);
+  assert.doesNotMatch(JSON.stringify(profile), /seed|picks|notifications/);
+  await db.pool.query('UPDATE activity_results SET played_on=played_on-1 WHERE user_id=$1', [id]);
+  assert.deepEqual(await finish({ picks: '001' }), all);
+  const tomorrow = await finish({ seed: 0xffffffff });
+  assert.equal(tomorrow.xp, all.xp + 25);
+  assert.equal(tomorrow.bonus, all.bonus);
+});
+
+test('every game and quiz has its own achievement and every selectable duel size is accepted', async () => {
+  const { projects } = await import('../../frontend/shared/projects.ts');
+  const { categories, sizes } = await import('../../frontend/app/components/duel/tournament.ts');
+  const { request } = await playerForProgress('catalog@example.org', '192.0.2.209');
+  const { achievements } = await request();
+  for (const project of projects.filter((p) => ['games', 'tests'].includes(p.section))) {
+    assert.ok(
+      achievements.some((a) => a.project === project.id && a.bonus > 0),
+      project.title,
+    );
+  }
+  for (const category of categories) {
+    for (const size of sizes(category)) {
+      await request('/duel', { category, size, seed: 42, picks: '0'.repeat(size - 1) });
+    }
+  }
+  const all = await request();
+  assert.equal(all.xp, 3 * 25 + all.bonus);
+  assert.deepEqual(earned(all), ['first', 'duel', 'festival', 'marathon']);
 });
 
 test('XP ranking has ten stable places, shared ranks, verified active players and no login fields', async () => {

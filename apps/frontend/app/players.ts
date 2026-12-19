@@ -22,6 +22,8 @@ export interface PlayerProfile extends PublicPlayer {
     bestTime: number | null
     quizzes: number
     tests: number
+    duels: number
+    largestDuel: number
     portraits: number
     heroes: number
     heroAccuracy: number | null

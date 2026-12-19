@@ -7,7 +7,7 @@ import DuelPoster from './DuelPoster.vue'
 import DuelResult from './DuelResult.vue'
 
 const { category, size, options, game, saved, shared, failure, table, picked, root, path, showGrid,
-  configure, setup, start, choose, undo } = useDuel()
+  configure, setup, start, choose, undo, reward } = useDuel()
 
 function duels(n: number) {
   if (n % 100 >= 11 && n % 100 <= 14) return 'дуэлей'
@@ -59,10 +59,14 @@ function duels(n: number) {
       <button class="btn primary mt-6 w-full" @click="start()">
         Начать турнир · {{ size - 1 }} {{ duels(size - 1) }} <ArrowRight :size="19" />
       </button>
+      <p class="mt-3 text-center text-sm text-muted">
+        <strong class="text-accent">+25 XP</strong> за первый новый турнир дня в каждой подборке.
+        Доиграй до финала и выбери победителя.
+      </p>
       <p class="mt-3 text-center text-xs text-muted">Постеры предоставлены через <a href="https://www.stremio.com/" target="_blank" rel="noopener noreferrer" class="underline">MetaHub · Stremio</a></p>
     </template>
     <DuelBracket v-else-if="showGrid" :rounds="table.rounds" :current="game.picks.length" @close="showGrid = false" />
-    <DuelResult v-else-if="table.champion" :game="game" :winner="table.champion" :shared="shared" :path="path"
+    <DuelResult v-else-if="table.champion" :game="game" :winner="table.champion" :shared="shared" :path="path" :reward="reward"
       @setup="setup" @undo="undo" @grid="showGrid = true" @replay="start(game)" />
     <section v-else class="match">
       <div class="status" aria-live="polite" aria-atomic="true">

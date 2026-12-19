@@ -25,6 +25,11 @@ export type Stats = {
   tests: number;
   perfect: number;
   raids: number;
+  duels: number;
+  duelCredits: number;
+  duelCategories: number;
+  largestDuel: number;
+  earnedExplorer: boolean;
   portraits: number;
   heroes: number;
   accurate: number;
@@ -49,9 +54,16 @@ export function progress(s: Stats) {
     { label: 'Оттенок в «Колбе RGB»', count: s.colors, xp: 5 },
     { label: 'Успешный старт Ф1', count: s.starts, xp: 5 },
     { label: 'Победа в «Пиксельной памяти»', count: s.wins, xp: 30 },
+    {
+      label: 'Первый новый турнир дня в каждой подборке «Кинодуэли»',
+      count: s.duelCredits,
+      xp: 25,
+    },
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
   ];
-  const games = [s.votes, s.portraits, s.colors, s.starts, s.wins].filter(Boolean).length;
+  const games = [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels].filter(Boolean).length;
+  // Keep the bonus earned under the original five-game requirement.
+  const legacyExplorer = s.earnedExplorer && !s.duels;
   const badge = (
     id: string,
     title: string,
@@ -115,6 +127,25 @@ export function progress(s: Stats) {
       25,
     ),
     badge('raid', 'Готов к рейду', 'Узнай свою роль в рейде.', 'raid', s.raids),
+    badge('duel', 'Киножюри', 'Выбери победителя в «Кинодуэли».', 'duel', s.duels),
+    badge(
+      'festival',
+      'Кинофестиваль',
+      'Заверши «Кинодуэль» во всех трёх подборках.',
+      'duel',
+      s.duelCategories,
+      3,
+      30,
+    ),
+    badge(
+      'marathon',
+      'Киномарафон',
+      'Определи победителя среди всех 250 участников «Кинодуэли» за один турнир.',
+      'duel',
+      Number(s.largestDuel === 250),
+      1,
+      50,
+    ),
     badge('tests', 'Любознательный', 'Пройди оба теста.', 'tests', s.tests, 2, 25),
     badge(
       'heroes',
@@ -167,10 +198,12 @@ export function progress(s: Stats) {
     badge(
       'explorer',
       'Вся лаборатория',
-      'Сыграй во все пять мини-игр и пройди оба теста.',
+      legacyExplorer
+        ? 'Достижение открыто по прежним правилам за пять мини-игр и оба теста.'
+        : 'Сыграй во все шесть мини-игр и пройди оба теста.',
       'games',
       games + s.tests,
-      7,
+      legacyExplorer ? 7 : 8,
       75,
     ),
   ];

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, BookOpen, Check, Copy, Flag, FlaskConical, Layers, MessagesSquare, Palette } from '@lucide/vue'
+import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, MessagesSquare, Palette } from '@lucide/vue'
 import { playerName, playerPath, type PlayerProfile } from '~/players'
 import { origin } from '#shared/site'
 import { memoryTime, moveUnit } from '~/composables/useMemory'
@@ -31,6 +31,8 @@ const results = [
   { label: 'Сложные выборы', icon: MessagesSquare, value: 'Ответов — ' + stats.votes, note: 'Одобренных вопросов — ' + stats.published },
   { label: 'Угадай цвет', icon: Palette, value: accuracy(stats.heroAccuracy), note: 'Разных персонажей — ' + stats.heroes },
   { label: 'Колба RGB', icon: FlaskConical, value: accuracy(stats.colorAccuracy), note: 'Зачтённых оттенков — ' + stats.colors },
+  { label: 'Кинодуэль', icon: Film, value: 'Турниров — ' + (stats.duels ?? 0),
+    note: 'Участников в крупнейшем турнире — ' + (stats.largestDuel || '—') },
   { label: 'Тесты', icon: BookOpen, value: 'Пройдено — ' + stats.tests, note: 'Прохождений с XP — ' + stats.quizzes },
 ]
 const copied = ref(false)

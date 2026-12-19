@@ -3,6 +3,7 @@ import { bracket, decode, draw, encode, sizes, type Category, type Tournament } 
 
 export function useDuel() {
   const { account, ready } = useSession()
+  const { reward, record, clearReward } = useGameReward()
   const route = useRoute()
   const router = useRouter()
   const category = ref<Category>('all')
@@ -46,6 +47,11 @@ export function useDuel() {
     }
   }
 
+  // Only submit a player's own final pick. Opening a save or a shared link is read-only.
+  function recordFinal(next: Tournament) {
+    if (next.picks.length === next.size - 1) void record({ type: 'duel', ...next })
+  }
+
   watch(storageKey, (key, previous) => {
     if (!key) return
     if (previous && !shared.value) setup()
@@ -55,6 +61,7 @@ export function useDuel() {
     if (!previous && saved.value && !shared.value) {
       if (canReplace(stored)) {
         persist(saved.value)
+        recordFinal(saved.value)
         return
       }
       setup()
@@ -70,6 +77,7 @@ export function useDuel() {
 
   function setup() {
     clearTimeout(timer)
+    clearReward()
     picked.value = undefined
     showGrid.value = false
     if (game.value) configure(game.value.category, game.value.size)
@@ -79,6 +87,7 @@ export function useDuel() {
 
   function start(sameDraw?: Tournament) {
     if (!canReplace(saved.value)) return
+    clearReward()
     exitShared()
     const seed = sameDraw?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]
     save({ category: sameDraw?.category ?? category.value, size: sameDraw?.size ?? size.value, seed, picks: '' })
@@ -86,10 +95,11 @@ export function useDuel() {
 
   function choose(side: 0 | 1) {
     const current = game.value
-    if (!current || !table.value?.pair.length || picked.value !== undefined) return
+    if (!current || shared.value || !table.value?.pair.length || picked.value !== undefined) return
     picked.value = side
     const next = { ...current, picks: current.picks + side }
     persist(next)
+    if (ready.value) recordFinal(next)
     for (const film of bracket(draw(next), next.picks).pair) {
       new Image().src = '/posters/' + film.id
     }
@@ -101,6 +111,7 @@ export function useDuel() {
 
   function undo() {
     if (!game.value?.picks || shared.value || picked.value !== undefined) return
+    clearReward()
     save({ ...game.value, picks: game.value.picks.slice(0, -1) })
   }
 
@@ -135,5 +146,5 @@ export function useDuel() {
   })
 
   return { category, size, options, game, saved, shared, failure, table, picked, root, path, showGrid,
-    configure, setup, start, choose, undo }
+    configure, setup, start, choose, undo, reward }
 }
