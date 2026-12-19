@@ -31,6 +31,8 @@ http=(curl -fsS --noproxy '*' --resolve gora.digital:80:127.0.0.1)
 https=(curl -fsS --noproxy '*' --resolve gora.digital:443:127.0.0.1)
 test "$("${http[@]}" http://gora.digital/.well-known/acme-challenge/check)" = ok
 test "$("${http[@]}" -o /dev/null -w '%{redirect_url}' http://gora.digital/)" = 'https://gora.digital/'
+test "$("${https[@]}" --http2 -o /dev/null -w '%{http_version}' https://gora.digital/)" = 2
+test "$("${https[@]}" --http1.1 -o /dev/null -w '%{http_version}' https://gora.digital/)" = 1.1
 "${https[@]}" https://gora.digital/sitemap.xml | grep 'games/choices'
 file=$(find apps/frontend/.output/public/_nuxt -name '*.js' -print -quit)
 "${https[@]}" "https://gora.digital/${file#apps/frontend/.output/public/}" | cmp - "$file"

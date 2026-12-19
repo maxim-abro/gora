@@ -132,6 +132,7 @@ HTTP
     listen_port '443 ssl'
     cat <<'TLS'
     server_name gora.digital;
+    http2 on;
     ssl_certificate /etc/letsencrypt/live/gora.digital/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/gora.digital/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
