@@ -1,7 +1,7 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-C7YJ3QYA.mjs';
 import { u as useRoute, d as useRouter, c as createError, e as details, C as ClientOnly } from '../virtual/entry.mjs';
 import { a as projects, s as sections, i as isAdult } from '../_/site.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, y as withCtx, x as ssrInterpolate, u as unref, U as createTextVNode, $ as toDisplayString, V as ssrRenderAttr, g as ssrRenderComponent, E as computed, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, y as withCtx, x as ssrInterpolate, u as unref, U as createTextVNode, _ as toDisplayString, V as ssrRenderAttr, g as ssrRenderComponent, E as computed, R as useSSRContext } from '../_/vue.mjs';
 
 // app/components/ProjectDetails.vue?vue&type=script&setup=true&lang.ts
 var ProjectDetails_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
