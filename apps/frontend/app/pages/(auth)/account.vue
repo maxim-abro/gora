@@ -12,9 +12,7 @@ definePageMeta({
   scrollToTop: to => !to.query.achievement && !to.query.level,
 })
 const { account, api, setAccount, restore, progress, progressFailed, syncProgress } = useSession()
-const { record, reward, clearReward } = useGameReward()
 const avatarError = ref(false)
-const downloaded = computed(() => progress.value?.achievements.some(a => a.id === 'avatar' && a.unlocked))
 function saveAvatar() {
   if (!account.value) return
   avatarError.value = false
@@ -22,13 +20,9 @@ function saveAvatar() {
     downloadAvatar(account.value.publicId)
   } catch {
     avatarError.value = true
-    return
-  }
-  if (downloaded.value) clearReward()
-  else if (reward.value?.state !== 'saving') {
-    void record({ type: 'avatar', action: 'download' })
   }
 }
+
 const editing = ref(false)
 const pending = ref(false)
 const error = ref('')
@@ -110,7 +104,6 @@ watch(() => account.value?.id, () => { editing.value = false })
           </div>
         </div>
         <p v-if="avatarError" role="alert" class="auth-error mb-5">Не удалось создать PNG. Попробуй ещё раз.</p>
-        <GameReward v-else-if="reward" class="mb-5" :reward="reward" />
         <form v-if="editing" class="mb-7 grid gap-4" @submit.prevent="save" @keydown.esc="editing = false">
           <AuthNickname v-model="nickname" ref="field" editing />
           <p v-if="error" class="auth-error" role="alert">{{ error }}</p>

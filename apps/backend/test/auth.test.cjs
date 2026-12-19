@@ -1552,27 +1552,36 @@ test('racer stays at 9/10 on a false start, an invalid finish and a superseded s
   assert.deepEqual(peer.events, ['changed']);
 });
 
-test('avatar export rewards its owner once, including concurrent requests and read notices', async () => {
+test('legacy avatar exports never change XP, achievements or the inbox', async () => {
   const player = await playerForProgress('avatar@example.org', '192.0.2.217');
   const body = { action: 'download' };
   await api('/progress/avatar', body, 401);
   await player.request('/avatar', { ...body, userId: randomUUID() }, 400);
   await player.request('/avatar', { action: 'view' }, 400);
-  assert.equal((await player.request()).xp, 0);
+
+  const before = await player.request();
+  assert.equal(before.xp, 0);
+  assert.ok(!before.achievements.some((a) => a.id === 'avatar'));
+  assert.ok(!before.sources.some((source) => source.label.includes('аватара')));
   const download = () => player.request('/avatar', body);
-  const [first, concurrent] = await Promise.all([download(), download()]);
-  assert.deepEqual(first, concurrent);
-  assert.deepEqual(earned(first), ['avatar']);
-  assert.equal(first.xp, 5 + 15);
-  assert.equal(first.bonus, 15);
-  assert.deepEqual(
-    first.notifications.map((n) => n.id),
-    ['avatar'],
+  const responses = await Promise.all([download(), download()]);
+  assert.deepEqual(responses, [before, before]);
+  const notices = await db.pool.query(
+    'SELECT 1 FROM achievement_notifications WHERE user_id=$1',
+    [player.id],
   );
-  await player.request('/notifications/read', { ids: ['avatar'] });
-  const again = await download();
-  assert.equal(again.xp, first.xp);
-  assert.equal(again.notifications.length, 1);
-  assert.equal(again.notifications[0].read, true);
-  assert.deepEqual(await player.request(), again);
+  assert.equal(notices.rowCount, 0);
+
+  // The retired award may already have an unread row in an older database.
+  await db.pool.query(
+    "INSERT INTO achievement_notifications(user_id,achievement_id) VALUES ($1,'avatar')",
+    [player.id],
+  );
+  assert.deepEqual(await player.request(), before);
+  assert.deepEqual(await player.request('/notifications/unread'), { ids: [] });
+  const quiz = await player.request('/quiz', { mode: 'raid', answers: [0, 0, 0] });
+  assert.deepEqual(earned(quiz), ['first', 'raid']);
+  assert.equal(quiz.xp, 25 + 15 + 15);
+  assert.deepEqual(await download(), quiz);
+  assert.deepEqual((await player.request('/notifications/unread')).ids.sort(), ['first', 'raid']);
 });

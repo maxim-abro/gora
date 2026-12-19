@@ -28,7 +28,6 @@ export interface Progress {
 type PrivateProgress = Progress & { notifications: Notice[] }
 
 export type Completion =
-  | { type: 'avatar'; action: 'download' }
   | ({ type: 'duel' } & DuelCompletion)
   | { type: 'hero'; hero: string; mix: number[] }
   | { type: 'color'; goal: number[]; mix: number[] }

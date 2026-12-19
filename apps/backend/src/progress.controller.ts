@@ -93,11 +93,12 @@ export class ProgressController {
     return this.summary(session.user.id);
   }
 
+  // Old tabs still report PNG exports. Return normal progress without recording a download.
   @Post('avatar')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 10 } })
   avatar(@Current() session: Session, @Body() _body: AvatarDto) {
-    return this.summary(session.user.id, 'avatar');
+    return this.get(session);
   }
 
   @Post('quiz')
@@ -151,10 +152,10 @@ export class ProgressController {
 
   private async summary(
     userId: string,
-    result?: 'avatar' | { activity: string; item: string; score: number },
+    result?: { activity: string; item: string; score: number },
   ) {
     return this.db.tx(async (client) => {
-      if (result && result !== 'avatar') {
+      if (result) {
         const conflict =
           result.activity === 'duel'
             ? 'ON CONFLICT DO NOTHING'
@@ -166,11 +167,7 @@ export class ProgressController {
           [userId, result.activity, result.item, result.score],
         );
       }
-      const summary = await recordMilestones(
-        client,
-        userId,
-        result === 'avatar' ? result : undefined,
-      );
+      const summary = await recordMilestones(client, userId);
       if (!summary) throw new NotFoundException();
       return { ...summary, notifications: await inbox(client, userId, summary) };
     });
@@ -180,7 +177,8 @@ export class ProgressController {
   @Get('notifications/unread')
   async unread(@Current() session: Session) {
     const { rows } = await this.db.pool.query<{ id: string }>(
-      `SELECT achievement_id AS id FROM achievement_notifications WHERE user_id=$1 AND read_at IS NULL
+      `SELECT achievement_id AS id FROM achievement_notifications
+       WHERE user_id=$1 AND read_at IS NULL AND achievement_id <> 'avatar'
        UNION ALL
        SELECT e.id FROM account_events e JOIN users u ON u.id=e.user_id
        WHERE e.user_id=$1 AND e.read_at IS NULL AND (e.kind <> 'suggested' OR u.role='admin')`,

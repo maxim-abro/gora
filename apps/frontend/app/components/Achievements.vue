@@ -28,7 +28,6 @@ onMounted(reveal)
 watch(selected, reveal, { flush: 'post' })
 
 function target(item: Achievement) {
-  if (item.project === 'account') return '/account'
   const project = projects.find(p => p.id === item.project)
   return project ? {
     path: projectPath(project),

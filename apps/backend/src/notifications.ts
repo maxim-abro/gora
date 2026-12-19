@@ -85,13 +85,11 @@ export async function markRead(client: PoolClient, userId: string, ids: string[]
 
 type Notification = { id: string; createdAt: Date | null; read: boolean };
 
-export async function recordMilestones(client: PoolClient, userId: string, unlock?: 'avatar') {
+export async function recordMilestones(client: PoolClient, userId: string) {
   // Serialize simultaneous XP changes for one player before computing thresholds.
   await client.query('SELECT pg_advisory_xact_lock(505, hashtext($1))', [userId]);
   const [player] = await playerStats(client, { userId });
   if (!player) return;
-  // The permanent, unique badge record is the receipt for this one-time action.
-  if (unlock === 'avatar') player.downloadedAvatar = true;
   const summary = progress(player);
   await persist(client, userId, summary);
   return summary;

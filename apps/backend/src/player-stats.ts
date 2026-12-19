@@ -74,8 +74,6 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(p.duel_categories,0) AS "duelCategories", coalesce(p.largest_duel,0) AS "largestDuel",
        EXISTS (SELECT 1 FROM achievement_notifications n
                WHERE n.user_id=u.id AND n.achievement_id='explorer') AS "earnedExplorer",
-       EXISTS (SELECT 1 FROM achievement_notifications n
-               WHERE n.user_id=u.id AND n.achievement_id='avatar') AS "downloadedAvatar",
        coalesce(p.portraits,0) AS portraits, coalesce(p.heroes,0) AS heroes,
        coalesce(p.hero_best>=900,false)::int AS accurate, p.hero_best::float8/10 AS "heroAccuracy",
        coalesce(c.colors,0) AS colors, coalesce(p.color_best>=950,false)::int AS precise,
