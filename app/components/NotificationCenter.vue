@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Bell, BellRing, CheckCheck, ChevronRight, X } from '@lucide/vue'
 import { useSession } from '~/account'
-import { achievementIcon } from '~/achievementIcons'
-import type { AchievementNotice } from '~/progress'
+import type { InboxItem } from '~/notifications'
 
 const open = defineModel<boolean>({ required: true })
 const route = useRoute()
@@ -42,7 +41,7 @@ watch(open, (shown, _, cleanup) => {
   })
 })
 
-async function read(item?: AchievementNotice) {
+async function read(item?: InboxItem) {
   if (pending.value) return
   const user = account.value?.id
   const ids = item ? (item.read ? [] : [item.id]) : unread.value.map(n => n.id)
@@ -52,10 +51,12 @@ async function read(item?: AchievementNotice) {
     await markRead(ids)
     if (!open.value || account.value?.id !== user || !item) return
     open.value = false
-    if (route.name === 'account' && route.query.achievement === item.id) {
-      await navigateTo('/account', { replace: true })
+    if (!item.target) return
+    const { path, query } = item.target
+    if (route.path === path && Object.entries(query).every(([k, v]) => route.query[k] === v)) {
+      await navigateTo(path, { replace: true })
     }
-    await navigateTo({ path: '/account', query: { achievement: item.id } })
+    await navigateTo({ path, query })
   } catch {
     error.value = 'Не удалось отметить уведомления. Попробуй ещё раз.'
   } finally {
@@ -70,7 +71,7 @@ async function read(item?: AchievementNotice) {
       :aria-label="unread.length ? 'Уведомления, непрочитанных ' + unread.length : 'Уведомления'"
       aria-controls="notification-panel" title="Уведомления" @click="open = !open">
       <component :is="unread.length ? BellRing : Bell" :size="21" />
-      <span v-if="unread.length" class="count">{{ unread.length }}</span>
+      <span v-if="unread.length" class="count">{{ unread.length > 99 ? '99+' : unread.length }}</span>
     </button>
     <section v-if="open" id="notification-panel" aria-labelledby="notification-title" class="panel">
       <div class="top">
@@ -85,19 +86,19 @@ async function read(item?: AchievementNotice) {
       <div v-else-if="!inbox.length" class="empty">
         <Bell :size="30" />
         <b>Уведомлений пока нет</b>
-        <p>Здесь появятся твои новые достижения.</p>
+        <p>Здесь появятся достижения, новые уровни и новости о твоих вопросах.</p>
       </div>
-      <ul v-if="inbox.length" aria-label="Полученные достижения">
+      <ul v-if="inbox.length" aria-label="История уведомлений">
         <li v-for="item in inbox" :key="item.id">
-          <button class="item" :class="{ unread: !item.read }" :aria-disabled="pending" @click="read(item)">
-            <span class="medal"><component :is="achievementIcon(item.id)" :size="21" /></span>
+          <button class="item" :class="[item.tone, { unread: !item.read }]" :disabled="!item.target" :aria-disabled="pending || !item.target" @click="read(item)">
+            <span class="medal"><component :is="item.icon" :size="21" /></span>
             <span class="copy">
-              <small>{{ item.read ? 'Достижение' : 'Новое достижение' }}</small>
-              <strong>{{ item.badge.title }} <span>+{{ item.badge.bonus }} XP</span></strong>
+              <small>{{ item.label }}</small>
+              <strong>{{ item.title }} <span v-if="item.bonus">+{{ item.bonus }} XP</span></strong>
               <time v-if="item.createdAt" :datetime="item.createdAt">{{ format.format(new Date(item.createdAt)) }}</time>
             </span>
             <i v-if="!item.read" aria-hidden="true"></i>
-            <ChevronRight v-else :size="16" />
+            <ChevronRight v-else-if="item.target" :size="16" />
           </button>
         </li>
       </ul>
@@ -132,18 +133,26 @@ h2 { font-size: 1.16rem; }
 .error { padding: .7rem 1.2rem; color: #ffaaa6; font-size: .85rem; }
 ul { overflow-y: auto; overscroll-behavior: contain; }
 li + li { border-top: 1px solid var(--color-line); }
-.item { width: 100%; padding: 1rem 1.15rem; display: grid; grid-template-columns: auto 1fr 1rem; gap: .9rem; align-items: center; text-align: left; color: #a8b0c0; }
+.item { width: 100%; padding: 1rem 1.15rem; display: grid; grid-template-columns: auto minmax(0, 1fr) 1rem; gap: .9rem; align-items: center; text-align: left; color: #a8b0c0; }
 .item.unread { background: linear-gradient(100deg,#1a2922,#131e21); }
-.item:hover { background: #202835; }
+.item:enabled:hover { background: #202835; }
 .item:focus-visible { outline-offset: -3px; }
 .medal { display: grid; place-items: center; width: 2.55rem; height: 2.55rem; border-radius: .85rem; background: #272d38; }
 .unread .medal { background: #ffd1741c; color: #ffd174; }
-.copy { display: grid; gap: .12rem; }
+.copy { display: grid; overflow-wrap: anywhere; gap: .12rem; }
 .copy small, time { font-size: .75rem; }
 time { margin-top: .15rem; }
 .copy strong { display: flex; align-items: center; flex-wrap: wrap; gap: .15rem .5rem; font-size: .94rem; color: #eceff6; }
 .copy strong span { font-size: .75rem; white-space: nowrap; color: #c1c9d6; }
 .unread strong span, .unread small { color: var(--color-accent); }
+.item:disabled { cursor: default; }
+.level { --tint: #b5a5ff; }
+.approved { --tint: var(--color-accent); }
+.suggested { --tint: #7dc7ff; }
+.rejected { --tint: #ff9b9b; }
+.item:not(.award).unread .medal { background: color-mix(in srgb, var(--tint) 12%, transparent); color: var(--tint); }
+.item:not(.award).unread small { color: var(--tint); }
+.item:not(.award):not(.level) strong { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
 .item i { width: .5rem; height: .5rem; border-radius: 50%; background: var(--color-accent); justify-self: center; }
 .actions { display: grid; border-top: 1px solid var(--color-line); }
 .actions > * { min-height: 3.1rem; display: flex; align-items: center; justify-content: center; gap: .45rem; font-size: .83rem; font-weight: 650; color: var(--color-muted); }

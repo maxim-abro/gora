@@ -3,12 +3,12 @@ import { Heart, Menu, SquareTerminal, X, UserRound, ShieldCheck } from '@lucide/
 import { useSession } from '~/account'
 import { useFavorites } from '~/favorites'
 
-const { account, progress } = useSession()
+const { account, progress, notificationsOpen } = useSession()
 const { favorites } = useFavorites()
 const route = useRoute()
 const menuOpen = ref(false)
 const aboutOpen = ref(false)
-const notificationsOpen = ref(false)
+onBeforeUnmount(() => { notificationsOpen.value = false })
 const navigation = [
   { path: '/', title: 'Главная' },
   { path: '/tests', title: 'Тесты' },

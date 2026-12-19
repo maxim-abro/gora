@@ -10,6 +10,7 @@ defineEmits<{ close: [] }>()
 const route = useRoute()
 const router = useRouter()
 const suggesting = ref(false)
+const highlight = ref<string>()
 const { reward, current, selected, choose, loadCatalog, loading, catalogError, empty, message, result, pending, submitVote, error, advance } = useChoices()
 const dialog = ref<HTMLDialogElement>()
 const { toastHost } = useSession()
@@ -32,6 +33,7 @@ function onKey(event: KeyboardEvent) {
 onMounted(() => {
   dialog.value?.showModal()
   if (route.query.suggest === '1') {
+    highlight.value = typeof route.query.question === 'string' ? route.query.question : undefined
     suggesting.value = true
     void router.replace({ path: route.path })
   }
@@ -148,7 +150,7 @@ watch(current, () => {
     </div>
     <div ref="toastHost" class="contents"></div>
   </dialog>
-  <QuestionDialog v-if="suggesting" action="suggest" @close="suggesting = false" />
+  <QuestionDialog v-if="suggesting" action="suggest" :highlight="highlight" @close="suggesting = false; highlight = undefined" />
 </template>
 
 <style scoped>

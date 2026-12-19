@@ -1,5 +1,6 @@
 import { computed, shallowRef, ref, watch, type Ref } from 'vue'
 import type { Profile } from './account'
+import { describeNotice, type InboxItem, type Notice } from './notifications'
 
 export interface Achievement {
   id: string
@@ -23,9 +24,7 @@ export interface Progress {
   achievements: Achievement[]
 }
 
-type Notice = { id: string; read: boolean; createdAt: string | null }
 type PrivateProgress = Progress & { notifications: Notice[] }
-export type AchievementNotice = Notice & { badge: Achievement }
 
 export type Completion =
   | { type: 'hero'; hero: string; mix: number[] }
@@ -43,15 +42,16 @@ export function createProgress(
   notifyTabs: () => void,
 ) {
   const progress = shallowRef<PrivateProgress>()
-  const inbox = computed<AchievementNotice[]>(() => {
+  const inbox = computed<InboxItem[]>(() => {
     const snapshot = progress.value
     if (!snapshot) return []
     const badges = new Map(snapshot.achievements.map(badge => [badge.id, badge]))
-    return snapshot.notifications.flatMap(item => {
-      const badge = badges.get(item.id)
-      return badge?.unlocked ? [{ ...item, badge }] : []
-    })
+    const admin = account.value?.role === 'admin'
+    return snapshot.notifications
+      .map(item => describeNotice(item, badges, admin))
+      .filter((item): item is InboxItem => !!item)
   })
+  const notificationsOpen = ref(false)
   const toastHost = shallowRef<HTMLElement>()
   const progressFailed = ref(false)
   let queue = Promise.resolve()
@@ -92,7 +92,10 @@ export function createProgress(
   async function markRead(ids: string[]) {
     if (!account.value || !ids.length) return
     const current = generation
-    await api('/progress/notifications/read', { ids })
+    for (let i = 0; i < ids.length; i += 100) {
+      if (current !== generation) return
+      await api('/progress/notifications/read', { ids: ids.slice(i, i + 100) })
+    }
     if (current !== generation || !progress.value) return
     const selected = new Set(ids)
     progress.value = {
@@ -102,14 +105,37 @@ export function createProgress(
     notifyTabs()
   }
 
+  // Other people can submit or moderate a question while this tab is open.
+  // Only reload game stats when the unread IDs actually changed.
+  if (import.meta.client) {
+    watch(() => account.value?.id, (id, _, cleanup) => {
+      if (!id) return
+      const timer = window.setInterval(async () => {
+        if (document.hidden || !navigator.onLine || account.value?.mustChangePassword) return
+        const snapshot = progress.value
+        if (!snapshot) return
+        try {
+          const { ids } = await api<{ ids: string[] }>('/progress/notifications/unread')
+          if (snapshot !== progress.value) return
+          const known = new Set(snapshot.notifications.filter(n => !n.read).map(n => n.id))
+          if (ids.length !== known.size || ids.some(key => !known.has(key))) await syncProgress()
+        } catch {
+          // A transient poll failure should not replace a working inbox with an error.
+        }
+      }, 30000)
+      cleanup(() => window.clearInterval(timer))
+    })
+  }
+
   watch(account, (user, previous) => {
     if (user?.id !== previous?.id) {
       generation++
       queue = Promise.resolve()
+      notificationsOpen.value = false
       progress.value = undefined
       progressFailed.value = false
     }
     if (user) void syncProgress()
   }, { flush: 'sync' })
-  return { progress, progressFailed, syncProgress, inbox, markRead, toastHost }
+  return { progress, progressFailed, syncProgress, inbox, markRead, toastHost, notificationsOpen }
 }

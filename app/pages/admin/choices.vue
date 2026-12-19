@@ -5,9 +5,12 @@ import { useSession, errorText } from '~/account'
 import { percentages, type Action, type AdminQuestion } from '~/components/choices/questions'
 import QuestionDialog from '~/components/choices/QuestionDialog.vue'
 
-definePageMeta({ layout: 'admin' })
+definePageMeta({ layout: 'admin', scrollToTop: to => !to.query.review })
 
-const { api } = useSession()
+const { api, syncProgress } = useSession()
+const route = useRoute()
+const router = useRouter()
+const highlight = ref('')
 
 const items = ref<AdminQuestion[]>([])
 const pending = ref(false)
@@ -43,11 +46,27 @@ async function load() {
       AbortSignal.any([request.signal, AbortSignal.timeout(15000)]))
     if (request.signal.aborted) return
     items.value = result.items
-    page.value = Math.min(page.value, totalPages.value)
+    const review = route.query.review
+    if (typeof review === 'string' && review) {
+      const index = queue.value.findIndex(q => q.id === review)
+      switchTab(true)
+      highlight.value = index >= 0 ? review : ''
+      feedback.value = index >= 0 ? '' : 'Этот вопрос уже проверен.'
+      page.value = index >= 0 ? Math.floor(index / limit) + 1 : 1
+      await router.replace({ path: route.path })
+      await nextTick()
+      const target = list.value?.parentElement?.querySelector<HTMLElement>('[data-highlight]') ?? list.value
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'center' })
+    } else {
+      page.value = Math.min(page.value, totalPages.value)
+    }
   } catch (e) { if (!request.signal.aborted) error.value = errorText(e) }
   finally { if (request === controller) loading.value = false }
 }
-void load()
+watch(() => route.query.review, (review, previous) => {
+  if (review || !previous) void load()
+}, { immediate: true })
 onUnmounted(() => controller?.abort())
 watch([pending, search], () => { page.value = 1; feedback.value = '' }, { flush: 'sync' })
 function switchTab(value: boolean) {
@@ -68,6 +87,7 @@ function saved() {
   if (!op) return
   if (op === 'create') { switchTab(false); page.value = 1 }
   if (op === 'edit') search.value = ''
+  if (op === 'approve' || op === 'reject') void syncProgress()
   feedback.value = { create:'Вопрос опубликован', edit:'Изменения сохранены', delete:'Вопрос удалён',
     approve:'Предложение одобрено и опубликовано', reject:'Предложение отклонено', suggest:'' }[op]
   void load()
@@ -85,7 +105,7 @@ function saved() {
         <button class="btn primary" @click="open('create')"><Plus :size="19"/>Добавить вопрос</button>
       </div>
     </div>
-    <div ref="list" class="filters">
+    <div ref="list" tabindex="-1" class="filters">
       <div class="tabs">
         <button :aria-pressed="!pending" @click="switchTab(false)">В игре <span>{{ published.length }}</span></button>
         <button :aria-pressed="pending" @click="switchTab(true)">Предложения <span :class="{'text-accent':queue.length}">{{ queue.length }}</span></button>
@@ -104,7 +124,7 @@ function saved() {
           <button v-if="search" class="btn secondary" @click="search = ''">Сбросить поиск</button>
         </template>
       </div>
-      <article v-for="q in visible" v-else :key="q.id">
+      <article v-for="q in visible" v-else :key="q.id" :data-highlight="q.id === highlight || undefined" tabindex="-1">
         <div class="pair">
           <div class="option red">
             <h2>{{ q.left }}</h2>
@@ -154,6 +174,7 @@ function saved() {
 .search input { color:white; width:100%; min-width:0; outline:none; }
 .search:focus-within { border-color:var(--color-accent); }
 article { padding:1.35rem 1.6rem; gap:clamp(1rem,4vw,4rem); }
+article[data-highlight] { box-shadow: inset 3px 0 var(--color-accent); background: #80ed450a; }
 article + article { border-top:1px solid var(--color-line); }
 .pair { display:grid; gap:.5rem; flex:1; min-width:0; overflow-wrap:anywhere; }
 .option { gap:.6rem; font-size:.95rem; }

@@ -4,11 +4,16 @@ import { Check, LoaderCircle, X } from '@lucide/vue'
 import { useSession, errorText } from '~/account'
 import type { Action, AdminQuestion, Suggestion } from './questions'
 
-const { account, api } = useSession()
+const { account, api, progress, toastHost } = useSession()
 
-const props = defineProps<{ action: Action; item?: AdminQuestion }>()
+const props = defineProps<{ action: Action; item?: AdminQuestion; highlight?: string }>()
 const emit = defineEmits<{ close: []; saved: [] }>()
 const dialog = ref<HTMLDialogElement>()
+const host = ref<HTMLElement>()
+const previousHost = toastHost.value
+onBeforeUnmount(() => {
+  if (toastHost.value === host.value) toastHost.value = previousHost?.isConnected ? previousHost : undefined
+})
 const busy = ref(false)
 const sent = ref(false)
 const issue = ref('')
@@ -22,7 +27,7 @@ const [heading, confirm, note] = {
   edit: ['Изменить вопрос', 'Сохранить', 'Голоса сохранятся за своими сторонами. Для другой пары создай новый вопрос.'],
   delete: ['Удалить вопрос?', 'Удалить', 'Вопрос исчезнет из игры и списка. Голоса останутся в базе.'],
   approve: ['Одобрить вопрос', 'Одобрить и опубликовать', 'Можно исправить формулировки перед публикацией.'],
-  reject: ['Отклонить вопрос?', 'Отклонить', 'Пара не попадёт в игру. Автор увидит статус в своих предложениях.'],
+  reject: ['Отклонить вопрос?', 'Отклонить', 'Пара не попадёт в игру. Автор получит уведомление об отклонении.'],
 }[props.action]
 const history = ref<Suggestion[]>([])
 const historyError = ref('')
@@ -36,12 +41,26 @@ async function loadMine() {
   historyError.value = ''
   try {
     const data = await api<{items: Suggestion[]}>('/choices/suggestions')
-    if (id === account.value?.id) history.value = data.items
+    if (id !== account.value?.id) return
+    history.value = data.items
+    if (!props.highlight || sent.value) return
+    // The personal list covers 30 submissions. An older decision is still in the inbox.
+    if (!data.items.some(q => q.id === props.highlight)) {
+      const entry = progress.value?.notifications.find(n =>
+        (n.kind === 'approved' || n.kind === 'rejected') && n.questionId === props.highlight)
+      if (entry?.kind === 'approved' || entry?.kind === 'rejected') {
+        history.value = [{ id: entry.questionId, left: entry.left, right: entry.right,
+          status: entry.status, createdAt: entry.createdAt ?? '' }, ...data.items]
+      }
+    }
+    await nextTick()
+    dialog.value?.querySelector('[data-highlight]')?.scrollIntoView({ block: 'center' })
   } catch (e) { historyError.value = errorText(e) }
 }
 
 onMounted(() => {
   dialog.value?.showModal()
+  toastHost.value = host.value
   void loadMine()
 })
 watch(() => account.value?.id, () => {
@@ -117,15 +136,16 @@ async function submit() {
         </div>
       </form>
       <p v-if="historyError" class="mt-4 text-sm text-red-300">{{ historyError }}</p>
-      <details v-if="suggesting && history.length" class="mt-6 border-t border-line pt-4" :open="sent">
+      <details v-if="suggesting && history.length" class="mt-6 border-t border-line pt-4" :open="sent || !!highlight">
         <summary class="cursor-pointer text-sm font-semibold">Мои предложения</summary>
-        <div v-for="q in history" :key="q.id" class="pair-summary mt-3">
+        <div v-for="q in history" :key="q.id" class="pair-summary mt-3" :data-highlight="q.id === highlight || undefined">
           <span :class="q.status === 'published' ? 'text-accent' : q.status === 'pending' ? 'text-amber-300' : 'text-muted'"
             class="mb-1 block text-xs font-semibold">{{ labels[q.status] }}</span>
           {{ q.left }} или {{ q.right }}
         </div>
       </details>
     </template>
+    <div ref="host" class="contents"></div>
   </dialog>
 </template>
 
@@ -140,6 +160,7 @@ label span { float:right; font-weight:500; font-size:.8rem; color:var(--color-mu
 textarea,.pair-summary { border:1px solid #333947; background:#0c1018; padding:.8rem 1rem; border-radius:.75rem; }
 textarea { margin-top:.45rem; width:100%; display:block; resize:vertical; font-weight:500; font-size:1rem; }
 textarea:focus { outline:none; border-color:var(--side); }
+.pair-summary[data-highlight] { border-color: var(--color-accent); background: #80ed4508; }
 .pair-summary { overflow-wrap:anywhere; font-size:.9rem; }
 button:disabled { opacity:.5; }
 @media(max-width:480px) { .btn { width:100%; font-size:.88rem; } form > div:last-child { flex-direction:column-reverse; } }

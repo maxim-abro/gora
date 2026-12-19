@@ -8,7 +8,7 @@ import { authPages } from '#shared/site'
 definePageMeta({
   layout: 'auth',
   // A notification focuses its card after mount. Keep Nuxt from scrolling back over it.
-  scrollToTop: to => !to.query.achievement,
+  scrollToTop: to => !to.query.achievement && !to.query.level,
 })
 const { account, api, setAccount, restore, progress, progressFailed, syncProgress } = useSession()
 const editing = ref(false)

@@ -4,10 +4,21 @@ import type { Progress } from '~/progress'
 
 const { progress } = defineProps<{ progress: Progress; publicView?: boolean }>()
 const percent = computed(() => (progress.xp - progress.floor) / (progress.next - progress.floor) * 100)
+
+const route = useRoute()
+const selected = computed(() => route.name === 'account' ? route.query.level : undefined)
+const panel = ref<HTMLElement>()
+function reveal() {
+  if (!selected.value) return
+  panel.value?.focus({ preventScroll: true })
+  panel.value?.scrollIntoView({ block: 'center' })
+}
+onMounted(reveal)
+watch(selected, reveal, { flush: 'post' })
 </script>
 
 <template>
-  <section class="level-panel" aria-labelledby="level-title">
+  <section ref="panel" :tabindex="selected ? -1 : undefined" :class="{ selected }" class="level-panel" aria-labelledby="level-title">
     <div class="flex items-center gap-4 sm:gap-5">
       <svg class="crest" viewBox="0 0 80 86" fill="none" aria-hidden="true">
         <path d="M40 2 77 22V64L40 84 3 64V22Z" fill="#152c27" stroke="#80ed45" stroke-width="2" />
@@ -50,6 +61,7 @@ const percent = computed(() => (progress.xp - progress.floor) / (progress.next -
 </template>
 
 <style scoped>
+.level-panel.selected { border-color: #b5a5ff; box-shadow: 0 0 0 3px #b5a5ff24; }
 .level-panel {
   padding: clamp(1.2rem, 2.5vw, 2rem);
   border-radius: 1.35rem;
