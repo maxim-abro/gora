@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
+import { nickStyle } from '~/cosmetics'
 import { Flag, RefreshCw, Trophy } from '@lucide/vue'
 import { playerPath } from '~/players'
 import { formatTime as format, type Standings } from '~/composables/useReaction'
@@ -48,8 +48,8 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
         <span class="pilot-name">
           <NuxtLink v-if="entry.publicId" class="profile-link" :to="playerPath(entry.publicId)"
             :title="'Профиль игрока · ' + (entry.nickname || guestName(entry))">
-            <PlayerAvatar class="ranking-avatar" :id="entry.avatarSeed ?? entry.publicId" />
-            <span class="truncate">{{ entry.nickname || guestName(entry) }}</span>
+            <StyledAvatar :frame="entry.outfit?.frame" class="ranking-avatar" :id="entry.avatarSeed ?? entry.publicId" />
+            <span class="truncate" :style="nickStyle(entry.outfit?.nickname)">{{ entry.nickname || guestName(entry) }}</span>
           </NuxtLink>
           <span v-else class="truncate">{{ entry.nickname || guestName(entry) }}</span>
           <small v-if="isMine(entry)">ты</small>

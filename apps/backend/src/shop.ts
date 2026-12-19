@@ -1,0 +1,153 @@
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import type {
+  CosmeticItem,
+  CosmeticSlot,
+  Inventory,
+  OpenPack,
+  PackTheme,
+  Rarity,
+  ShopCatalog,
+} from '@gora/shared';
+import { randomInt } from 'node:crypto';
+import type { Pool, PoolClient } from 'pg';
+import type { Session } from './auth.service';
+import { lockProgress, recordMilestones } from './notifications';
+import { playerStats } from './player-stats';
+import { progress } from './progress';
+import { accountWallet } from './wallet';
+
+export const themes: PackTheme[] = ['frost', 'neon', 'sun'];
+const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
+const price = 15;
+const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary: 1 };
+
+export async function catalog(db: Pool): Promise<ShopCatalog> {
+  const { rows } = await db.query<ShopCatalog['editions'][number]>(
+    'SELECT theme,slot,capacity,capacity-issued AS remaining FROM legendary_editions ORDER BY theme,slot',
+  );
+  return { price, chances, editions: rows };
+}
+
+export function rarityFor(roll: number): Rarity {
+  for (const [name, percent] of Object.entries(chances)) {
+    if (roll < percent) return name as Rarity;
+    roll -= percent;
+  }
+  throw new RangeError('Invalid rarity roll');
+}
+
+// The conditional UPDATE locks one edition, including its last serial number.
+// All purchases visit slots in the same order to avoid deadlocks across buyers.
+export async function draw(client: PoolClient, theme: PackTheme, slot: CosmeticSlot, roll: number) {
+  const rarity = rarityFor(roll);
+  if (rarity !== 'legendary') return { rarity, serial: null };
+  const { rows } = await client.query<{ issued: number }>(
+    `UPDATE legendary_editions SET issued=issued+1
+     WHERE theme=$1 AND slot=$2 AND issued<capacity RETURNING issued`,
+    [theme, slot],
+  );
+  return rows.length ? { rarity, serial: rows[0].issued } : { rarity: 'epic', serial: null };
+}
+
+type Action = OpenPack | { id: string; equipped: boolean };
+
+export async function inventory(
+  c: PoolClient,
+  session: Session,
+  action?: Action,
+): Promise<Inventory> {
+  const user = session.user.id;
+  if (session.user.temporary_until) throw new ForbiddenException('PASSWORD_CHANGE_REQUIRED');
+  await lockProgress(c, user);
+  if (action) {
+    const active = await c.query(
+      `SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id
+       WHERE u.id=$1 AND s.digest=$2 AND s.expires_at>now() AND u.temporary_until IS NULL
+       AND u.blocked_at IS NULL AND u.verified_at IS NOT NULL FOR NO KEY UPDATE OF u`,
+      [user, session.key],
+    );
+    if (!active.rowCount) throw new ForbiddenException();
+  }
+  const [player] = await playerStats(c, { userId: user });
+  if (!player) throw new NotFoundException();
+  let { balance } = await accountWallet(c, user, progress(player));
+  let opened = player.packs;
+  let order: string | undefined;
+  let changed = false;
+  if (action && 'order' in action) {
+    order = action.order.toLowerCase();
+    const product = 'pack:' + action.theme;
+    const {
+      rows: [previous],
+    } = await c.query<{ product: string }>(
+      "SELECT product FROM crystal_purchases WHERE user_id=$1 AND item=$2 AND product LIKE 'pack:%'",
+      [user, order],
+    );
+    if (previous) {
+      if (previous.product !== product) throw new ConflictException('ORDER_CHANGED');
+    } else {
+      if (action.price !== price || action.opened !== opened)
+        throw new ConflictException('ORDER_CHANGED');
+      if (balance < price) throw new ConflictException('INSUFFICIENT_CRYSTALS');
+      await c.query(
+        'INSERT INTO crystal_purchases(user_id,product,item,cost) VALUES($1,$2,$3,$4)',
+        [user, product, order, price],
+      );
+      for (const slot of slots) {
+        const { rarity, serial } = await draw(c, action.theme, slot, randomInt(100));
+        await c.query(
+          `INSERT INTO cosmetic_items(owner_id,buyer_id,order_id,theme,slot,rarity,serial)
+           VALUES($1,$1,$2,$3,$4,$5,$6)`,
+          [user, order, action.theme, slot, rarity, serial],
+        );
+      }
+      opened++;
+      balance -= price;
+      changed = true;
+    }
+  } else if (action) {
+    const {
+      rows: [item],
+    } = await c.query<{ slot: CosmeticSlot; equipped: boolean }>(
+      'SELECT slot,equipped FROM cosmetic_items WHERE owner_id=$1 AND id=$2 FOR UPDATE',
+      [user, action.id],
+    );
+    if (!item) throw new NotFoundException();
+    if (item.equipped !== action.equipped) {
+      if (action.equipped) {
+        await c.query(
+          'UPDATE cosmetic_items SET equipped=false WHERE owner_id=$1 AND slot=$2 AND equipped',
+          [user, item.slot],
+        );
+      }
+      await c.query('UPDATE cosmetic_items SET equipped=$3 WHERE owner_id=$1 AND id=$2', [
+        user,
+        action.id,
+        action.equipped,
+      ]);
+      if (action.equipped && !player.styled)
+        await c.query(
+          `UPDATE users SET outfit_completed_at=now() WHERE id=$1 AND
+          (SELECT count(*) FROM cosmetic_items WHERE owner_id=$1 AND equipped)=3`,
+          [user],
+        );
+      changed = true;
+    }
+  }
+  if (changed) {
+    await recordMilestones(c, user);
+    await c.query("SELECT pg_notify('gora_inbox_changed',$1::text)", [user]);
+  }
+  const { rows } = await c.query<CosmeticItem & { received: boolean }>(
+    `SELECT id,theme,slot,rarity,serial,equipped,received_at AS "receivedAt",
+       (order_id=$2 AND buyer_id=$1) AS received
+     FROM cosmetic_items WHERE owner_id=$1 ORDER BY received_at DESC,slot,id`,
+    [user, order ?? null],
+  );
+  return {
+    items: rows.map(({ received: _, ...item }) => item),
+    balance,
+    opened,
+    ...(order && { received: rows.filter((row) => row.received).map((row) => row.id) }),
+  };
+}

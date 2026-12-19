@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
+
 import { Heart, Menu, SquareTerminal, X, UserRound } from '@lucide/vue'
 import { useSession } from '~/account'
 import { useFavorites } from '~/favorites'
@@ -21,6 +21,7 @@ const navigation = [
   { path: '/tests', title: 'Тесты' },
   { path: '/games', title: 'Мини-игры' },
   { path: '/leaderboard', title: 'Рейтинг' },
+  { path: '/shop', title: 'Магазин' },
   { path: '/museum', title: 'Музей интернета' },
 ]
 
@@ -62,7 +63,7 @@ watch(() => route.fullPath, () => {
           <NuxtLink :to="account ? '/account' : '/login'" class="account-link"
             :aria-label="accountLabel" @click="menuOpen = false">
             <span v-if="account" class="account-portrait">
-              <PlayerAvatar :id="wallet?.avatarSeed ?? account.avatarSeed ?? account.publicId" class="size-full" />
+              <StyledAvatar :frame="wallet?.outfit?.frame" :id="wallet?.avatarSeed ?? account.avatarSeed ?? account.publicId" class="size-full" />
               <b v-if="progress" class="level" :title="progress.xp + ' XP'">{{ progress.level }}</b>
             </span>
             <UserRound v-else :size="19" />
@@ -110,6 +111,12 @@ watch(() => route.fullPath, () => {
 </template>
 
 <style scoped>
+@media(min-width:901px) { .site-header .main-nav { gap:clamp(.65rem,1.9vw,1.85rem); white-space:nowrap; } }
+@media(min-width:901px) and (max-width:1120px) {
+  .site-header .main-nav { font-size:.8rem; gap:.8rem; }
+  .site-header .brand { width:8rem; }
+  .site-header .shell { width:96%; }
+}
 .header-crystals { display: flex; align-items: center; gap: .28rem; margin-left: .35rem; color: #97ecff; font-variant-numeric: tabular-nums; }
 .account-portrait { position: relative; width: 2rem; height: 2rem; flex: none; }
 .level {

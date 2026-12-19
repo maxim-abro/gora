@@ -18,6 +18,7 @@ import {
   AdminQuestionsController,
 } from './questions.controller';
 import { NotificationSocket } from './notification-socket';
+import { ShopController } from './shop.controller';
 import { ProgressController } from './progress.controller';
 import { MemoryController } from './memory.controller';
 import { MemoryService } from './memory.service';
@@ -60,6 +61,7 @@ class HealthController {
     ReactionController,
     MemoryController,
     ProgressController,
+    ShopController,
     QuestionsController,
     AdminQuestionsController,
     AdminController,

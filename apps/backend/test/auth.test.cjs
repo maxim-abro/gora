@@ -1949,3 +1949,132 @@ test('only admins see user history, with exact diffs, names, sessions and filter
   await db.pool.query("UPDATE users SET role='user' WHERE id=$1", [editor.id]);
   await history(byUser, 403);
 });
+
+test('pack orders serialize purchases, protect ownership and award style XP only once', async () => {
+  const player = await playerForProgress('wardrobe@example.org', '192.0.2.241');
+  const other = await playerForProgress('visitor@example.org', '192.0.2.242');
+  const { request } = player;
+  const catalog = await api('/progress/shop', null, 200);
+  assert.equal(catalog.editions.length, 9);
+  assert.equal(catalog.price, 15);
+  const order = { theme: 'neon', order: randomUUID(), opened: 0, price: catalog.price };
+  const open = (o = order, status = 200) => request('/shop/open', o, status);
+  const equip = (item, equipped = true) => request('/inventory/equip', { id: item.id, equipped });
+  await api('/progress/inventory', null, 401);
+  await api('/progress/shop/open', order, 401);
+  await open({ ...order, theme: 'other' }, 400);
+  await open({ ...order, rarity: 'legendary' }, 400);
+  await open({ ...order, price: 1 }, 409);
+  assert.equal((await open(order, 409)).message, 'INSUFFICIENT_CRYSTALS');
+  assert.equal((await request('/inventory')).items.length, 0);
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+    SELECT $1,'cinema','film'||i,0 FROM generate_series(1,6)i`,
+    [player.id],
+  );
+  const before = await request();
+  assert.equal(before.wallet.balance, 30);
+  const [first, retry] = await Promise.all([open(), open()]);
+  assert.deepEqual(first, retry);
+  assert.equal(first.items.length, 3);
+  assert.equal(first.balance, 15);
+  assert.equal(first.opened, 1);
+  assert.equal(new Set(first.received).size, 3);
+  assert.deepEqual(first.items.map((x) => x.slot).sort(), ['background', 'frame', 'nickname']);
+  assert.ok(first.items.every((x) => x.theme === 'neon' && !x.equipped));
+  assert.equal((await request()).xp, before.xp + 15);
+  await open({ ...order, theme: 'sun' }, 409);
+  await open({ ...order, order: randomUUID() }, 409);
+  const others = await other.request('/inventory');
+  assert.equal(others.items.length, 0);
+  await other.request('/inventory/equip', { id: first.items[0].id, equipped: true }, 404);
+  for (const item of first.items) await equip(item);
+  const after = await request();
+  assert.equal(after.xp, before.xp + 40);
+  assert.equal(after.wallet.balance, 15);
+  assert.deepEqual(Object.keys(after.wallet.outfit).sort(), ['background', 'frame', 'nickname']);
+  for (const id of ['collector', 'stylist']) {
+    assert.equal(after.notifications.filter((n) => n.id === id).length, 1);
+    assert.ok(after.achievements.find((a) => a.id === id).unlocked);
+  }
+  const profile = await api('/progress/players/' + before.wallet.avatarSeed, null, 200);
+  assert.deepEqual(profile.outfit, after.wallet.outfit);
+  assert.doesNotMatch(JSON.stringify(profile), /balance|receivedAt|serial|buyer|order_id/);
+  for (const id of first.received) assert.ok(!JSON.stringify(profile).includes(id));
+  const next = await open({ ...order, theme: 'frost', opened: 1, order: randomUUID() });
+  assert.equal(next.balance, 0);
+  assert.equal(next.items.length, 6);
+  const fresh = next.items.find((x) => x.theme === 'frost' && x.slot === 'frame');
+  const equipped = await equip(fresh);
+  assert.equal(equipped.items.filter((x) => x.equipped).length, 3);
+  assert.equal((await request()).wallet.outfit.frame.theme, 'frost');
+  await equip(fresh, false);
+  await equip(fresh, false);
+  assert.equal((await request()).wallet.outfit.frame, undefined);
+  await equip(fresh);
+  assert.equal((await request()).xp, after.xp);
+  const repeated = await open();
+  assert.equal(repeated.balance, 0);
+  assert.deepEqual(repeated.received, first.received);
+  assert.equal((await request()).notifications.filter((n) => n.id === 'stylist').length, 1);
+});
+
+test('rarity weights, rollback and concurrent last legendary issue', async () => {
+  const { draw, rarityFor } = require('../dist/shop');
+  const { chances } = await api('/progress/shop', null, 200);
+  const draws = Array.from({ length: 100 }, (_, i) => rarityFor(i));
+  for (const [rarity, count] of Object.entries(chances))
+    assert.equal(draws.filter((r) => r === rarity).length, count);
+  const last = () => db.tx((c) => draw(c, 'sun', 'frame', 99));
+  await db.pool.query(
+    "UPDATE legendary_editions SET issued=capacity-1 WHERE theme='sun' AND slot='frame'",
+  );
+  await assert.rejects(
+    db.tx(async (c) => {
+      assert.equal((await draw(c, 'sun', 'frame', 99)).serial, 50);
+      throw Error('abort');
+    }),
+    /abort/,
+  );
+  const pair = await Promise.all([last(), last()]);
+  assert.deepEqual(pair.map((x) => x.rarity).sort(), ['epic', 'legendary']);
+  assert.deepEqual(
+    pair.find((x) => x.serial),
+    { rarity: 'legendary', serial: 50 },
+  );
+  assert.equal((await last()).rarity, 'epic');
+  const { editions } = await api('/progress/shop', null, 200);
+  assert.equal(editions.find((x) => x.theme === 'sun' && x.slot === 'frame').remaining, 0);
+});
+
+test('two tabs cannot spend the same pack quote or overdraw the wallet', async () => {
+  const { request, id, accessToken } = await playerForProgress(
+    'shop-tabs@example.org',
+    '192.0.2.243',
+  );
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+    SELECT $1,'cinema','film'||i,0 FROM generate_series(1,3)i`,
+    [id],
+  );
+  const purchase = async (theme) => {
+    const response = await fetch(base + '/progress/shop/open', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: 'Bearer ' + accessToken,
+        'X-Forwarded-For': '192.0.2.243',
+      },
+      body: JSON.stringify({ theme, order: randomUUID(), opened: 0, price: 15 }),
+    });
+    return response.status;
+  };
+  assert.deepEqual((await Promise.all([purchase('neon'), purchase('sun')])).sort(), [200, 409]);
+  const owned = await request('/inventory');
+  assert.equal(owned.balance, 0);
+  assert.equal(owned.items.length, 3);
+  assert.equal(owned.opened, 1);
+  await request('/shop/open', { theme: 'sun', order: randomUUID(), opened: 1, price: 15 }, 409);
+  assert.deepEqual(await request('/inventory'), owned);
+  assert.equal((await request()).notifications.filter((x) => x.id === 'collector').length, 1);
+});

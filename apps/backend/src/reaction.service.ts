@@ -1,3 +1,4 @@
+import type { Outfit } from '@gora/shared';
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { Db } from './db';
@@ -9,6 +10,7 @@ type Entry = {
   nickname: string | null;
   publicId: string | null;
   avatarSeed: string | null;
+  outfit: Outfit | null;
   ms: number;
   rank: number;
   players: number;
@@ -81,10 +83,11 @@ export class ReactionService {
                 row_number() OVER (ORDER BY ms, recorded_at, player_id) AS pos
          FROM best
        )
-       SELECT r.player_id AS pilot, u.nickname, u.public_id AS "publicId", u.avatar_seed AS "avatarSeed",
+       SELECT r.player_id AS pilot, u.nickname, u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", o.outfit,
               r.ms, r.rank, r.players FROM ranked r
        JOIN reaction_players p ON p.id=r.player_id
        LEFT JOIN users u ON u.id=p.user_id AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL
+       LEFT JOIN player_outfits o ON o.owner_id=u.id
        WHERE r.pos <= 10 OR r.player_id=$1 ORDER BY r.pos`,
       [id],
     );
@@ -101,11 +104,12 @@ export class ReactionService {
       : [];
     return {
       players: rows[0]?.players ?? 0,
-      top: rows.slice(0, 10).map(({ pilot, nickname, publicId, avatarSeed, ms, rank }) => ({
+      top: rows.slice(0, 10).map(({ pilot, nickname, publicId, avatarSeed, outfit, ms, rank }) => ({
         pilot,
         nickname,
         ...(publicId ? { publicId } : {}),
         ...(avatarSeed && { avatarSeed }),
+        ...(outfit && { outfit }),
         ms,
         rank,
       })),

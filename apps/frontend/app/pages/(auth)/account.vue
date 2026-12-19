@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
+import { nickStyle } from '~/cosmetics'
 import { playerPath } from '~/players'
 import { BadgeCheck, Download, KeyRound, Pencil, ShieldCheck, UserRound } from '@lucide/vue'
 import { downloadAvatar } from '@gora/web/avatar'
@@ -86,13 +86,14 @@ watch(() => account.value?.id, () => { editing.value = false })
   <div class="profile-top">
     <AuthPanel :title="authPages.account" logout>
       <template v-if="account">
-        <div class="identity">
+        <div class="identity" :class="{ decorated: progress?.wallet?.outfit?.background }">
+          <ShopScene v-if="progress?.wallet?.outfit?.background" class="identity-background" :art="progress.wallet.outfit.background" />
           <button type="button" class="avatar-download" aria-label="Скачать аватар в PNG" title="Скачать аватар в PNG" @click="saveAvatar">
-            <PlayerAvatar :id="avatarSeed ?? account.publicId" class="size-[4.5rem]" />
+            <StyledAvatar :frame="progress?.wallet?.outfit?.frame" :id="avatarSeed ?? account.publicId" class="size-[4.5rem]" />
             <span><Download :size="14" aria-hidden="true" />Скачать</span>
           </button>
           <div class="min-w-0">
-            <strong class="break-anywhere">{{ account.nickname || account.email }}</strong>
+            <strong class="break-anywhere" :style="account.nickname ? nickStyle(progress?.wallet?.outfit?.nickname) : undefined">{{ account.nickname || account.email }}</strong>
             <div v-if="account.nickname" class="break-anywhere text-sm text-muted">{{ account.email }}</div>
             <div class="mt-1 flex items-center gap-1.5 text-sm text-muted">
               <BadgeCheck class="text-accent" :size="17"/>
@@ -128,6 +129,10 @@ watch(() => account.value?.id, () => { editing.value = false })
     </AuthPanel>
     <div v-if="account" class="min-w-0">
       <AccountLevel v-if="progress" :progress="progress" />
+      <div class="grid grid-cols-2 gap-3 mt-4">
+        <NuxtLink to="/shop" class="btn secondary px-2">Магазин</NuxtLink>
+        <NuxtLink to="/inventory" class="btn secondary px-2">Инвентарь</NuxtLink>
+      </div>
       <CrystalWallet v-if="progress?.wallet" :key="account.id" :wallet="progress.wallet" />
       <p v-if="progressFailed" class="auth-desc" role="status">
         Не удалось обновить прогресс.
@@ -140,8 +145,10 @@ watch(() => account.value?.id, () => { editing.value = false })
 </template>
 
 <style scoped>
+.identity.decorated { padding:1rem; position:relative; isolation:isolate; overflow:hidden; border-radius:.9rem; background:#050811; }
+.identity-background { position:absolute; inset:0; width:100%; height:100%; opacity:.38; z-index:-1; }
 .avatar-download { display: grid; flex: none; justify-items: center; gap: .45rem; border-radius: 1rem; }
-.avatar-download span { display: flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 650; color: var(--color-accent); }
+.avatar-download > span:not(.styled-avatar) { display: flex; align-items: center; gap: .25rem; font-size: .75rem; font-weight: 650; color: var(--color-accent); }
 .avatar-download:hover .player-avatar { box-shadow: 0 0 0 2px var(--color-accent); }
 .profile-top {
   display: grid;

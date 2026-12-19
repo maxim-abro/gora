@@ -24,6 +24,8 @@ export class HistoryDto {
 // Use the game catalogue for labels; an archived badge can still be identified by its ID.
 const titles = new Map(
   progress({
+    packs: 0,
+    styled: false,
     votes: 0,
     published: 0,
     starts: 0,

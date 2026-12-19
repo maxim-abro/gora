@@ -20,6 +20,8 @@ export type Stats = {
   xpAdjustment?: number;
   granted?: string[];
   revoked?: string[];
+  packs: number;
+  styled: boolean;
   votes: number;
   published: number;
   starts: number;
@@ -89,6 +91,24 @@ export function progress(s: Stats) {
     unlocked: value >= target,
   });
   const achievements = [
+    badge(
+      'collector',
+      'Коллекционер',
+      'Открой первый пак в магазине.',
+      'shop',
+      Number(s.packs > 0),
+      1,
+      15,
+    ),
+    badge(
+      'stylist',
+      'Свой стиль',
+      'Надень одновременно рамку, фон и цвет никнейма.',
+      'inventory',
+      Number(s.styled),
+      1,
+      25,
+    ),
     badge(
       'first',
       'Первый шаг',

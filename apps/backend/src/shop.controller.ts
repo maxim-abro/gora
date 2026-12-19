@@ -1,0 +1,51 @@
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { IsBoolean, IsIn, IsInt, IsUUID, Min } from 'class-validator';
+import type { OpenPack, PackTheme } from '@gora/shared';
+import { AccessLevel, Current } from './access';
+import type { Session } from './auth.service';
+import { Db } from './db';
+import { catalog, inventory, themes } from './shop';
+
+class OpenDto implements OpenPack {
+  @IsIn(themes) theme!: PackTheme;
+  @IsUUID('4') order!: string;
+  @IsInt() @Min(1) price!: number;
+  @IsInt() @Min(0) opened!: number;
+}
+
+class EquipDto {
+  @IsUUID('4') id!: string;
+  @IsBoolean() equipped!: boolean;
+}
+
+@AccessLevel('account')
+@Controller('progress')
+export class ShopController {
+  constructor(private readonly db: Db) {}
+
+  @AccessLevel('public')
+  @Get('shop')
+  catalog() {
+    return catalog(this.db.pool);
+  }
+
+  @Get('inventory')
+  items(@Current() session: Session) {
+    return this.db.tx((c) => inventory(c, session));
+  }
+
+  @Post('shop/open')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 15 } })
+  open(@Current() session: Session, @Body() order: OpenDto) {
+    return this.db.tx((c) => inventory(c, session, order));
+  }
+
+  @Post('inventory/equip')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 45 } })
+  equip(@Current() session: Session, @Body() dto: EquipDto) {
+    return this.db.tx((c) => inventory(c, session, dto));
+  }
+}

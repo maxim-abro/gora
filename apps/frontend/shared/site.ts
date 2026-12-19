@@ -10,7 +10,7 @@ export const authPages = {
 }
 export const museumPath = (year: string) => year === '2000' ? '/museum' : '/museum/' + year
 export const publicPaths = [
-  '/', '/games', '/tests', '/leaderboard', '/museum/history',
+  '/', '/games', '/tests', '/leaderboard', '/shop', '/museum/history',
   ...projects.filter(p => p.id !== 'museum').map(projectPath),
   ...eras.map(era => museumPath(era.year)),
 ]

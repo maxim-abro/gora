@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
+import { nickStyle } from '~/cosmetics'
 import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, MessagesSquare, Palette } from '@lucide/vue'
 import { playerName, playerPath, type PlayerProfile } from '~/players'
 import { origin } from '#shared/site'
@@ -53,12 +53,13 @@ async function copyLink() {
   <article class="shell catalog public-profile">
     <NuxtLink class="back" to="/leaderboard"><ArrowLeft :size="17" />Рейтинг игроков</NuxtLink>
     <div class="profile-banner">
+      <ShopScene v-if="player.outfit?.background" class="outfit-cover" :art="player.outfit.background"/>
       <div class="min-w-0">
         <div class="identity-row">
-          <PlayerAvatar class="player-icon" :id="player.avatarSeed ?? player.publicId" />
+          <StyledAvatar :frame="player.outfit?.frame" class="player-icon" :id="player.avatarSeed ?? player.publicId" />
           <div class="min-w-0">
             <p>Профиль игрока</p>
-            <h1>{{ name }}</h1>
+            <h1 :style="nickStyle(player.outfit?.nickname)">{{ name }}</h1>
           </div>
         </div>
         <button class="share" @click="copyLink">
@@ -91,7 +92,10 @@ async function copyLink() {
 .back:hover { text-decoration: underline; }
 .share { margin-top: 1.4rem; padding: .6rem 1rem; background: #111821cc; border: 1px solid #ffffff35; border-radius: .65rem; }
 .share:hover { color: var(--color-accent); }
+.outfit-cover { position:absolute; inset:0; width:100%; height:100%; z-index:-2; }
+.profile-banner:has(.outfit-cover)::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,#070b16ef,#090d1944); z-index:-1; }
 .profile-banner {
+  position:relative; isolation:isolate; overflow:hidden;
   display: grid;
   grid-template-columns: minmax(0,1.1fr) minmax(0,1fr);
   align-items: center;

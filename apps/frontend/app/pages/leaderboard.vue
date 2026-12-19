@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
+import { nickStyle } from '~/cosmetics'
 import { ArrowUpRight, Award, Crown, RefreshCw, Trophy, Zap } from '@lucide/vue'
 import { useSession } from '~/account'
 import { playerName, playerPath, type XpBoard } from '~/players'
@@ -48,8 +48,8 @@ const mine = computed(() => account.value?.publicId)
               <span class="sr-only">Место </span>{{ entry.rank }}
             </span>
             <span class="person">
-              <PlayerAvatar class="portrait" :id="entry.avatarSeed ?? entry.publicId" />
-              <span class="truncate" :title="playerName(entry)">{{ playerName(entry) }}</span>
+              <StyledAvatar :frame="entry.outfit?.frame" class="portrait" :id="entry.avatarSeed ?? entry.publicId" />
+              <span class="truncate" :style="nickStyle(entry.outfit?.nickname)" :title="playerName(entry)">{{ playerName(entry) }}</span>
               <small v-if="entry.publicId === mine">ты</small>
             </span>
             <span class="metric"><span class="sr-only">Уровень </span><span class="abbr" aria-hidden="true">Ур. </span>{{ entry.level }}</span>

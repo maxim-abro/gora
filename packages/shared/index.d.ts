@@ -26,6 +26,7 @@ export type Wallet = {
   avatarPrice: number
   avatarSeed: string
   avatarOptions: string[]
+  outfit?: Outfit
 }
 
 export type Member = Profile & { blocked: boolean; sessions: number; createdAt: string }
@@ -89,3 +90,28 @@ export type UserChange = {
   changes: UserChangeField[]
 }
 export type UserHistory = { items: UserChange[]; total: number; player: HistoryAccount | null }
+
+export type PackTheme = 'frost' | 'neon' | 'sun'
+export type CosmeticSlot = 'frame' | 'background' | 'nickname'
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
+export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }
+export type Outfit = Partial<Record<CosmeticSlot, CosmeticStyle>>
+export type CosmeticItem = CosmeticStyle & {
+  id: string
+  slot: CosmeticSlot
+  serial: number | null
+  equipped: boolean
+  receivedAt: string
+}
+export type ShopCatalog = {
+  price: number
+  chances: Record<Rarity, number>
+  editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number }[]
+}
+export type OpenPack = { theme: PackTheme; order: string; price: number; opened: number }
+export type Inventory = {
+  items: CosmeticItem[]
+  opened: number
+  balance: number
+  received?: string[]
+}

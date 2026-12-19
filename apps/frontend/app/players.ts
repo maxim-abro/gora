@@ -3,6 +3,7 @@ import type { Progress } from './progress'
 export interface PublicPlayer {
   publicId: string
   avatarSeed?: string
+  outfit?: import('@gora/shared').Outfit
   nickname: string | null
 }
 

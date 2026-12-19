@@ -27,6 +27,7 @@ export default defineNuxtConfig({
   routeRules: {
     '/index.html': { redirect: { to: '/', statusCode: 301 } },
     '/players/**': { headers: { 'x-robots-tag': 'noindex', 'cache-control': 'no-store' } },
+    '/inventory': { headers: { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex' } },
     '/leaderboard': { headers: { 'cache-control': 'no-store' } },
     '/favorites': { headers: { 'x-robots-tag': 'noindex' } },
     '/favorites/**': { headers: { 'x-robots-tag': 'noindex' } },

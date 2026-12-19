@@ -1,7 +1,7 @@
 import { useSession, ApiError } from '~/account'
 import { getBrowserId } from '~/gameBrowser'
 
-type Pilot = { pilot: string; publicId?: string; avatarSeed?: string; nickname: string | null; rank: number }
+type Pilot = { pilot: string; publicId?: string; avatarSeed?: string; outfit?: import('@gora/shared').Outfit; nickname: string | null; rank: number }
 type Entry = Pilot & { ms: number }
 export type Standings = {
   players: number

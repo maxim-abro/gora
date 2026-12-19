@@ -1,3 +1,4 @@
+import type { Outfit } from '@gora/shared';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -13,6 +14,7 @@ type Entry = Score & {
   nickname: string | null;
   publicId: string | null;
   avatarSeed: string | null;
+  outfit: Outfit | null;
   rank: number;
   players: number;
 };
@@ -111,25 +113,29 @@ export class MemoryService {
                 row_number() OVER (ORDER BY moves, ms, recorded_at, player_id) AS pos
          FROM best
        )
-       SELECT r.player_id AS player, u.nickname, u.public_id AS "publicId", u.avatar_seed AS "avatarSeed",
+       SELECT r.player_id AS player, u.nickname, u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", o.outfit,
               r.moves, r.ms::float8 AS ms, r.rank, r.players
        FROM ranked r JOIN memory_players p ON p.id=r.player_id
        LEFT JOIN users u ON u.id=p.user_id AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL
+       LEFT JOIN player_outfits o ON o.owner_id=u.id
        WHERE r.pos<=10 OR r.player_id=$1 ORDER BY r.pos`,
       [id],
     );
     const mine = rows.find((row) => row.player === id);
     return {
       players: rows[0]?.players ?? 0,
-      top: rows.slice(0, 10).map(({ player, nickname, publicId, avatarSeed, moves, ms, rank }) => ({
-        player,
-        nickname,
-        ...(publicId ? { publicId } : {}),
-        ...(avatarSeed && { avatarSeed }),
-        moves,
-        ms,
-        rank,
-      })),
+      top: rows
+        .slice(0, 10)
+        .map(({ player, nickname, publicId, avatarSeed, outfit, moves, ms, rank }) => ({
+          player,
+          nickname,
+          ...(publicId ? { publicId } : {}),
+          ...(avatarSeed && { avatarSeed }),
+          ...(outfit && { outfit }),
+          moves,
+          ms,
+          rank,
+        })),
       me: mine
         ? {
             player: mine.player,

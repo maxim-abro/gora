@@ -1,3 +1,4 @@
+import type { Outfit } from '@gora/shared';
 import type { Pool, PoolClient } from 'pg';
 import { colorLimit, progress, type Stats } from './progress';
 
@@ -8,6 +9,7 @@ type PlayerRow = Stats & {
   userId: string;
   publicId: string;
   avatarSeed: string | null;
+  outfit: Outfit | null;
   nickname: string | null;
   bestStart: number | null;
   bestMoves: number | null;
@@ -30,7 +32,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
       : [colorLimit, 'userId' in filter ? filter.userId : filter.publicId];
   const { rows } = await db.query<PlayerRow>(
     `WITH eligible AS (
-       SELECT id, public_id, avatar_seed, nickname FROM users
+       SELECT id, public_id, avatar_seed, nickname, outfit_completed_at FROM users
        WHERE verified_at IS NOT NULL ${active} ${target}
      ), votes AS (
        SELECT user_id, count(*)::int AS votes FROM choice_votes v JOIN eligible u ON u.id=v.user_id
@@ -69,7 +71,10 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
          WHERE activity='color' GROUP BY user_id,played_on
        ) daily GROUP BY user_id
      )
-     SELECT u.id AS "userId", u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", u.nickname,
+     SELECT u.id AS "userId", u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", u.nickname, o.outfit,
+       u.outfit_completed_at IS NOT NULL AS styled,
+       (SELECT count(*)::int FROM crystal_purchases
+        WHERE user_id=u.id AND product LIKE 'pack:%') AS packs,
        coalesce(edit.id,0)::text AS revision, edit.granted, edit.revoked,
        coalesce(edit.xp_adjustment,0)::float8 AS "xpAdjustment",
        coalesce(edit.crystal_adjustment,0)::float8 AS "crystalAdjustment",
@@ -88,6 +93,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(c.colors,0) AS colors, coalesce(p.color_best>=950,false)::int AS precise,
        p.color_best::float8/10 AS "colorAccuracy"
      FROM eligible u
+     LEFT JOIN player_outfits o ON o.owner_id=u.id
      LEFT JOIN LATERAL (
        SELECT id, xp_adjustment, crystal_adjustment, granted, revoked
        FROM progress_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1
@@ -124,6 +130,7 @@ export function publicPlayer(s: PlayerRow) {
   return {
     publicId,
     ...(s.avatarSeed && { avatarSeed: s.avatarSeed }),
+    ...(s.outfit && { outfit: s.outfit }),
     nickname,
     progress: progress(s),
     stats: {
@@ -155,6 +162,7 @@ export function leaderboard(rows: PlayerRow[]) {
       return {
         publicId: row.publicId,
         ...(row.avatarSeed && { avatarSeed: row.avatarSeed }),
+        ...(row.outfit && { outfit: row.outfit }),
         nickname: row.nickname,
         xp,
         level,
