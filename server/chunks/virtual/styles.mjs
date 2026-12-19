@@ -1,6 +1,6 @@
 const interopDefault = r => r.default || r || [];
 const styles = {
-  "../node_modules/nuxt/dist/app/entry.js": () => import('../build/entry-styles.Bn_IiBXI.mjs').then(interopDefault),
+  "../../../node_modules/nuxt/dist/app/entry.js": () => import('../build/entry-styles.Bn_IiBXI.mjs').then(interopDefault),
   "components/AccountLevel.vue": () => import('../build/AccountLevel-styles.BfAmZuT6.mjs').then(interopDefault),
   "components/Achievements.vue": () => import('../build/Achievements-styles.NwQkKfEP.mjs').then(interopDefault),
   "components/NotificationCenter.vue": () => import('../build/NotificationCenter-styles.DqdTVUb8.mjs').then(interopDefault),

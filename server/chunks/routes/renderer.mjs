@@ -712,7 +712,7 @@ function renderDeferredPrefetchHints(links) {
 	return html && `<template data-nuxt-prefetch>${html}</template>`;
 }
 
-const entryIds = ["../node_modules/nuxt/dist/app/entry.js"];
+const entryIds = ["../../../node_modules/nuxt/dist/app/entry.js"];
 
 /**
 * Create a Nuxt SSR renderer, returning a web-standard handler for the requests a Nuxt
