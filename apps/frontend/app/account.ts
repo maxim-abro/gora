@@ -1,18 +1,9 @@
+import type { Profile } from '@gora/shared'
 import { ref } from 'vue'
 import { openNotificationStream } from './notificationStream'
 import { createProgress } from './progress'
 
-export type Role = 'admin' | 'user'
-export type Profile = {
-  id: string
-  publicId: string
-  email: string
-  nickname: string | null
-  nicknameChangeAvailableAt: string | null
-  role: Role
-  emailVerified: boolean
-  mustChangePassword: boolean
-}
+export type { Profile, Role } from '@gora/shared'
 export type Member = Profile & { blocked: boolean; sessions: number; createdAt: string }
 export type Members = { items: Member[]; total: number }
 

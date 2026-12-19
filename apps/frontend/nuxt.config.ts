@@ -9,7 +9,12 @@ export default defineNuxtConfig({
   typescript: { strict: true, tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } } },
   css: ['~/style.css'],
   vite: { plugins: [tailwindcss()] },
-  runtimeConfig: { public: { apiOrigin: 'https://api.gora.digital', buildNumber: process.env.GORA_BUILD || '' } },
+  runtimeConfig: {
+    public: {
+      apiOrigin: process.env.NODE_ENV === 'development' ? 'http://127.0.0.1:3100' : 'https://api.gora.digital',
+      buildNumber: process.env.GORA_BUILD || '',
+    },
+  },
   app: {
     head: {
       htmlAttrs: { lang: 'ru' },

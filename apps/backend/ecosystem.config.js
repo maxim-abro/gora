@@ -2,7 +2,7 @@ module.exports = {
   apps: [
     {
       name: 'gora-api',
-      cwd: __dirname,
+      cwd: '/srv/gora-api/current/apps/backend',
       script: 'dist/main.js',
       interpreter: '/opt/gora-node/bin/node',
       node_args: '--env-file=/etc/gora-api/api.env',

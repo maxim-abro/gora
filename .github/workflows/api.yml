@@ -1,0 +1,81 @@
+name: Deploy GORA API
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'apps/backend/**'
+      - 'packages/shared/**'
+      - 'package*.json'
+      - '.nvmrc'
+      - '.github/workflows/api.yml'
+      - '.github/deploy/check-api-install.sh'
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gora-api-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: gora_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gora_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: bash -n apps/backend/ops/release.sh
+      - run: npm ci -w apps/backend --include=dev --ignore-scripts --no-fund --no-audit
+      - run: npm run test:backend
+        env:
+          TEST_PGDATABASE: gora_test
+      - name: Verify the production dependency set
+        run: |
+          npm ci -w apps/backend --omit=dev --ignore-scripts --no-fund --no-audit
+          node -e "require('./apps/backend/dist/app')"
+
+      - name: Test the API switch and PM2 restart on the ephemeral runner
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash .github/deploy/check-api-install.sh
+
+  publish:
+    if: github.ref == 'refs/heads/master'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Advance api-build to the tested source commit
+        run: |
+          set -euo pipefail
+          git fetch origin master
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- apps/backend packages/shared package*.json .nvmrc .github/workflows/api.yml .github/deploy/check-api-install.sh; then
+            echo "A newer API revision is pending"
+            exit 0
+          fi
+          git push origin HEAD:refs/heads/api-build

@@ -2,13 +2,23 @@ name: Deploy GORA Nuxt
 on:
   push:
     branches: [master]
+    paths:
+      - 'apps/frontend/**'
+      - 'packages/shared/**'
+      - 'package*.json'
+      - '.nvmrc'
+      - '.github/deploy/**'
+      - '!.github/deploy/check-api-install.sh'
+      - '.github/workflows/nuxt.yml'
+  pull_request:
+    branches: [master]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: gora-nuxt
+  group: gora-nuxt-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,11 +36,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: node --test scripts/duel.test.mjs
-      - run: npm run typecheck
-      - run: npm run build
+      - run: npm ci -w apps/frontend --no-audit --no-fund
+      - run: npm run test:frontend
+      - run: npm run typecheck -w apps/frontend
+      - run: npm run build:frontend
       - name: Check rendered pages, sitemap, metadata and assets
+        working-directory: apps/frontend
         run: |
           set -euo pipefail
           HOST=127.0.0.1 PORT=3200 node .output/server/index.mjs &
@@ -68,8 +79,12 @@ jobs:
       - name: Publish only the verified Nitro output
         run: |
           set -euo pipefail
-          latest=$(git ls-remote --exit-code origin refs/heads/master | cut -f1)
-          if [[ "$latest" != "$GITHUB_SHA" ]]; then exit 0; fi
+          git fetch --depth=1 origin refs/heads/master
+          # An API-only commit may have landed while this web build ran.
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- apps/frontend packages/shared package*.json .nvmrc .github/deploy .github/workflows/nuxt.yml ':(exclude).github/deploy/check-api-install.sh'; then
+            echo "A newer frontend revision is pending"
+            exit 0
+          fi
           if git ls-remote --exit-code origin refs/heads/nuxt-build >/dev/null; then
             git fetch --depth=1 origin refs/heads/nuxt-build
             git switch -c nuxt-build FETCH_HEAD

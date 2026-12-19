@@ -32,8 +32,8 @@ https=(curl -fsS --noproxy '*' --resolve gora.digital:443:127.0.0.1)
 test "$("${http[@]}" http://gora.digital/.well-known/acme-challenge/check)" = ok
 test "$("${http[@]}" -o /dev/null -w '%{redirect_url}' http://gora.digital/)" = 'https://gora.digital/'
 "${https[@]}" https://gora.digital/sitemap.xml | grep 'games/choices'
-file=$(find .output/public/_nuxt -name '*.js' -print -quit)
-"${https[@]}" "https://gora.digital/${file#.output/public/}" | cmp - "$file"
+file=$(find apps/frontend/.output/public/_nuxt -name '*.js' -print -quit)
+"${https[@]}" "https://gora.digital/${file#apps/frontend/.output/public/}" | cmp - "$file"
 
 # Simulate a second release and ensure the running process follows the new link.
 cd /srv/test-release

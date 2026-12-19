@@ -1,0 +1,49 @@
+# GORA
+
+[Сайт](https://gora.digital) и [API](https://api.gora.digital/health) разрабатываются в одной рабочей копии. Открой корень `gora` в редакторе или Codex, чтобы работать с обоими приложениями. Для агентов есть [AGENTS.md](AGENTS.md).
+
+| Каталог | Назначение |
+| --- | --- |
+| [apps/frontend](apps/frontend) | Nuxt 4, SSR, игры, тесты, музей и личный кабинет |
+| [apps/backend](apps/backend) | NestJS, PostgreSQL, WebSocket и [описание API](apps/backend/README.md) |
+| [packages/shared](packages/shared) | Общие типы запросов и ответов TypeScript |
+
+## Первый запуск
+
+Используй Node.js 24 LTS от 24.15, npm 11 и PostgreSQL 18. Выполняй команды из корня.
+
+```sh
+npm ci
+cp -n apps/backend/.env.example apps/backend/.env
+```
+
+Создай локальную базу `gora_dev` и роль с правами на создание объектов. Укажи параметры подключения и тестового SMTP с TLS в `apps/backend/.env`. Данные для SMTP нужны при запуске, подключение проверяется отдельно командой `npm run smtp:check -w apps/backend` после сборки. Продакшен-конфигурация хранится на сервере.
+
+```sh
+npm run build:backend
+npm run migrate
+npm run dev
+```
+
+Открывай [фронтенд](http://127.0.0.1:3000) и [проверку API](http://127.0.0.1:3100/health) через `127.0.0.1`. Для cookie и CORS адрес сайта должен совпадать с `WEB_ORIGINS`. По отдельности приложения запускаются через `npm run dev:frontend` и `npm run dev:backend`. Для другого API задай `NUXT_PUBLIC_API_ORIGIN`.
+
+## Проверки
+
+Подготовь отдельную локальную базу `gora_test`. Задай `TEST_PGUSER`, `TEST_PGPASSWORD` и `TEST_PGPORT` в окружении терминала, если они отличаются от тестовых значений PostgreSQL. Тесты используют временную схему и перехватывают почту.
+
+```sh
+npm run typecheck
+TEST_PGDATABASE=gora_test npm test
+npm run build
+HOST=127.0.0.1 PORT=3200 npm start -w apps/frontend
+# В другом терминале из корня
+npm run check:ssr
+```
+
+Для одной части доступны `npm run test:frontend`, `npm run test:backend`, `npm run build:frontend` и `npm run build:backend`. Параметры тестовой БД нужны только API.
+
+## Публикация
+
+GitHub Actions проверяет изменения в pull request. В `master` отдельные процессы публикуют [Nuxt](.github/deploy/README.md) в `nuxt-build` и [проверенную ревизию API](apps/backend/README.md#эксплуатация-на-vps) в `api-build`. Изменение одного приложения запускает его процесс. Изменение `packages/shared`, корневого манифеста, lock-файла или версии Node.js запускает оба. Сервер получает релизы по HTTPS. Доступ на запись в эти ветки даёт возможность запускать код от имени соответствующего сервиса.
+
+История обоих репозиториев сохранена. Для истории отдельного файла используй `git log --follow -- apps/backend/src/security.ts` или аналогичный путь фронтенда.

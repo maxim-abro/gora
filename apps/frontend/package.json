@@ -4,14 +4,16 @@
   "version": "0.21.1",
   "type": "module",
   "scripts": {
-    "dev": "nuxt dev",
+    "dev": "nuxt dev --host 127.0.0.1 --port 3000",
     "build": "nuxt build",
     "preview": "nuxt preview",
     "start": "node .output/server/index.mjs",
     "typecheck": "nuxt typecheck",
-    "check:ssr": "node scripts/check-ssr.mjs"
+    "check:ssr": "node scripts/check-ssr.mjs",
+    "test": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
+    "@gora/shared": "1.0.0",
     "@fontsource-variable/montserrat": "^5.3.1",
     "@fontsource/press-start-2p": "^5.3.1",
     "@lucide/vue": "^1.94.0",

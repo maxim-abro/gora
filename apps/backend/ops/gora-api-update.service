@@ -1,0 +1,19 @@
+[Unit]
+Description=Publish the tested GORA API revision
+Wants=network-online.target
+Requires=pm2-gora-api.service
+After=network-online.target pm2-gora-api.service postgresql.service
+
+[Service]
+Type=oneshot
+User=gora-api
+Group=gora-api
+WorkingDirectory=/srv/gora-api
+ExecStart=/usr/local/libexec/gora-api-update
+TimeoutStartSec=10min
+UMask=0027
+PrivateTmp=true
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/gora-api
