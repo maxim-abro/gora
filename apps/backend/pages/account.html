@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Аккаунт GORA</title>
+    <link rel="stylesheet" href="/auth/account.css" />
+    <script src="/auth/account.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <svg viewBox="0 0 40 30" width="36" height="27" fill="currentColor" aria-hidden="true">
+          <path d="M0 28 15 2l15 26h-8L15 16 8 28ZM24 2l16 26h-7L21 8Z" />
+        </svg>
+        GORA
+      </header>
+      <h1>Аккаунт GORA</h1>
+      <p id="hint"></p>
+      <form hidden method="post">
+        <label hidden
+          >Электронная почта<input
+            disabled
+            required
+            type="email"
+            autocomplete="username"
+            id="email"
+            maxlength="254"
+        /></label>
+        <label hidden
+          ><span id="oldLabel">Текущий пароль</span
+          ><input
+            disabled
+            required
+            type="password"
+            autocomplete="current-password"
+            id="current"
+            maxlength="128"
+        /></label>
+        <label hidden
+          >Новый пароль<input
+            disabled
+            required
+            type="password"
+            autocomplete="new-password"
+            id="next"
+            aria-describedby="requirements"
+            minlength="8"
+            maxlength="128" /><small id="requirements" aria-live="polite"></small
+        ></label>
+        <label hidden
+          >Повтори новый пароль<input
+            disabled
+            required
+            type="password"
+            autocomplete="new-password"
+            id="repeat"
+            minlength="8"
+            maxlength="128"
+        /></label>
+        <button type="submit">Продолжить</button>
+      </form>
+      <p id="feedback" role="status" aria-live="polite"></p>
+      <a id="forgot" hidden href="/auth/forgot-password">Забыли пароль?</a>
+    </main>
+  </body>
+</html>

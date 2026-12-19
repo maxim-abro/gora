@@ -1,0 +1,145 @@
+import {
+  Controller,
+  Get,
+  Patch,
+  Post,
+  HttpCode,
+  ForbiddenException,
+  NotFoundException,
+  Body,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  BadRequestException,
+} from '@nestjs/common';
+import { AccessLevel, Current } from './access';
+import { Session } from './auth.service';
+import { Db } from './db';
+import { RoleDto, PageDto, BlockDto } from './dto';
+import { profile, User, Role } from './security';
+
+interface Row extends User {
+  created_at: Date;
+  sessions: number;
+}
+type Change = { action: 'role'; role: Role } | { action: 'block' | 'unblock' | 'revoke' };
+const columns =
+  'id,public_id,email,nickname,nickname_change_available_at,role,verified_at,temporary_until,blocked_at,created_at';
+const adminProfile = (u: Row) => ({
+  ...profile(u),
+  createdAt: u.created_at,
+  blocked: !!u.blocked_at,
+  sessions: u.sessions,
+});
+
+@AccessLevel('admin')
+@Controller('admin/users')
+export class AdminController {
+  constructor(private readonly db: Db) {}
+  @Get()
+  users(@Query() page: PageDto) {
+    return this.list(page);
+  }
+  // Keep email searches out of URLs and proxy access logs.
+  @Post('search')
+  @HttpCode(200)
+  search(@Body() page: PageDto) {
+    return this.list(page);
+  }
+
+  private async list(page: PageDto) {
+    const params = [
+      page.search?.trim().toLowerCase() || '',
+      page.role ?? null,
+      page.status ?? null,
+    ];
+    const where = `WHERE (strpos(email,$1)>0 OR strpos(lower(nickname COLLATE "pg_unicode_fast"),$1)>0) AND ($2::text IS NULL OR role=$2)
+   AND ($3::text IS NULL OR CASE WHEN blocked_at IS NOT NULL THEN 'blocked'
+        WHEN verified_at IS NULL THEN 'pending' ELSE 'active' END=$3)`;
+    const counts = await this.db.pool.query(
+      'SELECT count(*)::int AS total FROM users ' + where,
+      params,
+    );
+    const rows = await this.db.pool.query<Row>(
+      `SELECT ${columns},
+   (SELECT count(*)::int FROM sessions s WHERE s.user_id=u.id AND s.expires_at>now()) AS sessions
+   FROM users u ${where} ORDER BY created_at DESC,id LIMIT $4 OFFSET $5`,
+      [...params, page.limit, page.offset],
+    );
+    return {
+      items: rows.rows.map(adminProfile),
+      total: counts.rows[0].total,
+      limit: page.limit,
+      offset: page.offset,
+    };
+  }
+  @Patch(':id/role')
+  updateRole(@Current() s: Session, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RoleDto) {
+    return this.modify(s, id, { action: 'role', role: dto.role });
+  }
+  @Patch(':id/block')
+  block(@Current() s: Session, @Param('id', ParseUUIDPipe) id: string, @Body() dto: BlockDto) {
+    return this.modify(s, id, { action: dto.blocked ? 'block' : 'unblock' });
+  }
+  @Post(':id/revoke')
+  @HttpCode(200)
+  revoke(@Current() s: Session, @Param('id', ParseUUIDPipe) id: string) {
+    return this.modify(s, id, { action: 'revoke' });
+  }
+
+  private async modify(s: Session, id: string, change: Change) {
+    if (id.toLowerCase() === s.user.id) throw new ForbiddenException('CANNOT_CHANGE_SELF');
+    return this.db.tx(async (c) => {
+      // Serialize competing updates and check the actor again after acquiring locks.
+      const users = (
+        await c.query<Row>(
+          'SELECT ' + columns + ' FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
+          [[id, s.user.id]],
+        )
+      ).rows;
+      const actor = users.find((u) => u.id === s.user.id),
+        target = users.find((u) => u.id !== s.user.id);
+      if (
+        actor?.role !== 'admin' ||
+        actor.temporary_until ||
+        actor.blocked_at ||
+        !(
+          await c.query(
+            'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires_at>now()',
+            [s.key, actor.id],
+          )
+        ).rowCount
+      )
+        throw new ForbiddenException();
+      if (!target) throw new NotFoundException();
+      if (!target.verified_at) throw new BadRequestException('UNVERIFIED_USER');
+      if (change.action === 'role') {
+        if (target.blocked_at) throw new BadRequestException('ACCOUNT_BLOCKED');
+        if (target.role === change.role) return profile(target);
+        await c.query('UPDATE users SET role=$2 WHERE id=$1', [id, change.role]);
+        await c.query(
+          'INSERT INTO role_changes(actor_id,user_id,old_role,new_role) VALUES ($1,$2,$3,$4)',
+          [actor.id, id, target.role, change.role],
+        );
+        target.role = change.role;
+      } else {
+        if (change.action !== 'revoke') {
+          const block = change.action === 'block';
+          if (block === !!target.blocked_at) return profile(target);
+          await c.query(
+            'UPDATE users SET blocked_at=CASE WHEN $2 THEN now() ELSE NULL END WHERE id=$1',
+            [id, block],
+          );
+        }
+        await c.query('INSERT INTO access_changes(actor_id,user_id,action) VALUES ($1,$2,$3)', [
+          actor.id,
+          id,
+          change.action,
+        ]);
+      }
+      await c.query('DELETE FROM sessions WHERE user_id=$1', [id]);
+      await c.query('DELETE FROM email_tokens WHERE user_id=$1', [id]);
+      return profile(target);
+    });
+  }
+}

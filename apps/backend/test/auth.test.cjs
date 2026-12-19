@@ -1,0 +1,1441 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomBytes, randomUUID } = require('node:crypto');
+const { createApp } = require('../dist/app');
+const { Db } = require('../dist/db');
+const { Mailer } = require('../dist/mail');
+const { migrate } = require('../dist/migrate');
+const { hashPassword } = require('../dist/security');
+
+const schema = 'test_' + randomBytes(10).toString('hex');
+const password = 'Тестов1!',
+  newPassword = 'Second2!';
+const email = 'user@example.org';
+let db, app, base;
+const messages = [];
+before(async () => {
+  assert.match(
+    process.env.TEST_PGDATABASE || '',
+    /_test$/,
+    'Set TEST_PGDATABASE to a local database ending in _test',
+  );
+  delete process.env.PGPASSWORD_FILE;
+  delete process.env.SMTP_PASSWORD_FILE;
+  Object.assign(process.env, {
+    NODE_ENV: 'test',
+    PGHOST: '127.0.0.1',
+    PGPORT: process.env.TEST_PGPORT || '5432',
+    PGUSER: process.env.TEST_PGUSER || 'postgres',
+    PGPASSWORD: process.env.TEST_PGPASSWORD || 'postgres',
+    PGDATABASE: process.env.TEST_PGDATABASE,
+    PG_TLS: 'off',
+    PGOPTIONS: '-c search_path=' + schema,
+    SMTP_USER: 'robot@example.org',
+    SMTP_PASSWORD: 'unused',
+    SMTP_HOST: '127.0.0.1',
+    API_ORIGIN: 'http://127.0.0.1:3100',
+    WEB_ORIGINS: 'http://localhost:5173',
+  });
+  db = new Db();
+  await db.pool.query('CREATE SCHEMA ' + schema);
+  assert.equal((await db.pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
+  await migrate(db);
+  await migrate(db);
+  app = await createApp();
+  app.get(Mailer).send = async (to, purpose, token) => {
+    messages.push({ to, purpose, token });
+  };
+  await app.listen(0, '127.0.0.1');
+  base = await app.getUrl();
+});
+after(async () => {
+  await app?.close();
+  if (db) {
+    await db.pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE');
+    await db.onModuleDestroy();
+  }
+});
+async function api(url, body, expected, token, ip = '192.0.2.21') {
+  const res = await fetch(base + url, {
+    method:
+      body === null ? 'GET' : url.endsWith('/role') || url === '/auth/nickname' ? 'PATCH' : 'POST',
+    body: body === null ? undefined : JSON.stringify(body),
+    headers: {
+      'content-type': 'application/json',
+      'X-Forwarded-For': ip,
+      ...(token ? { authorization: 'Bearer ' + token } : {}),
+    },
+  });
+  const result = await res.json();
+  assert.equal(
+    res.status,
+    expected,
+    url + ' returned ' + res.status + ' instead of ' + expected + ' ' + (result.message || ''),
+  );
+  return result;
+}
+const login = (addr, pw, status = 200) =>
+  api('/auth/login', { email: addr, password: pw }, status, undefined, '192.0.2.13');
+test('registration rejects role injection, sends a single verification link, requires both factors', async () => {
+  await api('/auth/register', { email, password, role: 'admin' }, 400);
+  await api('/auth/register', { email, password: 'short' }, 400);
+  assert.equal(messages.length, 0);
+  await api(
+    '/auth/register',
+    { email: email.toUpperCase(), password, nickname: '  Гонщик.Ё_7  ' },
+    202,
+  );
+  await api('/auth/resend-verification', { email }, 202);
+  assert.equal(messages.length, 1);
+  const { token, purpose, to } = messages[0];
+  assert.equal(to, email);
+  assert.equal(purpose, 'verify');
+  await login(email, password, 403);
+  await api('/auth/verify-email', { token, password: newPassword }, 400);
+  const responses = await Promise.all(
+    [1, 2].map(() =>
+      fetch(base + '/auth/verify-email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token, password }),
+      }),
+    ),
+  );
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 400]);
+  await api('/auth/register', { email, password: newPassword, nickname: 'OtherName' }, 202);
+  assert.equal(messages.length, 1);
+  const { accessToken, user } = await login(email, password);
+  assert.equal(user.role, 'user');
+  assert.equal(user.password_hash, undefined);
+  assert.equal(user.nickname, 'Гонщик.Ё_7');
+  assert.equal((await api('/auth/me', null, 200, accessToken)).email, email);
+  await api('/admin/users', null, 403, accessToken);
+  await api('/auth/logout', {}, 200, accessToken);
+  await api('/auth/me', null, 401, accessToken);
+});
+test('password change verifies current password and revokes all sessions and reset links', async () => {
+  const a = await login(email, password),
+    b = await login(email, password);
+  const response = await api('/auth/forgot-password', { email: 'missing@example.org' }, 202);
+  assert.deepEqual(await api('/auth/forgot-password', { email }, 202), response);
+  const { token, purpose } = messages.at(-1);
+  assert.equal(purpose, 'reset');
+  await api('/auth/change-password', { currentPassword: 'wrong', newPassword }, 401, a.accessToken);
+  await api(
+    '/auth/change-password',
+    { currentPassword: password, newPassword },
+    200,
+    a.accessToken,
+  );
+  await api('/auth/me', null, 401, a.accessToken);
+  await api('/auth/me', null, 401, b.accessToken);
+  await api('/auth/reset-password', { token, newPassword: password }, 400);
+  await login(email, password, 401);
+});
+test('reset is single-use, expires and revokes old sessions', async () => {
+  const a = await login(email, newPassword);
+  await api('/auth/forgot-password', { email }, 202);
+  const expired = messages.at(-1).token;
+  await db.pool.query(
+    "UPDATE email_tokens SET expires_at=now()-interval '1 hour', created_at=now()-interval '1 day'",
+  );
+  await api('/auth/reset-password', { token: expired, newPassword: password }, 400);
+  await api('/auth/forgot-password', { email }, 202);
+  const { token } = messages.at(-1);
+  await api('/auth/reset-password', { token, newPassword: password }, 200);
+  await api('/auth/reset-password', { token, newPassword }, 400);
+  await api('/auth/me', null, 401, a.accessToken);
+  await login(email, newPassword, 401);
+});
+test('admin must change temporary password, cannot demote self, can manage verified users', async () => {
+  const admin = 'admin@example.org';
+  await db.pool.query(
+    "INSERT INTO users(email,password_hash,verified_at,role,temporary_until) VALUES ($1,$2,now(),'admin',now()+interval '1 day')",
+    [admin, await hashPassword(password)],
+  );
+  const a = await login(admin, password);
+  assert.equal(a.user.mustChangePassword, true);
+  await api('/admin/users', null, 403, a.accessToken);
+  await api(
+    '/auth/change-password',
+    { currentPassword: password, newPassword },
+    200,
+    a.accessToken,
+  );
+  const { accessToken } = await login(admin, newPassword);
+  const { items } = await api('/admin/users', null, 200, accessToken);
+  assert.equal(items.length, 2);
+  const user = items.find((u) => u.email === email);
+  await api('/admin/users/' + a.user.id + '/role', { role: 'user' }, 403, accessToken);
+  const existing = await login(email, password);
+  const path = '/admin/users/' + user.id + '/role';
+  await api(path, { role: 'root' }, 400, accessToken);
+  assert.equal((await api(path, { role: 'admin' }, 200, accessToken)).role, 'admin');
+  await api('/auth/me', null, 401, existing.accessToken);
+  await api(path, { role: 'user' }, 200, accessToken);
+  assert.equal((await db.pool.query('SELECT * FROM role_changes')).rowCount, 2);
+});
+test('account pages are available and login is throttled', async () => {
+  for (const path of ['verify-email', 'change-password', 'forgot-password', 'reset-password']) {
+    const res = await fetch(base + '/auth/' + path);
+    assert.match(res.headers.get('content-security-policy'), /script-src 'self'/);
+    assert.match(await res.text(), /account.js/);
+  }
+  for (let i = 0; i <= 10; i++)
+    await api('/auth/login', {}, i === 10 ? 429 : 400, undefined, '192.0.2.52');
+});
+test('web sessions require the declared origin and never put bearer tokens in JSON', async () => {
+  const headers = {
+    'X-Gora-Client': 'web',
+    origin: 'http://localhost:5173',
+    'content-type': 'application/json',
+    'X-Forwarded-For': '192.0.2.28',
+  };
+  const res = await fetch(base + '/auth/login', {
+    headers,
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+  assert.equal(res.status, 200);
+  const result = await res.json();
+  assert.equal(result.accessToken, undefined);
+  const raw = res.headers.get('set-cookie');
+  assert.match(raw, /HttpOnly/);
+  assert.match(raw, /SameSite=Strict/);
+  const cookie = raw.split(';')[0];
+  const restore = async (extra) =>
+    fetch(base + '/auth/session', { headers: { ...headers, cookie, ...extra } });
+  assert.equal((await (await restore({})).json()).user.email, email);
+  assert.equal((await restore({ origin: 'https://untrusted.example.org' })).status, 403);
+  assert.equal((await (await restore({ 'X-Gora-Client': '' })).json()).user, null);
+  const logout = await fetch(base + '/auth/logout', {
+    headers: { ...headers, cookie },
+    method: 'POST',
+    body: '{}',
+  });
+  assert.equal(logout.status, 200);
+  assert.match(logout.headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/);
+  assert.equal((await (await restore({})).json()).user, null);
+});
+test('admin search, revoke, blocking and reactivation', async () => {
+  const access = (addr, pw, status = 200) =>
+    api('/auth/login', { email: addr, password: pw }, status, undefined, '192.0.2.42');
+  const admin = await access('admin@example.org', newPassword);
+  const { accessToken: token } = admin;
+  const user = await access(email, password);
+  const path = '/admin/users/' + user.user.id;
+  const found = await api(
+    '/admin/users/search',
+    { search: 'USER@', status: 'active', role: 'user' },
+    200,
+    token,
+  );
+  assert.equal(found.total, 1);
+  assert.equal(found.items[0].email, email);
+  const byNickname = await api('/admin/users/search', { search: 'гОнЩиК.ё' }, 200, token);
+  assert.equal(byNickname.items[0].nickname, 'Гонщик.Ё_7');
+  assert.ok(found.items[0].sessions >= 1);
+  await api(path + '/revoke', {}, 200, token);
+  await api('/auth/me', null, 401, user.accessToken);
+  const fresh = await access(email, password);
+  const block = async (id, blocked, expected, who = token) => {
+    const res = await fetch(base + '/admin/users/' + id + '/block', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + who },
+      body: JSON.stringify({ blocked }),
+    });
+    assert.equal(res.status, expected);
+  };
+  await block(admin.user.id, true, 403);
+  await block(admin.user.id, true, 403, fresh.accessToken);
+  await block(user.user.id, true, 200);
+  await api('/auth/me', null, 401, fresh.accessToken);
+  await access(email, password, 403);
+  assert.equal((await api('/admin/users/search', { status: 'blocked' }, 200, token)).total, 1);
+  await block(user.user.id, false, 200);
+  await access(email, password);
+});
+
+test('mail links use the trusted frontend origin and a fragment for one-time credentials', async () => {
+  const mail = new Mailer();
+  const sent = [];
+  mail.smtp.sendMail = async (message) => {
+    sent.push(message);
+  };
+  for (const [purpose, route] of [
+    ['verify', 'verify-email'],
+    ['reset', 'reset-password'],
+  ]) {
+    const token = randomBytes(32).toString('base64url');
+    await mail.send(email, purpose, token);
+    const link = new URL(sent.at(-1).text.split('\n')[2]);
+    assert.equal(link.origin, 'http://localhost:5173');
+    assert.equal(link.search, '');
+    assert.equal(link.pathname, '/' + route);
+    assert.equal(link.hash, '#token=' + token);
+  }
+});
+
+test('new passwords require eight characters, lower, upper, digit and punctuation or symbol', async () => {
+  for (const pw of [
+    'Abcde1!',
+    'UPPER12!',
+    'lower12!',
+    'NoNumber!',
+    'NoSymbol8',
+    'HasSpace1 ',
+    '  Aa1!  ',
+    'Aa1!' + 'x'.repeat(125),
+  ]) {
+    assert.throws(() => hashPassword(pw), /PASSWORD_REQUIREMENTS/);
+  }
+  await api(
+    '/auth/register',
+    { email: 'invalid@example.org', password: 'NoSymbol8' },
+    400,
+    null,
+    '192.0.2.61',
+  );
+  const legacy = 'previous passphrase';
+  const address = 'legacy@example.org';
+  await db.pool.query('INSERT INTO users(email,password_hash,verified_at) VALUES ($1,$2,now())', [
+    address,
+    await require('argon2').hash(legacy),
+  ]);
+  const { accessToken } = await api(
+    '/auth/login',
+    { email: address, password: legacy },
+    200,
+    null,
+    '192.0.2.61',
+  );
+  await api(
+    '/auth/change-password',
+    { currentPassword: legacy, newPassword: 'WeakPassword1' },
+    400,
+    accessToken,
+  );
+  await api(
+    '/auth/change-password',
+    { currentPassword: legacy, newPassword: 'Strong1!' },
+    200,
+    accessToken,
+  );
+});
+
+test('choice voting validates the pair and counts simultaneous guest requests only once', async () => {
+  const browserId = randomUUID();
+  const body = { questionId: 'limbs', optionId: 'arms', browserId };
+  const vote = (extra = {}, code = 200) => api('/choices/vote', { ...body, ...extra }, code);
+  await vote({ questionId: 'unknown' }, 400);
+  await vote({ optionId: 'now' }, 400);
+  await vote({ browserId: 'bad' }, 400);
+  await vote({ userId: randomUUID() }, 400);
+  const batch = await Promise.all(
+    Array.from({ length: 10 }, (_, i) => vote({ optionId: i % 2 ? 'legs' : 'arms' })),
+  );
+  assert.equal(batch.filter((r) => !r.repeated).length, 1);
+  assert.ok(
+    batch.every((r) => r.optionId === batch[0].optionId && r.votes.arms + r.votes.legs === 1),
+  );
+  const other = batch[0].optionId === 'legs' ? 'arms' : 'legs';
+  assert.deepEqual(await vote({ optionId: other }), { ...batch[0], repeated: true });
+  assert.deepEqual((await vote({ optionId: other, browserId: randomUUID() })).votes, {
+    arms: 1,
+    legs: 1,
+  });
+  assert.deepEqual((await vote({ questionId: 'jackpot', optionId: 'yearly' })).votes, {
+    now: 0,
+    yearly: 1,
+  });
+});
+
+test('first guest vote survives sign-in, repeat on another browser and sign-out', async () => {
+  const { accessToken } = await api('/auth/login', { email, password }, 200, null, '192.0.2.62');
+  const a = randomUUID(),
+    b = randomUUID(),
+    c = randomUUID();
+  const vote = (browserId, token, optionId = 'flight') =>
+    api('/choices/vote', { questionId: 'transport', optionId, browserId }, 200, token);
+  const first = await vote(a, null, 'teleport');
+  const expected = { optionId: 'teleport', repeated: true, votes: { teleport: 1, flight: 0 } };
+  assert.deepEqual(first, { ...expected, repeated: false });
+  assert.deepEqual(await vote(a, accessToken), expected);
+  assert.deepEqual(await vote(b, accessToken), expected);
+  assert.deepEqual(await vote(b), expected);
+  assert.equal((await vote(c)).votes.flight, 1);
+  assert.deepEqual(await vote(c, accessToken), expected);
+  assert.deepEqual(await vote(c), expected);
+});
+
+test('the guest cookie keeps the vote if local storage is reset', async () => {
+  async function vote(cookie) {
+    return fetch(base + '/choices/vote', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'X-Gora-Client': 'web',
+        origin: 'http://localhost:5173',
+        ...(cookie ? { cookie } : {}),
+      },
+      body: JSON.stringify({ questionId: 'lag', optionId: 'fps', browserId: randomUUID() }),
+    });
+  }
+  const response = await vote();
+  const cookie = response.headers.get('set-cookie');
+  assert.match(cookie, /HttpOnly/);
+  assert.equal((await response.json()).repeated, false);
+  const retry = await vote(cookie.split(';')[0]);
+  assert.deepEqual(await retry.json(), {
+    optionId: 'fps',
+    repeated: true,
+    votes: { ping: 0, fps: 1 },
+  });
+});
+
+test('web login links old guest answers before another device can vote, resolving overlaps', async () => {
+  const { accessToken } = await api('/auth/login', { email, password }, 200, null, '192.0.2.70');
+  const remote = randomUUID(),
+    browserId = randomUUID();
+  const onRemote = (questionId, optionId) =>
+    api('/choices/vote', { browserId: remote, questionId, optionId }, 200, accessToken);
+  await onRemote('office', 'mail');
+  let cookie = '';
+  const web = async (url, body) => {
+    const res = await fetch(base + url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'X-Gora-Client': 'web',
+        origin: 'http://localhost:5173',
+        'X-Forwarded-For': '192.0.2.71',
+        cookie,
+      },
+      body: JSON.stringify(body),
+    });
+    assert.equal(res.status, 200);
+    cookie ||= res.headers.get('set-cookie').split(';')[0];
+    return res.json();
+  };
+  await web('/choices/vote', { browserId, questionId: 'office', optionId: 'call' });
+  await web('/choices/vote', { browserId, questionId: 'perks', optionId: 'sleep' });
+  await web('/auth/login', { email, password });
+  assert.deepEqual(await onRemote('perks', 'food'), {
+    optionId: 'sleep',
+    repeated: true,
+    votes: { sleep: 1, food: 0 },
+  });
+  assert.deepEqual(await onRemote('office', 'call'), {
+    optionId: 'mail',
+    repeated: true,
+    votes: { call: 0, mail: 1 },
+  });
+  assert.deepEqual(
+    await web('/choices/vote', { browserId, questionId: 'office', optionId: 'call' }),
+    { optionId: 'mail', repeated: true, votes: { call: 0, mail: 1 } },
+  );
+});
+
+async function questionApi(method, path, token, status, body) {
+  const res = await fetch(base + path, {
+    method,
+    headers: {
+      'content-type': 'application/json',
+      'X-Forwarded-For': '192.0.2.88',
+      ...(token ? { authorization: 'Bearer ' + token } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  assert.equal(
+    res.status,
+    status,
+    method + ' ' + path + ' returned ' + res.status + ' ' + (data.message || ''),
+  );
+  return data;
+}
+const catalog = async () => (await questionApi('GET', '/choices/questions', null, 200)).items;
+const dashboard = async (token) => (await questionApi('GET', '/admin/choices', token, 200)).items;
+const questionLogin = async (admin) =>
+  (
+    await api(
+      '/auth/login',
+      admin ? { email: 'admin@example.org', password: newPassword } : { email, password },
+      200,
+      null,
+      '192.0.2.88',
+    )
+  ).accessToken;
+
+test('catalog retains original pairs, moderation is restricted and suggestions stay private', async () => {
+  const admin = await questionLogin(true),
+    user = await questionLogin(false);
+  const items = await catalog();
+  assert.equal(items.length, 20);
+  assert.deepEqual(
+    items.find((q) => q.id === 'limbs').options.map((o) => o.id),
+    ['arms', 'legs'],
+  );
+  const pair = { left: 'Быть невидимым', right: 'Читать мысли' };
+  await questionApi('GET', '/admin/choices', user, 403);
+  await questionApi('POST', '/admin/choices', user, 403, pair);
+  await questionApi('POST', '/choices/suggestions', null, 401, pair);
+  await questionApi('POST', '/choices/suggestions', user, 400, { ...pair, status: 'published' });
+  await questionApi('POST', '/choices/suggestions', user, 400, { ...pair, right: '   ' });
+  await questionApi('POST', '/admin/choices', admin, 400, { left: 'Test', right: 'test ' });
+  const getProgress = () => api('/progress', null, 200, user);
+  const beforeSuggestion = await getProgress();
+  const pending = await questionApi('POST', '/choices/suggestions', user, 201, pair);
+  assert.deepEqual(await getProgress(), beforeSuggestion);
+  assert.equal(pending.status, 'pending');
+  assert.equal((await catalog()).length, 20);
+  assert.equal((await dashboard(admin)).find((q) => q.id === pending.id).author, email);
+  assert.equal((await questionApi('GET', '/choices/suggestions', admin, 200)).items.length, 0);
+  await api(
+    '/choices/vote',
+    { questionId: pending.id, optionId: 'left', browserId: randomUUID() },
+    400,
+  );
+  const path = '/admin/choices/' + pending.id;
+  const edit = { ...pair, right: 'Слышать мысли', version: pending.version };
+  await questionApi('POST', path + '/approve', user, 403, edit);
+  await questionApi('POST', path + '/approve', admin, 200, edit);
+  const published = await getProgress();
+  assert.equal(published.xp, beforeSuggestion.xp + 40 + 30);
+  assert.ok(published.achievements.some((a) => a.id === 'author' && a.unlocked));
+  await questionApi('POST', path + '/reject', admin, 409, { version: 1 });
+  const added = (await catalog()).find((q) => q.id === pending.id);
+  assert.equal(added.options[1].text, edit.right);
+  assert.equal(added.author, undefined);
+  assert.equal(
+    (await questionApi('GET', '/choices/suggestions', user, 200)).items[0].status,
+    'published',
+  );
+  const another = await questionApi('POST', '/choices/suggestions', user, 201, {
+    ...pair,
+    right: 'Летать',
+  });
+  await questionApi('POST', '/admin/choices/' + another.id + '/reject', admin, 200, { version: 1 });
+  const afterRejection = await getProgress();
+  const [decision, ...previous] = afterRejection.notifications;
+  assert.equal(decision.kind, 'rejected');
+  assert.equal(decision.questionId, another.id);
+  assert.equal(decision.read, false);
+  assert.deepEqual({ ...afterRejection, notifications: previous }, published);
+  assert.equal(
+    (await catalog()).some((q) => q.id === another.id),
+    false,
+  );
+  assert.equal(
+    (await questionApi('GET', '/choices/suggestions', user, 200)).items[0].status,
+    'rejected',
+  );
+});
+
+test('admin CRUD keeps totals, blocks stale edits and stale votes, and removes a pair from play', async () => {
+  const admin = await questionLogin(true),
+    user = await questionLogin(false);
+  const pair = { left: '  Кофе  ', right: 'Чай' };
+  const { id, version } = await questionApi('POST', '/admin/choices', admin, 201, pair);
+  const path = '/admin/choices/' + id;
+  const published = (await catalog()).find((q) => q.id === id);
+  assert.equal(published.options[0].text, 'Кофе');
+  await questionApi('POST', '/admin/choices', admin, 409, { left: 'Чай', right: 'Кофе' });
+  const vote = { questionId: id, optionId: 'left', browserId: randomUUID(), version };
+  await api('/choices/vote', vote, 200);
+  const edit = { left: 'Эспрессо', right: 'Чай', version };
+  await questionApi('PATCH', path, user, 403, edit);
+  const changed = await questionApi('PATCH', path, admin, 200, edit);
+  await questionApi('PATCH', path, admin, 409, edit);
+  await api('/choices/vote', { ...vote, browserId: randomUUID() }, 409);
+  await api('/choices/vote', { ...vote, version: changed.version, optionId: 'right' }, 200);
+  const stats = (await dashboard(admin)).find((q) => q.id === id);
+  assert.equal(stats.left, 'Эспрессо');
+  assert.deepEqual([stats.leftVotes, stats.rightVotes], [1, 0]);
+  await questionApi('DELETE', path, user, 403, { version: changed.version });
+  await questionApi('DELETE', path, admin, 200, { version: changed.version });
+  assert.equal(
+    (await catalog()).some((q) => q.id === id),
+    false,
+  );
+  assert.equal(
+    (await dashboard(admin)).some((q) => q.id === id),
+    false,
+  );
+  await api('/choices/vote', { ...vote, version: changed.version }, 400);
+  const totals = await db.pool.query(
+    'SELECT count(*)::int AS n FROM choice_votes WHERE question_id=$1',
+    [id],
+  );
+  assert.equal(totals.rows[0].n, 1);
+});
+
+test('reaction starts are one-use, browser-bound and ranked by personal best', async () => {
+  const { ReactionService } = require('../dist/reaction.service');
+  const { digest } = require('../dist/security');
+  const game = app.get(ReactionService);
+  const first = randomUUID();
+  const stats = (browserId, token) => api('/reaction/stats', { browserId }, 200, token);
+  const signal = async (browserId, ms, userId = null) => {
+    const { attemptId } = await game.signal({ browser: digest(browserId), userId });
+    await db.pool.query(
+      "UPDATE reaction_players SET signal_at=clock_timestamp()-$2::int*interval '1 millisecond' WHERE signal_id=$1",
+      [attemptId, ms],
+    );
+    return { browserId, attemptId, ms };
+  };
+  const finish = (body, code = 200, token) => api('/reaction/finish', body, code, token);
+  assert.deepEqual(await stats(first), { players: 0, top: [], me: null });
+  const start = await api('/reaction/start', { browserId: first }, 200);
+  const attempt = { browserId: first, attemptId: start.attemptId, ms: 200 };
+  await finish({ ...attempt, ms: 0 }, 400);
+  await finish({ ...attempt, ms: 1.5 }, 400);
+  await finish({ ...attempt, ms: 10001 }, 400);
+  await finish({ ...attempt, ms: 9500 }, 409);
+  await finish({ ...attempt, browserId: randomUUID() }, 409);
+  await new Promise((resolve) => setTimeout(resolve, 205));
+  const [a, b] = await Promise.all([finish(attempt), finish(attempt)]);
+  assert.deepEqual(a, b);
+  assert.deepEqual(a.me.recent, [200]);
+  await finish({ ...attempt, ms: 180 }, 409);
+  const stale = await signal(first, 3000);
+  await finish({ ...stale, ms: 100 }, 409);
+  const replaced = await signal(first, 170);
+  await game.signal({ browser: digest(first), userId: null });
+  await finish(replaced, 409);
+  for (const ms of [270, 240, 380, 290, 250, 206]) await finish(await signal(first, ms));
+  const board = await stats(first);
+  assert.equal(board.players, 1);
+  assert.equal(board.me.best, 200);
+  assert.deepEqual(board.me.recent, [240, 380, 290, 250, 206]);
+  for (const ms of [140, 110, 140, 170, 145, 157, 154, 180, 190, 130, 185]) {
+    await finish(await signal(randomUUID(), ms));
+  }
+  const publicBoard = await api('/reaction/leaderboard', null, 200);
+  assert.equal(publicBoard.players, 12);
+  assert.equal(publicBoard.me, null);
+  assert.deepEqual(
+    publicBoard.top.map((e) => e.ms),
+    [110, 130, 140, 140, 145, 154, 157, 170, 180, 185],
+  );
+  assert.deepEqual(
+    publicBoard.top.map((e) => e.rank),
+    [1, 2, 3, 3, 5, 6, 7, 8, 9, 10],
+  );
+  assert.deepEqual(Object.keys(publicBoard.top[0]).sort(), ['ms', 'nickname', 'pilot', 'rank']);
+  assert.ok(publicBoard.top.every((e) => e.nickname === null));
+  assert.equal((await stats(first)).me.rank, 12);
+
+  const addr = 'racer@example.org';
+  await db.pool.query('INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now())', [
+    addr,
+    await hashPassword(password),
+  ]);
+  const { accessToken, user } = await api(
+    '/auth/login',
+    { email: addr, password },
+    200,
+    null,
+    '192.0.2.98',
+  );
+  const other = randomUUID();
+  const remote = await finish(await signal(other, 210, user.id), 200, accessToken);
+  assert.equal(remote.players, 13);
+  const web = async (url, body) => {
+    const res = await fetch(base + url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'X-Gora-Client': 'web',
+        origin: 'http://localhost:5173',
+        'X-Forwarded-For': '192.0.2.99',
+        cookie: 'gora-dev-choices=' + first,
+      },
+      body: JSON.stringify(body),
+    });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.equal((await web('/reaction/stats', { browserId: randomUUID() })).me.best, 200);
+  await web('/auth/login', { email: addr, password });
+  const merged = await stats(other, accessToken);
+  assert.equal(merged.players, 12);
+  assert.equal(merged.me.pilot, remote.me.pilot);
+  assert.equal(merged.me.best, 200);
+  assert.deepEqual(merged.me.recent, [380, 290, 250, 206, 210]);
+  assert.equal((await stats(first)).me, null);
+  const better = await finish(await signal(first, 105, user.id), 200, accessToken);
+  assert.equal(better.me.rank, 1);
+  assert.equal(better.top[0].pilot, remote.me.pilot);
+  assert.equal(better.players, 12);
+  assert.equal((await stats(randomUUID(), accessToken)).me.best, 105);
+  assert.equal(better.top[0].nickname, null);
+  const rename = (nickname, code, key = accessToken) =>
+    api('/auth/nickname', { nickname }, code, key);
+  await rename('Nice.name', 401, null);
+  await rename('гоНщик.ё_7', 409);
+  await rename('bad name', 400);
+  assert.equal((await rename('  Racer.007  ', 200)).user.nickname, 'Racer.007');
+  assert.equal((await api('/auth/session', null, 200, accessToken)).user.nickname, 'Racer.007');
+  const live = await api('/reaction/leaderboard', null, 200);
+  assert.deepEqual(live.top[0], { ...better.top[0], nickname: 'Racer.007' });
+  assert.equal((await stats(first, accessToken)).me.nickname, 'Racer.007');
+  const publicPath = '/progress/players/' + live.top[0].publicId;
+  const racer = await api(publicPath, null, 200);
+  assert.equal(racer.nickname, 'Racer.007');
+  assert.equal(racer.stats.bestStart, 105);
+  assert.notEqual(racer.publicId, user.id);
+  const preserved = (await rename(' Racer.007 ', 200)).user;
+  assert.ok(Date.parse(preserved.nicknameChangeAvailableAt) > Date.now() + 27 * 86400000);
+  const early = await rename('', 409);
+  assert.equal(early.message, 'NICKNAME_COOLDOWN');
+  assert.equal(early.nicknameChangeAvailableAt, preserved.nicknameChangeAvailableAt);
+  assert.equal((await rename('RACER.007', 409)).message, 'NICKNAME_COOLDOWN');
+  await db.pool.query(
+    "UPDATE users SET nickname_change_available_at=now()-interval '1 second' WHERE id=$1",
+    [user.id],
+  );
+  assert.equal((await rename('', 200)).user.nickname, null);
+  assert.equal((await rename('Another', 409)).message, 'NICKNAME_COOLDOWN');
+  assert.deepEqual((await api('/reaction/leaderboard', null, 200)).top[0], better.top[0]);
+  assert.equal((await api(publicPath, null, 200)).nickname, null);
+});
+
+test('registration accepts optional nicknames, rejects invalid and duplicate names, and handles races', async () => {
+  const register = (local, nickname, status, ip = '192.0.2.141') =>
+    api('/auth/register', { email: local + '@example.org', password, nickname }, status, null, ip);
+  const before = messages.length;
+  for (const nickname of ['ab', 'a'.repeat(21), '...', 'a@b', 'a b']) {
+    await register('invalid', nickname, 400);
+  }
+  const duplicate = await register('copy', 'гонщик.ё_7', 409, '192.0.2.142');
+  assert.equal(duplicate.message, 'NICKNAME_TAKEN');
+  assert.equal(messages.length, before);
+  await register('anonymous', undefined, 202, '192.0.2.142');
+  assert.equal(
+    (await db.pool.query("SELECT nickname FROM users WHERE email='anonymous@example.org'")).rows[0]
+      .nickname,
+    null,
+  );
+  const attempts = await Promise.all(
+    ['Speed-3', 'SPEED-3'].map((nickname, index) =>
+      fetch(base + '/auth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'X-Forwarded-For': '192.0.2.143' },
+        body: JSON.stringify({ email: 'speed' + index + '@example.org', password, nickname }),
+      }),
+    ),
+  );
+  assert.deepEqual(attempts.map((r) => r.status).sort(), [202, 409]);
+  assert.equal(messages.length, before + 2);
+  assert.equal(
+    (await db.pool.query("SELECT id FROM users WHERE email LIKE 'speed%@example.org'")).rowCount,
+    1,
+  );
+});
+test('nickname change is atomic, including two sessions racing for the first edit', async () => {
+  const ip = '192.0.2.146';
+  const address = 'nickname-race@example.org';
+  await db.pool.query(
+    "INSERT INTO users(email,nickname,password_hash,verified_at) VALUES($1,'Original',$2,now())",
+    [address, await hashPassword(password)],
+  );
+  const signIn = () => api('/auth/login', { email: address, password }, 200, null, ip);
+  const [a, b] = await Promise.all([signIn(), signIn()]);
+  assert.equal(a.user.nicknameChangeAvailableAt, null);
+  assert.equal(
+    (await api('/auth/nickname', { nickname: 'Original' }, 200, a.accessToken, ip)).user
+      .nicknameChangeAvailableAt,
+    null,
+  );
+  const replies = await Promise.all(
+    [a, b].map(async (session, i) => {
+      const res = await fetch(base + '/auth/nickname', {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': ip,
+          Authorization: 'Bearer ' + session.accessToken,
+        },
+        body: JSON.stringify({ nickname: 'Unique_' + i }),
+      });
+      return { status: res.status, data: await res.json() };
+    }),
+  );
+  assert.deepEqual(replies.map((r) => r.status).sort(), [200, 409]);
+  const winner = replies.find((r) => r.status === 200).data.user;
+  const loser = replies.find((r) => r.status === 409).data;
+  assert.equal(loser.message, 'NICKNAME_COOLDOWN');
+  assert.equal(loser.nicknameChangeAvailableAt, winner.nicknameChangeAvailableAt);
+  assert.deepEqual((await signIn()).user, winner);
+});
+
+test('memory reveals one card at a time and only records a solved board once', async () => {
+  const browserId = randomUUID();
+  const stats = () => api('/memory/stats', { browserId }, 200);
+  assert.deepEqual(await stats(), { players: 0, top: [], me: null });
+  await api('/memory/start', { browserId, index: 16 }, 400);
+  const stale = await api('/memory/start', { browserId, index: 0 }, 200);
+  const start = await api('/memory/start', { browserId, index: 0 }, 200);
+  assert.deepEqual(Object.keys(start).sort(), ['attemptId', 'face']);
+  const body = { browserId, attemptId: start.attemptId, flip: 2, index: 1 };
+  await api('/memory/reveal', { ...body, attemptId: stale.attemptId }, 409);
+  await api('/memory/reveal', { ...body, browserId: randomUUID() }, 409);
+  await api('/memory/reveal', { ...body, flip: 3 }, 409);
+  await api('/memory/reveal', { ...body, index: 0 }, 409);
+  await api('/memory/reveal', { ...body, moves: 8, ms: 54 }, 400);
+  const { deck } = (
+    await db.pool.query('SELECT deck FROM memory_players WHERE attempt_id=$1', [start.attemptId])
+  ).rows[0];
+  assert.equal(deck[0], start.face);
+  const positions = Array.from({ length: 8 }, (_, n) =>
+    deck.flatMap((face, index) => (face === n ? [index] : [])),
+  );
+  assert.ok(positions.every((p) => p.length === 2));
+  const miss = deck.findIndex((n) => n !== start.face);
+  let flip = 2;
+  const reveal = (index, code = 200) => api('/memory/reveal', { ...body, flip, index }, code);
+  const first = await reveal(miss);
+  assert.deepEqual(first, { face: deck[miss] });
+  assert.deepEqual(await reveal(miss), first);
+  assert.equal((await stats()).players, 0);
+  const sequence = positions.flat();
+  for (const index of sequence.slice(0, -1)) {
+    flip++;
+    if (flip === 5) await reveal(sequence[0], 409);
+    assert.deepEqual(await reveal(index), { face: deck[index] });
+  }
+  assert.equal((await stats()).players, 0);
+  flip++;
+  const [finish, retry] = await Promise.all([reveal(sequence.at(-1)), reveal(sequence.at(-1))]);
+  assert.deepEqual(finish, retry);
+  assert.equal(finish.score.moves, 9);
+  assert.ok(finish.score.ms > 0);
+  assert.deepEqual(finish.board.me.best, finish.score);
+  assert.equal(finish.board.me.rank, 1);
+  assert.deepEqual(await stats(), finish.board);
+  assert.equal(
+    (await db.pool.query('SELECT * FROM memory_results WHERE attempt_id=$1', [body.attemptId]))
+      .rowCount,
+    1,
+  );
+  flip++;
+  await reveal(1, 409);
+});
+
+test('memory ranks by moves then time, handles ties and merges guest results on login', async () => {
+  const { digest } = require('../dist/security');
+  const add = async (browser, id = null) => {
+    const { rows } = await db.pool.query(
+      'INSERT INTO memory_players(browser_hash,user_id) VALUES($1,$2) RETURNING id',
+      [id ? null : digest(browser), id],
+    );
+    return rows[0].id;
+  };
+  const score = (id, moves, ms) =>
+    db.pool.query(
+      'INSERT INTO memory_results(attempt_id,player_id,moves,ms) VALUES(gen_random_uuid(),$1,$2,$3)',
+      [id, moves, ms],
+    );
+  const guest = randomUUID();
+  const player = await add(guest);
+  await score(player, 10, 1000);
+  await score(player, 8, 85000);
+  await score(player, 8, 76000);
+  for (const [moves, ms] of [
+    [8, 88000],
+    [8, 70000],
+    [8, 76000],
+    [11, 9000],
+    [12, 7000],
+    [13, 8000],
+    [15, 10000],
+    [18, 17000],
+    [18, 16000],
+    [21, 34000],
+  ])
+    await score(await add(randomUUID()), moves, ms);
+  const stats = (browserId, token) => api('/memory/stats', { browserId }, 200, token);
+  const current = await stats(guest);
+  assert.equal(current.players, 12);
+  assert.equal(current.top.length, 10);
+  assert.deepEqual(
+    current.top.slice(0, 4).map((r) => [r.moves, r.ms, r.rank]),
+    [
+      [8, 70000, 1],
+      [8, 76000, 2],
+      [8, 76000, 2],
+      [8, 88000, 4],
+    ],
+  );
+  assert.equal(current.me.rank, 2);
+  assert.equal(current.top.filter((r) => r.player === player).length, 1);
+  const addr = 'memory@example.org',
+    ip = '192.0.2.152';
+  const {
+    rows: [user],
+  } = await db.pool.query(
+    "INSERT INTO users(email, nickname,password_hash,verified_at) VALUES($1,'MemoryWinner',$2,now()) RETURNING id, public_id",
+    [addr, await hashPassword(password)],
+  );
+  const member = await add(null, user.id);
+  await score(member, 25, 5000);
+  const { accessToken } = await api('/auth/login', { email: addr, password }, 200, null, ip);
+  assert.equal((await stats(randomUUID(), accessToken)).me.rank, 13);
+  const loginWeb = await fetch(base + '/auth/login', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'X-Gora-Client': 'web',
+      origin: 'http://localhost:5173',
+      'X-Forwarded-For': ip,
+      cookie: 'gora-dev-choices=' + guest,
+    },
+    body: JSON.stringify({ email: addr, password }),
+  });
+  assert.equal(loginWeb.status, 200);
+  const merged = await api('/progress', null, 200, accessToken);
+  assert.equal(merged.xp, 4 * 30 + 15 + 15 + 40);
+  assert.equal(merged.achievements.find((a) => a.id === 'sharp').unlocked, true);
+  const joined = await stats(randomUUID(), accessToken);
+  assert.equal(joined.players, 12);
+  assert.deepEqual(joined.me, {
+    player: member,
+    nickname: 'MemoryWinner',
+    rank: 2,
+    best: { moves: 8, ms: 76000 },
+  });
+  assert.equal((await stats(guest)).me, null);
+  const leaderboard = await api('/memory/leaderboard', null, 200);
+  assert.equal(leaderboard.me, null);
+  assert.deepEqual(
+    leaderboard.top.find((item) => item.player === member),
+    {
+      player: member,
+      rank: 2,
+      nickname: 'MemoryWinner',
+      publicId: user.public_id,
+      moves: 8,
+      ms: 76000,
+    },
+  );
+  const visible = await api('/progress/players/' + user.public_id, null, 200);
+  const { notifications, ...publicProgress } = merged;
+  assert.equal(notifications.length, 4);
+  assert.deepEqual(
+    notifications.filter((n) => n.kind === 'level').map((n) => n.level),
+    [2],
+  );
+  assert.deepEqual(visible.progress, publicProgress);
+  assert.equal(visible.stats.wins, 4);
+  assert.equal(visible.stats.bestMoves, 8);
+  assert.equal(visible.stats.bestTime, 76000);
+  assert.equal(leaderboard.top[0].nickname, null);
+  assert.equal(leaderboard.top[0].publicId, undefined);
+  assert.ok(!JSON.stringify(leaderboard).includes(addr));
+});
+
+test('level boundaries keep excess XP and have no level cap', () => {
+  const { levelAt } = require('../dist/progress');
+  let floor = 0;
+  for (let level = 1; level <= 100; level++) {
+    const next = floor + 50 * (level + 1);
+    for (const xp of [floor, next - 1]) assert.deepEqual(levelAt(xp), { level, xp, floor, next });
+    floor = next;
+  }
+});
+
+async function playerForProgress(addr, ip) {
+  const {
+    rows: [user],
+  } = await db.pool.query(
+    'INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now()) RETURNING id',
+    [addr, await hashPassword(password)],
+  );
+  const { accessToken } = await api('/auth/login', { email: addr, password }, 200, null, ip);
+  return {
+    id: user.id,
+    request: (route = '', body = null, status = 200) =>
+      api('/progress' + route, body, status, accessToken, ip),
+    accessToken,
+  };
+}
+const earned = (p) => p.achievements.filter((a) => a.unlocked).map((a) => a.id);
+
+test('progress is private, validates submissions and daily retries only improve skills', async () => {
+  const { request, id } = await playerForProgress('badges@example.org', '192.0.2.180');
+  const empty = await request();
+  assert.equal(empty.xp, 0);
+  assert.equal(empty.level, 1);
+  assert.deepEqual(earned(empty), []);
+  const quiz = { mode: 'cinema', answers: [0, 0, 0] };
+  await api('/progress', null, 401);
+  await api('/progress/quiz', quiz, 401);
+  await request('/quiz', { ...quiz, xp: 999 }, 400);
+  await request('/quiz', { ...quiz, userId: id }, 400);
+  await request('/quiz', { ...quiz, mode: 'memory' }, 400);
+  await request('/quiz', { ...quiz, answers: [1] }, 400);
+  await request('/quiz', { ...quiz, answers: [-1, 1, 2] }, 400);
+  await request('/hero', { hero: 'unknown', mix: [1, 2, 3] }, 400);
+  await request('/hero', { hero: 'mario', mix: [1, 2, 256] }, 400);
+  await request('/color', { goal: [0, 0, 1.5], mix: [1, 2, 3] }, 400);
+  await request('/color', { goal: [1, 2, 3], mix: [] }, 400);
+  const retries = await Promise.all([request('/quiz', quiz), request('/quiz', quiz)]);
+  for (const p of retries) {
+    assert.equal(p.xp, 40);
+    assert.deepEqual(earned(p), ['first']);
+  }
+  const perfect = await request('/quiz', { ...quiz, answers: [1, 0, 2] });
+  assert.equal(perfect.xp, 65);
+  assert.deepEqual(earned(perfect), ['first', 'cinema']);
+  assert.deepEqual(await request('/quiz', quiz), perfect);
+  const raid = await request('/quiz', { mode: 'raid', answers: [0, 1, 2] });
+  assert.equal(raid.level, 2);
+  assert.equal(raid.xp, 130);
+  assert.deepEqual(earned(raid), ['first', 'cinema', 'raid', 'tests']);
+  await db.pool.query('UPDATE activity_results SET played_on=played_on-1 WHERE user_id=$1', [id]);
+  const later = await request('/quiz', quiz);
+  assert.equal(later.xp, 155);
+  assert.equal(later.bonus, raid.bonus);
+  assert.deepEqual(await request(), later);
+});
+
+test('a vote, start, board, hero and shade each add XP once and combine across projects', async () => {
+  const ip = '192.0.2.181';
+  const { request, id, accessToken } = await playerForProgress('gamer@example.org', ip);
+  assert.equal((await request()).xp, 0);
+  const vote = { browserId: randomUUID(), questionId: 'limbs', optionId: 'arms' };
+  await api('/choices/vote', vote, 200, accessToken, ip);
+  await api('/choices/vote', { ...vote, browserId: randomUUID() }, 200, accessToken, ip);
+  const first = await request();
+  assert.equal(first.xp, 20);
+  assert.equal(first.achievements.find((a) => a.id === 'choice').value, 1);
+  await db.pool.query(
+    `WITH p AS (INSERT INTO reaction_players(user_id) VALUES ($1) RETURNING id)
+    INSERT INTO reaction_results(attempt_id,player_id,ms) SELECT gen_random_uuid(),id,250 FROM p`,
+    [id],
+  );
+  await db.pool.query(
+    `WITH p AS (INSERT INTO memory_players(user_id) VALUES ($1) RETURNING id)
+    INSERT INTO memory_results(attempt_id,player_id,moves,ms) SELECT gen_random_uuid(),id,14,12345 FROM p`,
+    [id],
+  );
+  const history = await request();
+  assert.equal(history.xp, 20 + 5 + 25 + 30 + 15 + 40);
+  assert.deepEqual(earned(history), ['first', 'reaction', 'memory', 'sharp']);
+  const hero = { hero: 'mario', mix: [0, 0, 0] };
+  const one = await request('/hero', hero);
+  assert.equal(one.xp, history.xp + 10);
+  assert.deepEqual(await request('/hero', hero), one);
+  assert.equal((await request('/hero', { ...hero, mix: [27, 86, 214] })).xp, one.xp + 25);
+  for (const key of ['crash', 'scorpion', 'rayman', 'baron', 'jimmy', 'kratos'])
+    await request('/hero', { ...hero, hero: key });
+  const full = await request();
+  assert.equal(full.xp, history.xp + 70 + 25 + 40);
+  assert.ok(earned(full).includes('heroes'));
+  const shade = { goal: [0, 0, 0], mix: [0, 0, 0] };
+  const start = await request('/color', shade);
+  assert.equal(start.xp, full.xp + 5 + 25);
+  assert.deepEqual(await request('/color', shade), start);
+  for (let i = 1; i < 10; i++) await request('/color', { ...shade, goal: [0, 0, i] });
+  const ten = await request();
+  assert.equal(ten.xp, start.xp + 45 + 25);
+  assert.deepEqual(await request('/color', { ...shade, goal: [0, 0, 22] }), ten);
+  await request('/quiz', { mode: 'cinema', answers: [0, 0, 0] });
+  const all = await request('/quiz', { mode: 'raid', answers: [0, 0, 0] });
+  assert.ok(earned(all).includes('explorer'));
+  assert.equal(all.xp, all.sources.reduce((n, s) => n + s.xp * s.count, 0) + all.bonus);
+  assert.deepEqual(await request(), all);
+});
+
+test('XP ranking has ten stable places, shared ranks, verified active players and no login fields', async () => {
+  const { rows } = await db.pool
+    .query(`INSERT INTO users(email,password_hash,verified_at,blocked_at,nickname)
+ SELECT 'top-'||i||'@example.org','disabled',CASE WHEN i!=14 THEN now() END,
+ CASE WHEN i=13 THEN now() END,CASE WHEN i<>11 THEN 'Leader.'||i END
+ FROM generate_series(1,14)i RETURNING id,public_id,email,nickname`);
+  for (const [i, player] of rows.entries()) {
+    await db.pool.query(
+      `WITH p AS (INSERT INTO reaction_players(user_id) VALUES($1) RETURNING id)
+     INSERT INTO reaction_results(attempt_id,player_id,ms)
+     SELECT gen_random_uuid(),id,400 FROM p CROSS JOIN generate_series(1,$2)`,
+      [player.id, 100 + (i === 10 ? 11 : i)],
+    );
+  }
+  const getTop = () => api('/progress/leaderboard', null, 200);
+  const { top, players } = await getTop();
+  assert.ok(players >= 12);
+  assert.equal(top.length, 10);
+  assert.deepEqual(top, (await getTop()).top);
+  assert.deepEqual(
+    top.map((x) => x.rank),
+    [1, 1, 3, 4, 5, 6, 7, 8, 9, 10],
+  );
+  assert.ok(top.some((x) => !x.nickname));
+  assert.equal(new Set(top.map((p) => p.publicId)).size, 10);
+  for (const [i, p] of top.entries()) {
+    assert.ok(!i || p.xp <= top[i - 1].xp);
+    const publicProfile = await api('/progress/players/' + p.publicId, null, 200);
+    assert.deepEqual(Object.keys(publicProfile).sort(), [
+      'nickname',
+      'progress',
+      'publicId',
+      'stats',
+    ]);
+    assert.equal(publicProfile.nickname, p.nickname);
+    assert.equal(publicProfile.progress.xp, p.xp);
+    assert.equal(publicProfile.progress.level, p.level);
+    assert.equal(publicProfile.progress.achievements.filter((a) => a.unlocked).length, p.unlocked);
+    assert.equal(publicProfile.stats.bestStart, 400);
+    assert.equal(publicProfile.stats.bestTime, null);
+    const data = JSON.stringify([p, publicProfile]);
+    assert.doesNotMatch(data, /email|password|blocked|sessions|@example|"role"|verifiedAt|userId/i);
+    assert.ok(!rows.some((row) => data.includes(row.id)));
+  }
+  for (const key of [
+    rows[12].public_id,
+    rows[13].public_id,
+    rows[0].id,
+    'not-a-uuid',
+    randomUUID(),
+  ]) {
+    await api('/progress/players/' + key, null, 404);
+  }
+});
+
+test('notifications are private, deduplicated, and acknowledgements are scoped to the displayed badges', async () => {
+  const a = await playerForProgress('inbox-a@example.org', '192.0.2.191');
+  const b = await playerForProgress('inbox-b@example.org', '192.0.2.192');
+  const read = '/notifications/read';
+  const quiz = { mode: 'cinema', answers: [1, 0, 2] };
+  assert.deepEqual((await a.request()).notifications, []);
+  await api('/progress' + read, { ids: ['first'] }, 401);
+  await a.request(read, { ids: [], userId: b.id }, 400);
+  await a.request(read, { ids: [] }, 400);
+  await a.request(read, { ids: [1] }, 400);
+  await a.request(read, { ids: ['first'], userId: b.id }, 400);
+  await a.request(read, { ids: ['first'] });
+  await Promise.all([a.request('/quiz', quiz), a.request('/quiz', quiz), b.request('/quiz', quiz)]);
+  const first = await a.request();
+  assert.deepEqual(
+    first.notifications.map((n) => n.id),
+    ['cinema', 'first'],
+  );
+  assert.ok(first.notifications.every((n) => !n.read && Date.parse(n.createdAt)));
+  assert.deepEqual((await a.request('/quiz', quiz)).notifications, first.notifications);
+  await a.request(read, { ids: ['first'] });
+  const next = await a.request('/quiz', { mode: 'raid', answers: [0, 0, 1] });
+  assert.deepEqual(
+    next.notifications.map((n) => [n.id, n.read]),
+    [
+      ['level-2', false],
+      ['raid', false],
+      ['tests', false],
+      ['cinema', false],
+      ['first', true],
+    ],
+  );
+  const seen = first.notifications.map((n) => n.id);
+  await Promise.all([a.request(read, { ids: seen }), a.request(read, { ids: seen })]);
+  const second = await a.request();
+  assert.deepEqual(
+    second.notifications.filter((n) => !n.read).map((n) => n.id),
+    ['level-2', 'raid', 'tests'],
+  );
+  assert.equal(second.xp, next.xp);
+  assert.ok((await b.request()).notifications.every((n) => !n.read));
+  await a.request(read, { ids: second.notifications.map((n) => n.id) });
+  const session = await api(
+    '/auth/login',
+    { email: 'inbox-a@example.org', password },
+    200,
+    null,
+    '192.0.2.193',
+  );
+  const reopened = await api('/progress', null, 200, session.accessToken);
+  assert.ok(reopened.notifications.every((n) => n.read));
+  const publicData = await api('/progress/players/' + session.user.publicId, null, 200);
+  assert.ok(!JSON.stringify(publicData).includes('notifications'));
+  assert.ok(!JSON.stringify(publicData).includes(a.id));
+});
+
+test('migration keeps old awards read and a newly observed score arrives unread', async () => {
+  const player = await playerForProgress('before-inbox@example.org', '192.0.2.194');
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best) VALUES ($1,'cinema','cinema',1)`,
+    [player.id],
+  );
+  await db.tx(require('../dist/notifications').seedReadAchievements);
+  const existing = await player.request();
+  assert.deepEqual(existing.notifications, [{ id: 'first', createdAt: null, read: true }]);
+  await db.pool.query(
+    `WITH p AS (INSERT INTO reaction_players(user_id) VALUES ($1) RETURNING id)
+     INSERT INTO reaction_results(attempt_id,player_id,ms) SELECT gen_random_uuid(),id,245 FROM p`,
+    [player.id],
+  );
+  const updated = await player.request();
+  assert.deepEqual(
+    updated.notifications.map((n) => [n.id, n.read]),
+    [
+      ['reaction', false],
+      ['first', true],
+    ],
+  );
+  assert.deepEqual((await player.request()).notifications, updated.notifications);
+});
+
+test('a level jump is recorded once per level, with a silent migration baseline', async () => {
+  const player = await playerForProgress('jump@example.org', '192.0.2.195');
+  const add = (from, to) =>
+    db.pool.query(
+      `INSERT INTO activity_results(user_id,activity,item,best,played_on)
+     SELECT $1,'cinema','cinema',1,current_date-n FROM generate_series($2::int,$3::int) n`,
+      [player.id, from, to],
+    );
+  await add(1, 5);
+  await db.tx(require('../dist/notifications').seedLevels);
+  const levels = (result) => result.notifications.filter((n) => n.kind === 'level');
+  const [old] = levels(await player.request());
+  assert.equal(old.level, 2);
+  assert.equal(old.read, true);
+  assert.equal(old.createdAt, null);
+  await add(6, 20);
+  const requests = await Promise.all([player.request(), player.request(), player.request()]);
+  for (const result of requests) {
+    assert.equal(result.level, 4);
+    assert.deepEqual(
+      levels(result).map((n) => [n.level, n.read]),
+      [
+        [3, false],
+        [4, false],
+        [2, true],
+      ],
+    );
+  }
+  await player.request('/notifications/read', { ids: ['level-3'] });
+  assert.deepEqual(
+    levels(await player.request())
+      .filter((n) => !n.read)
+      .map((n) => n.level),
+    [4],
+  );
+});
+
+test('moderation events reach only active admins and the author, once per committed decision', async () => {
+  const writer = await playerForProgress('writer@example.org', '192.0.2.196');
+  const admin = await playerForProgress('review@example.org', '192.0.2.197');
+  const other = await playerForProgress('review2@example.org', '192.0.2.198');
+  const viewer = await playerForProgress('viewer@example.org', '192.0.2.199');
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=ANY($1::uuid[])", [
+    [admin.id, other.id],
+  ]);
+  await db.pool.query("UPDATE users SET nickname='Writer' WHERE id=$1", [writer.id]);
+  const submit = (body) =>
+    api('/choices/suggestions', body, 201, writer.accessToken, '192.0.2.196');
+  const decide = (q, op, body, status = 200) =>
+    api(
+      '/admin/choices/' + q.id + '/' + op,
+      { version: q.version, ...body },
+      status,
+      admin.accessToken,
+      '192.0.2.197',
+    );
+  const pair = { left: 'Мысли вслух', right: 'Разговор во сне' };
+  const q = await submit(pair);
+  const notices = async (player) => (await player.request()).notifications;
+  const [incoming] = await notices(admin);
+  await api('/progress/notifications/unread', null, 401);
+  assert.deepEqual((await admin.request('/notifications/unread')).ids, [incoming.id]);
+  assert.deepEqual((await viewer.request('/notifications/unread')).ids, []);
+  assert.equal(incoming.kind, 'suggested');
+  assert.equal(incoming.questionId, q.id);
+  assert.equal(incoming.nickname, 'Writer');
+  assert.equal(incoming.read, false);
+  assert.ok(!JSON.stringify(incoming).includes('@'));
+  assert.deepEqual(await notices(writer), []);
+  assert.deepEqual(await notices(viewer), []);
+  await viewer.request('/notifications/read', { ids: [incoming.id] });
+  assert.deepEqual(await notices(admin), [incoming]);
+  await admin.request('/notifications/read', { ids: [incoming.id] });
+  assert.equal((await notices(admin))[0].read, true);
+  assert.equal((await notices(other))[0].read, false);
+  await decide(
+    q,
+    'approve',
+    { left: 'Всегда говорить только правду', right: 'Верить всему, что тебе говорят' },
+    409,
+  );
+  assert.deepEqual(await notices(writer), []);
+  assert.equal((await notices(other))[0].read, false);
+  const edited = { ...pair, left: 'Говорить всё, что думаешь' };
+  await decide(q, 'approve', edited);
+  await decide(q, 'reject', {}, 409);
+  const approved = (await notices(writer)).filter((n) => n.questionId);
+  assert.equal(approved.length, 1);
+  assert.equal(approved[0].kind, 'approved');
+  assert.equal(approved[0].left, edited.left);
+  assert.equal(approved[0].read, false);
+  assert.equal((await notices(other))[0].read, true);
+  assert.equal((await notices(other))[0].status, 'published');
+  assert.deepEqual(await notices(viewer), []);
+  await writer.request('/notifications/read', { ids: [approved[0].id] });
+  const second = await submit({ left: 'Солнце', right: 'Луна' });
+  await db.pool.query("UPDATE users SET role='user' WHERE id=$1", [other.id]);
+  assert.deepEqual(await notices(other), []);
+  assert.deepEqual((await other.request('/notifications/unread')).ids, []);
+  await decide(second, 'reject', {});
+  const events = (await notices(writer)).filter((n) => n.questionId);
+  assert.deepEqual(
+    events.map((n) => [n.kind, n.read]),
+    [
+      ['rejected', false],
+      ['approved', true],
+    ],
+  );
+  assert.equal(events[0].questionId, second.id);
+  assert.ok((await notices(admin)).every((n) => n.kind === 'suggested' && n.read));
+  const own = await api('/choices/suggestions', pair, 201, admin.accessToken, '192.0.2.197');
+  assert.ok(!(await notices(admin)).some((n) => n.questionId === own.id));
+  const direct = await api('/admin/choices', pair, 201, admin.accessToken, '192.0.2.197');
+  assert.equal(
+    (await db.pool.query('SELECT 1 FROM account_events WHERE question_id=$1', [direct.id]))
+      .rowCount,
+    0,
+  );
+});
+
+const socketUrl = () => base.replace('http:', 'ws:') + '/progress/notifications/ws';
+function openNotifications(player, origin = 'http://localhost:5173') {
+  const WS = require('ws');
+  return new WS(socketUrl(), {
+    origin,
+    handshakeTimeout: 3000,
+    headers: player ? { cookie: 'gora-dev=' + player.accessToken } : {},
+  });
+}
+const socketEvent = (socket, event) =>
+  require('node:events').once(socket, event, { signal: AbortSignal.timeout(3000) });
+async function subscribe(t, player) {
+  const ws = openNotifications(player);
+  t.after(() => ws.terminate());
+  const [first] = await socketEvent(ws, 'message');
+  assert.equal(first.toString(), 'ready');
+  const events = [];
+  ws.on('message', (data) => events.push(data.toString()));
+  return { ws, events };
+}
+
+test('notifications require the web session and trusted origin and stop on logout', async (t) => {
+  const player = await playerForProgress('socket@example.org', '192.0.2.203');
+  for (const [identity, origin, status] of [
+    [undefined, 'http://localhost:5173', 401],
+    [player, 'https://other.example', 403],
+  ]) {
+    const socket = openNotifications(identity, origin);
+    await assert.rejects(
+      socketEvent(socket, 'open'),
+      new RegExp('Unexpected server response: ' + status),
+    );
+  }
+  const { ws } = await subscribe(t, player);
+  const closed = socketEvent(ws, 'close');
+  await api('/auth/logout', {}, 200, player.accessToken, '192.0.2.203');
+  assert.equal((await closed)[0], 4001);
+});
+
+test('approval commits the author award and level together before the first vote or progress refresh', async (t) => {
+  const writer = await playerForProgress('live-writer@example.org', '192.0.2.204');
+  const admin = await playerForProgress('live-review@example.org', '192.0.2.205');
+  const observer = await playerForProgress('live-reader@example.org', '192.0.2.206');
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
+  await writer.request('/quiz', { mode: 'cinema', answers: [0, 0, 0] });
+  const sender = await subscribe(t, writer),
+    second = await subscribe(t, writer);
+  const reviewer = await subscribe(t, admin),
+    outsider = await subscribe(t, observer);
+  const proposed = socketEvent(reviewer.ws, 'message');
+  const pair = { left: 'Выбрать рассвет', right: 'Выбрать закат' };
+  const q = await api('/choices/suggestions', pair, 201, writer.accessToken, '192.0.2.204');
+  await proposed;
+  assert.deepEqual(sender.events, []);
+  const received = [sender, second, reviewer].map((peer) => socketEvent(peer.ws, 'message'));
+  await api(
+    '/admin/choices/' + q.id + '/approve',
+    { ...pair, version: q.version },
+    200,
+    admin.accessToken,
+    '192.0.2.205',
+  );
+  await Promise.all(received);
+  // Direct database read, without running a progress handler that could repair a missed award.
+  const {
+    rows: [record],
+  } = await db.pool.query(
+    `SELECT (n.created_at=q.reviewed_at) AS immediate, n.read_at, e.level,
+       (SELECT count(*)::int FROM choice_votes WHERE question_id=q.id) AS votes
+     FROM choice_questions q
+     JOIN achievement_notifications n ON n.user_id=q.author_id AND n.achievement_id='author'
+     JOIN account_events e ON e.user_id=q.author_id AND e.kind='level'
+     WHERE q.id=$1`,
+    [q.id],
+  );
+  assert.deepEqual(record, { immediate: true, read_at: null, level: 2, votes: 0 });
+  assert.deepEqual(sender.events, ['changed']);
+  assert.deepEqual(second.events, ['changed']);
+  assert.deepEqual(reviewer.events, ['changed', 'changed']);
+  assert.equal((await writer.request()).xp, 110);
+  const read = socketEvent(second.ws, 'message');
+  await writer.request('/notifications/read', { ids: ['author'] });
+  await read;
+  assert.deepEqual(outsider.events, []);
+  const rollback = new Error('rollback');
+  await assert.rejects(
+    db.tx(async (client) => {
+      await client.query('UPDATE account_events SET read_at=now() WHERE user_id=$1', [writer.id]);
+      throw rollback;
+    }),
+    rollback,
+  );
+  // A later committed event provides a delivery barrier for the rollback check.
+  const next = socketEvent(second.ws, 'message');
+  await writer.request('/notifications/read', { ids: ['level-2'] });
+  await next;
+  assert.deepEqual(second.events, ['changed', 'changed', 'changed']);
+  assert.deepEqual(outsider.events, []);
+});
+
+test('racer stays at 9/10 on a false start, an invalid finish and a superseded signal', async (t) => {
+  const { ReactionService } = require('../dist/reaction.service');
+  const game = app.get(ReactionService);
+  const player = await playerForProgress('nine-starts@example.org', '192.0.2.207');
+  const identity = { browser: randomBytes(32), userId: player.id };
+  await db.pool.query(
+    `WITH p AS (INSERT INTO reaction_players(user_id) VALUES ($1) RETURNING id)
+     INSERT INTO reaction_results(attempt_id,player_id,ms)
+     SELECT gen_random_uuid(),p.id,310 FROM p CROSS JOIN generate_series(1,9)`,
+    [player.id],
+  );
+  const before = await player.request();
+  const racer = (progress) => progress.achievements.find((a) => a.id === 'racer');
+  assert.equal(racer(before).value, 9);
+  const peer = await subscribe(t, player);
+  const early = await game.signal(identity);
+  await assert.rejects(game.finish(identity, early.attemptId, 9999), /INVALID_START/);
+  const valid = await game.signal(identity);
+  await assert.rejects(game.finish(identity, early.attemptId, 310), /INVALID_START/);
+  assert.deepEqual(await player.request(), before);
+  assert.deepEqual(peer.events, []);
+  await db.pool.query(
+    "UPDATE reaction_players SET signal_at=now()-interval '310 milliseconds' WHERE user_id=$1",
+    [player.id],
+  );
+  const event = socketEvent(peer.ws, 'message');
+  await game.finish(identity, valid.attemptId, 310);
+  await event;
+  await game.finish(identity, valid.attemptId, 310);
+  const final = await player.request();
+  assert.equal(racer(final).unlocked, true);
+  assert.equal(final.xp, before.xp + 5 + 30);
+  assert.equal(final.notifications.filter((n) => n.id === 'racer').length, 1);
+  assert.deepEqual(peer.events, ['changed']);
+});
