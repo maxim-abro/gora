@@ -1171,7 +1171,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-CfR3E_lW.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-BXhsr4SJ.mjs'))
 	},
 	{
 		name: "leaderboard",
@@ -1208,7 +1208,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-CWNIQnOF.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-DYOjBZO-.mjs'))
 	},
 	{
 		name: "tests",
@@ -1548,10 +1548,12 @@ var virtual_nuxt__23build_2Fcomponents_plugin_default = /* @__PURE__ */ defineNu
 var ApiError = class extends Error {
 	status;
 	code;
-	constructor(status, code) {
+	retryAfterSeconds;
+	constructor(status, code, retryAfterSeconds) {
 		super(code);
 		this.status = status;
 		this.code = code;
+		this.retryAfterSeconds = retryAfterSeconds;
 	}
 };
 function errorText(e) {
@@ -1597,7 +1599,8 @@ function createApi(base, onExpired) {
 		if (!response.ok || !result) {
 			const code = typeof result?.message === "string" ? result.message : "";
 			if (response.status === 401 && code !== "INVALID_CREDENTIALS") onExpired();
-			throw new ApiError(response.status, code);
+			const delay = response.status === 429 ? Number(response.headers.get("Retry-After")) : 0;
+			throw new ApiError(response.status, code, Number.isSafeInteger(delay) && delay > 0 ? delay : void 0);
 		}
 		return result;
 	};
@@ -1767,6 +1770,14 @@ function createProgress(account, api) {
 	const progressFailed = ref(false);
 	let queue = Promise.resolve();
 	let generation = 0;
+	let refreshTimer;
+	function scheduleProgressRefresh() {
+		if (refreshTimer !== void 0 || !account.value) return;
+		refreshTimer = (void 0).setTimeout(() => {
+			refreshTimer = void 0;
+			syncProgress();
+		}, 120);
+	}
 	function syncProgress(input) {
 		const current = generation;
 		const task = queue.then(async () => {
@@ -1820,6 +1831,8 @@ function createProgress(account, api) {
 	watch(account, (user, previous) => {
 		if (user?.id !== previous?.id) {
 			generation++;
+			if (refreshTimer !== void 0) (void 0).clearTimeout(refreshTimer);
+			refreshTimer = void 0;
 			queue = Promise.resolve();
 			notificationsOpen.value = false;
 			progress.value = void 0;
@@ -1831,6 +1844,7 @@ function createProgress(account, api) {
 		progress,
 		progressFailed,
 		syncProgress,
+		scheduleProgressRefresh,
 		inbox,
 		markRead,
 		toastHost,
@@ -1882,14 +1896,10 @@ function createSession(base) {
 		watch(() => account.value?.mustChangePassword ? void 0 : account.value?.id, (id, _, cleanup) => {
 			if (!id) return;
 			let active = true;
-			let scheduled = false;
 			function refresh() {
-				if (scheduled) return;
-				scheduled = true;
-				Promise.allSettled(scoreRequests).then(() => (void 0).setTimeout(() => {
-					scheduled = false;
-					if (active) progress.syncProgress();
-				}, 0));
+				Promise.allSettled(scoreRequests).then(() => {
+					if (active) progress.scheduleProgressRefresh();
+				});
 			}
 			const close = openNotificationStream(base, refresh, restore);
 			cleanup(() => {
@@ -2015,7 +2025,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-D0bu22aE.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-BKdt6gOb.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
