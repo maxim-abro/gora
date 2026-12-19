@@ -2,6 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { colorLimit, progress, type Stats } from './progress';
 
 type PlayerRow = Stats & {
+  revision: string;
+  xpAdjustment: number;
+  crystalAdjustment: number;
   userId: string;
   publicId: string;
   avatarSeed: string | null;
@@ -13,12 +16,14 @@ type PlayerRow = Stats & {
   colorAccuracy: number | null;
 };
 
-type Filter = { userId: string } | { publicId: string } | 'all';
+type Filter = { userId: string; includeBlocked?: boolean } | { publicId: string } | 'all';
 
 // One snapshot for a single account or the full field. Group each game separately
 // so joining a player's votes and race history never multiplies their XP.
 export async function playerStats(db: Pool | PoolClient, filter: Filter) {
   const target = filter === 'all' ? '' : 'userId' in filter ? 'AND id = $2' : 'AND public_id = $2';
+  const active =
+    filter !== 'all' && 'userId' in filter && filter.includeBlocked ? '' : 'AND blocked_at IS NULL';
   const params =
     filter === 'all'
       ? [colorLimit]
@@ -26,7 +31,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
   const { rows } = await db.query<PlayerRow>(
     `WITH eligible AS (
        SELECT id, public_id, avatar_seed, nickname FROM users
-       WHERE verified_at IS NOT NULL AND blocked_at IS NULL ${target}
+       WHERE verified_at IS NOT NULL ${active} ${target}
      ), votes AS (
        SELECT user_id, count(*)::int AS votes FROM choice_votes v JOIN eligible u ON u.id=v.user_id
        GROUP BY user_id
@@ -65,6 +70,9 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        ) daily GROUP BY user_id
      )
      SELECT u.id AS "userId", u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", u.nickname,
+       coalesce(edit.id,0)::text AS revision, edit.granted, edit.revoked,
+       coalesce(edit.xp_adjustment,0)::float8 AS "xpAdjustment",
+       coalesce(edit.crystal_adjustment,0)::float8 AS "crystalAdjustment",
        coalesce(v.votes,0) AS votes, coalesce(a.published,0) AS published,
        coalesce(r.starts,0) AS starts, coalesce(r.best<=250,false)::int AS fast, r.best AS "bestStart",
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
@@ -74,12 +82,17 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(p.duels,0) AS duels, coalesce(p.duel_credits,0) AS "duelCredits",
        coalesce(p.duel_categories,0) AS "duelCategories", coalesce(p.largest_duel,0) AS "largestDuel",
        EXISTS (SELECT 1 FROM achievement_notifications n
-               WHERE n.user_id=u.id AND n.achievement_id='explorer') AS "earnedExplorer",
+               WHERE n.user_id=u.id AND n.achievement_id='explorer' AND NOT n.manual) AS "earnedExplorer",
        coalesce(p.portraits,0) AS portraits, coalesce(p.heroes,0) AS heroes,
        coalesce(p.hero_best>=900,false)::int AS accurate, p.hero_best::float8/10 AS "heroAccuracy",
        coalesce(c.colors,0) AS colors, coalesce(p.color_best>=950,false)::int AS precise,
        p.color_best::float8/10 AS "colorAccuracy"
-     FROM eligible u LEFT JOIN votes v ON v.user_id=u.id LEFT JOIN authored a ON a.author_id=u.id
+     FROM eligible u
+     LEFT JOIN LATERAL (
+       SELECT id, xp_adjustment, crystal_adjustment, granted, revoked
+       FROM progress_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1
+     ) edit ON true
+     LEFT JOIN votes v ON v.user_id=u.id LEFT JOIN authored a ON a.author_id=u.id
      LEFT JOIN race r ON r.user_id=u.id LEFT JOIN memory m ON m.user_id=u.id
      LEFT JOIN played p ON p.user_id=u.id LEFT JOIN colors c ON c.user_id=u.id`,
     params,

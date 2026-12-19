@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { ElAlert, ElButton, ElDrawer, ElInput, ElMessage, ElOption, ElPagination, ElSelect, ElTable, ElTableColumn, ElTag } from 'element-plus'
-import { Ban, ChevronRight, KeyRound, LockOpen, RefreshCw, Search, ShieldCheck, UserRound } from '@lucide/vue'
+import { Ban, ChevronRight, KeyRound, Trophy, LockOpen, RefreshCw, Search, ShieldCheck, UserRound } from '@lucide/vue'
 import type { Member, Members } from '@gora/shared'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { errorText } from '@gora/web/client'
+import ProgressEditor from './ProgressEditor.vue'
 import { api, user } from './session'
 import { canManage, memberRequest, type UserAction } from './model'
 
@@ -18,6 +19,7 @@ const loading = ref(false)
 const error = ref('')
 const member = shallowRef<Member>()
 const action = ref<UserAction>()
+const editing = ref(false)
 const saving = ref(false)
 const issue = ref('')
 const roles = [['admin','Администраторы'], ['user','Пользователи']]
@@ -152,14 +154,18 @@ async function apply() {
       </template>
     </div>
     <ElDrawer :model-value="!!member" :title="action ? confirm[0] : 'Карточка пользователя'" size="min(100vw, 430px)"
-      :show-close="!saving" :close-on-press-escape="!saving" :close-on-click-modal="!saving"
-      @update:model-value="member = undefined">
+      :show-close="!saving" :close-on-press-escape="!saving && !editing" :close-on-click-modal="!saving && !editing"
+      @update:model-value="member = undefined; editing = false">
       <template v-if="member">
         <div class="identity large"><PlayerAvatar :id="member.avatarSeed ?? member.publicId" class="portrait" />
           <div><strong>{{ member.nickname || member.email }}</strong><small v-if="member.nickname">{{ member.email }}</small></div>
         </div>
         <dl><dt>Роль</dt><dd>{{ roleOf(member) }}</dd><dt>Статус</dt><dd>{{ statusOf(member) }}</dd>
           <dt>Регистрация</dt><dd>{{ registered(member) }}</dd><dt>Активных сеансов</dt><dd>{{ member.sessions }}</dd></dl>
+        <ElButton v-if="member.emailVerified && !action" type="primary" class="open-progress" @click="editing = true">
+          <Trophy :size="18" />Достижения, XP и гемы
+        </ElButton>
+        <ProgressEditor v-if="editing" :member="member" @close="editing = false" />
         <ElAlert v-if="issue" type="error" :closable="false" :title="issue" />
         <p v-if="!canManage(user,member)" class="muted">{{ member.id === user?.id ? 'Это твой аккаунт. Изменить собственные права здесь нельзя.' : 'Сначала пользователь должен подтвердить почту.' }}</p>
         <template v-else-if="action">

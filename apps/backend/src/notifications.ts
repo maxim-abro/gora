@@ -85,9 +85,13 @@ export async function markRead(client: PoolClient, userId: string, ids: string[]
 
 type Notification = { id: string; createdAt: Date | null; read: boolean };
 
-export async function recordMilestones(client: PoolClient, userId: string) {
+export async function lockProgress(client: PoolClient, userId: string) {
   // Serialize simultaneous XP changes for one player before computing thresholds.
   await client.query('SELECT pg_advisory_xact_lock(505, hashtext($1))', [userId]);
+}
+
+export async function recordMilestones(client: PoolClient, userId: string) {
+  await lockProgress(client, userId);
   const [player] = await playerStats(client, { userId });
   if (!player) return;
   const summary = progress(player);
@@ -95,22 +99,29 @@ export async function recordMilestones(client: PoolClient, userId: string) {
   return summary;
 }
 
-async function persist(pool: Pool | PoolClient, userId: string, summary: Summary) {
+// A manual jump should notify only about the final level, even for large edits.
+export async function persist(
+  pool: Pool | PoolClient,
+  userId: string,
+  summary: Summary,
+  manual?: string[],
+) {
   const ids = unlocked(summary);
   if (ids.length || summary.level > 1) {
     await pool.query(
       `WITH badges AS (
-         INSERT INTO achievement_notifications(user_id, achievement_id)
-         SELECT $1, id FROM unnest($2::text[]) AS unlocked(id)
+         INSERT INTO achievement_notifications(user_id, achievement_id, manual)
+         SELECT $1, id, id=ANY($4::text[]) FROM unnest($2::text[]) AS unlocked(id)
          ON CONFLICT DO NOTHING
        )
        INSERT INTO account_events(user_id,kind,level)
        SELECT $1,'level',n FROM generate_series(
-         (SELECT coalesce(max(level),1) + 1 FROM account_events WHERE user_id=$1 AND kind='level'),
+         greatest((SELECT coalesce(max(level),1) + 1 FROM account_events WHERE user_id=$1 AND kind='level'),
+           CASE WHEN $5 THEN $3::int ELSE 2 END),
          $3::int
        ) AS levels(n)
        ON CONFLICT DO NOTHING`,
-      [userId, ids, summary.level],
+      [userId, ids, summary.level, manual ?? [], manual !== undefined],
     );
   }
 }
@@ -122,7 +133,7 @@ export async function inbox(pool: Pool | PoolClient, userId: string, summary: Su
   const { rows } = await pool.query<{ notice: Notification }>(
     `WITH personal AS (
        SELECT e.* FROM account_events e JOIN users u ON u.id=e.user_id
-       WHERE e.user_id=$1 AND (e.kind <> 'suggested' OR u.role='admin')
+       WHERE e.user_id=$1 AND (e.kind <> 'suggested' OR u.role='admin') AND (e.kind <> 'level' OR e.level <= $3)
      ), recent AS (
        SELECT * FROM personal WHERE read_at IS NULL
        UNION ALL
@@ -140,7 +151,7 @@ export async function inbox(pool: Pool | PoolClient, userId: string, summary: Su
      )
      SELECT jsonb_build_object('id',id,'createdAt',created_at,'read',read_at IS NOT NULL) || detail AS notice
      FROM entries ORDER BY created_at DESC NULLS LAST, id`,
-    [userId, ids],
+    [userId, ids, summary.level],
   );
   return rows.map((row) => row.notice);
 }

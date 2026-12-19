@@ -17,6 +17,9 @@ export const colorLimit = 10;
 export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
+  xpAdjustment?: number;
+  granted?: string[];
+  revoked?: string[];
   votes: number;
   published: number;
   starts: number;
@@ -219,6 +222,16 @@ export function progress(s: Stats) {
       75,
     ),
   ];
+  for (const badge of achievements) {
+    if (s.granted?.includes(badge.id)) badge.unlocked = true;
+    if (s.revoked?.includes(badge.id)) badge.unlocked = false;
+  }
   const bonus = achievements.reduce((sum, item) => sum + (item.unlocked ? item.bonus : 0), 0);
-  return { ...levelAt(base + bonus), sources, achievements, bonus, colorLimit };
+  return {
+    ...levelAt(Math.max(0, base + bonus + (s.xpAdjustment ?? 0))),
+    sources,
+    achievements,
+    bonus,
+    colorLimit,
+  };
 }

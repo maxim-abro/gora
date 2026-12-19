@@ -45,3 +45,25 @@ export type AdminQuestion = Suggestion & {
   leftVotes: number
   rightVotes: number
 }
+
+export type AdminProgressEdit = {
+  revision: string
+  xp: number
+  balance: number
+  unlocked: string[]
+}
+
+export type AdminProgress = {
+  revision: string
+  xp: number
+  level: number
+  balance: number
+  achievements: {
+    id: string
+    title: string
+    description: string
+    bonus: number
+    earned: boolean
+    unlocked: boolean
+  }[]
+}

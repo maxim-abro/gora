@@ -6,7 +6,7 @@ import { earnedCrystals, xpPerCrystal } from './progress';
 
 const avatarPrice = 10;
 
-function wallet(earned: number, spent: number, avatarSeed: string): Wallet {
+function wallet(earned: number, balance: number, avatarSeed: string): Wallet {
   // A preview is bound to the current portrait and price. Neither clicking
   // twice nor retrying an old tab can buy the next set of portraits.
   const avatarOptions = [0, 1, 2].map((slot) =>
@@ -15,28 +15,31 @@ function wallet(earned: number, spent: number, avatarSeed: string): Wallet {
       .digest('hex')
       .slice(0, 32),
   );
-  return { earned, balance: earned - spent, xpPerCrystal, avatarPrice, avatarSeed, avatarOptions };
+  return { earned, balance, xpPerCrystal, avatarPrice, avatarSeed, avatarOptions };
 }
 
 // Called inside the same transaction, after recordMilestones took the player's lock.
 export async function accountWallet(
   client: PoolClient,
   userId: string,
-  summary: { xp: number; bonus: number },
-  order?: { seed: string; sessionKey: Buffer },
+  summary: { sources: { count: number; xp: number }[] },
+  order?: { seed: string; sessionKey: Buffer } | { adminView: true },
 ) {
   const {
     rows: [row],
-  } = await client.query<{ seed: string; spent: number }>(
+  } = await client.query<{ seed: string; spent: number; adjustment: number }>(
     `SELECT coalesce(avatar_seed, public_id::text) AS seed,
-       (SELECT coalesce(sum(cost),0)::int FROM crystal_purchases WHERE user_id=u.id) AS spent
-     FROM users u WHERE id=$1 AND verified_at IS NOT NULL AND blocked_at IS NULL`,
-    [userId],
+       coalesce((SELECT crystal_adjustment FROM progress_changes
+         WHERE user_id=u.id ORDER BY id DESC LIMIT 1),0)::float8 AS adjustment,
+       (SELECT coalesce(sum(cost),0)::float8 FROM crystal_purchases WHERE user_id=u.id) AS spent
+     FROM users u WHERE id=$1 AND verified_at IS NOT NULL AND (blocked_at IS NULL OR $2)`,
+    [userId, !!order && 'adminView' in order],
   );
   if (!row) throw new NotFoundException();
-  const earned = earnedCrystals(summary.xp - summary.bonus);
-  const current = wallet(earned, row.spent, row.seed);
-  if (!order || order.seed === row.seed) return current;
+  // Only gameplay earns crystals. Editing XP never changes the wallet.
+  const earned = earnedCrystals(summary.sources.reduce((total, s) => total + s.count * s.xp, 0));
+  const current = wallet(earned, earned - row.spent + row.adjustment, row.seed);
+  if (!order || 'adminView' in order || order.seed === row.seed) return current;
   const selected = order.seed;
   if (!current.avatarOptions.includes(selected)) throw new ConflictException('AVATAR_CHANGED');
   if (current.balance < avatarPrice) throw new ConflictException('INSUFFICIENT_CRYSTALS');
@@ -54,5 +57,5 @@ export async function accountWallet(
   );
   // Other sessions refresh their private progress only after commit.
   await client.query("SELECT pg_notify('gora_inbox_changed', $1::text)", [userId]);
-  return wallet(earned, row.spent + avatarPrice, selected);
+  return wallet(earned, current.balance - avatarPrice, selected);
 }

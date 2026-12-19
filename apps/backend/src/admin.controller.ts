@@ -15,6 +15,9 @@ import {
 import { AccessLevel, Current } from './access';
 import { Session } from './auth.service';
 import { Db } from './db';
+import type { PoolClient } from 'pg';
+import { EditProgressDto, editProgress, inspectProgress } from './admin-progress';
+import { lockProgress } from './notifications';
 import { RoleDto, PageDto, BlockDto } from './dto';
 import { profile, User, Role } from './security';
 
@@ -87,32 +90,59 @@ export class AdminController {
     return this.modify(s, id, { action: 'revoke' });
   }
 
+  @Get(':id/progress')
+  getProgress(@Param('id', ParseUUIDPipe) id: string) {
+    return this.db.tx(async (c) => {
+      const userId = id.toLowerCase();
+      await lockProgress(c, userId);
+      return (await inspectProgress(c, userId)).view;
+    });
+  }
+
+  @Patch(':id/progress')
+  changeProgress(
+    @Current() s: Session,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: EditProgressDto,
+  ) {
+    return this.db.tx(async (c) => {
+      await lockProgress(c, id.toLowerCase());
+      const { actor, target } = await this.lockUsers(c, s, id);
+      return editProgress(c, actor.id, target.id, dto);
+    });
+  }
+
+  private async lockUsers(c: PoolClient, s: Session, id: string) {
+    // Serialize competing updates and check the actor again after acquiring locks.
+    const users = (
+      await c.query<Row>(
+        'SELECT ' + columns + ' FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR NO KEY UPDATE',
+        [[id, s.user.id]],
+      )
+    ).rows;
+    const actor = users.find((u) => u.id === s.user.id),
+      target = users.find((u) => u.id === id.toLowerCase());
+    if (
+      actor?.role !== 'admin' ||
+      actor.temporary_until ||
+      actor.blocked_at ||
+      !(
+        await c.query(
+          'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires_at>now()',
+          [s.key, actor.id],
+        )
+      ).rowCount
+    )
+      throw new ForbiddenException();
+    if (!target) throw new NotFoundException();
+    if (!target.verified_at) throw new BadRequestException('UNVERIFIED_USER');
+    return { actor, target };
+  }
+
   private async modify(s: Session, id: string, change: Change) {
     if (id.toLowerCase() === s.user.id) throw new ForbiddenException('CANNOT_CHANGE_SELF');
     return this.db.tx(async (c) => {
-      // Serialize competing updates and check the actor again after acquiring locks.
-      const users = (
-        await c.query<Row>(
-          'SELECT ' + columns + ' FROM users WHERE id=ANY($1::uuid[]) ORDER BY id FOR UPDATE',
-          [[id, s.user.id]],
-        )
-      ).rows;
-      const actor = users.find((u) => u.id === s.user.id),
-        target = users.find((u) => u.id !== s.user.id);
-      if (
-        actor?.role !== 'admin' ||
-        actor.temporary_until ||
-        actor.blocked_at ||
-        !(
-          await c.query(
-            'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires_at>now()',
-            [s.key, actor.id],
-          )
-        ).rowCount
-      )
-        throw new ForbiddenException();
-      if (!target) throw new NotFoundException();
-      if (!target.verified_at) throw new BadRequestException('UNVERIFIED_USER');
+      const { actor, target } = await this.lockUsers(c, s, id);
       if (change.action === 'role') {
         if (target.blocked_at) throw new BadRequestException('ACCOUNT_BLOCKED');
         if (target.role === change.role) return profile(target);

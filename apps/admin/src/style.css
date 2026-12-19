@@ -208,3 +208,4 @@ article.highlight { box-shadow: inset 3px 0 var(--lime); background: #89ee5208 }
   .el-dialog .actions .el-button { width: 100% }
   .el-dialog .actions { flex-direction: column-reverse }
 }
+.el-button.open-progress { width: 100%; min-height: 44px; margin-bottom: 14px }
