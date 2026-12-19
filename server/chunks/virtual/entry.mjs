@@ -1079,7 +1079,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 		name: "admin-choices",
 		path: "/admin/choices",
 		meta: __nuxt_page_meta$9 || {},
-		component: memoizeRouteComponent(() => import('../build/choices-DJpaUS17.mjs'))
+		component: memoizeRouteComponent(() => import('../build/choices-hiUpp7AS.mjs'))
 	},
 	{
 		name: "museum-history",
@@ -1524,6 +1524,60 @@ var plugin = /* @__PURE__ */ defineNuxtPlugin({
 });
 // virtual:nuxt:%23build%2Fcomponents.plugin.mjs
 var virtual_nuxt__23build_2Fcomponents_plugin_default = /* @__PURE__ */ defineNuxtPlugin({ name: "nuxt:global-components" });
+// app/notificationStream.ts
+function openNotificationStream(base, refresh, restore) {
+	const url = new URL("/progress/notifications/ws", base);
+	url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+	let socket;
+	let retry;
+	let failures = 0;
+	let stopped = false;
+	function disconnect() {
+		(void 0).clearTimeout(retry);
+		const previous = socket;
+		socket = void 0;
+		previous?.close();
+	}
+	function reconnect() {
+		if (stopped || !(void 0).onLine) return;
+		(void 0).clearTimeout(retry);
+		retry = (void 0).setTimeout(connect, Math.min(2e4, 500 * 2 ** failures++) + Math.random() * 300);
+	}
+	function connect() {
+		if (stopped || socket || !(void 0).onLine) return;
+		let ws;
+		try {
+			ws = socket = new WebSocket(url);
+		} catch {
+			reconnect();
+			return;
+		}
+		ws.onmessage = ({ data }) => {
+			if (socket !== ws) return;
+			if (data === "ready") failures = 0;
+			if (data === "ready" || data === "changed") refresh();
+		};
+		ws.onclose = async ({ code }) => {
+			if (socket !== ws) return;
+			socket = void 0;
+			if (code === 4001 || failures === 1) await restore();
+			reconnect();
+		};
+	}
+	(void 0).addEventListener("offline", disconnect);
+	(void 0).addEventListener("online", connect);
+	(void 0).addEventListener("pagehide", disconnect);
+	(void 0).addEventListener("pageshow", connect);
+	connect();
+	return () => {
+		stopped = true;
+		(void 0).removeEventListener("offline", disconnect);
+		(void 0).removeEventListener("online", connect);
+		(void 0).removeEventListener("pagehide", disconnect);
+		(void 0).removeEventListener("pageshow", connect);
+		disconnect();
+	};
+}
 // app/achievementIcons.ts
 var icons = {
 	first: Footprints,
@@ -1614,7 +1668,7 @@ function describeNotice(item, badges, admin) {
 	};
 }
 // app/progress.ts
-function createProgress(account, api, notifyTabs) {
+function createProgress(account, api) {
 	const progress = shallowRef();
 	const inbox = computed(() => {
 		const snapshot = progress.value;
@@ -1625,6 +1679,7 @@ function createProgress(account, api, notifyTabs) {
 	});
 	const notificationsOpen = ref(false);
 	const toastHost = shallowRef();
+	const questionHost = shallowRef();
 	const progressFailed = ref(false);
 	let queue = Promise.resolve();
 	let generation = 0;
@@ -1693,6 +1748,7 @@ function createProgress(account, api, notifyTabs) {
 		inbox,
 		markRead,
 		toastHost,
+		questionHost,
 		notificationsOpen
 	};
 }
@@ -1739,7 +1795,14 @@ function createSession(base) {
 	const emailHint = ref("");
 	const notice = ref("");
 	let epoch = 0;
-	async function api(path, data, method = data ? "POST" : "GET", signal) {
+	const scoreRequests = /* @__PURE__ */ new Set();
+	function api(path, data, method, signal) {
+		const task = request(path, data, method, signal);
+		if (path !== "/reaction/finish" && path !== "/memory/reveal" && path !== "/choices/vote") return task;
+		scoreRequests.add(task);
+		return task.finally(() => scoreRequests.delete(task));
+	}
+	async function request(path, data, method = data ? "POST" : "GET", signal) {
 		const response = await fetch(base + path, {
 			method,
 			credentials: "include",
@@ -1780,7 +1843,26 @@ function createSession(base) {
 			if (epoch === id) unavailable.value = true;
 		}
 	}
+	const progress = createProgress(account, api);
 	async function init() {
+		watch(() => account.value?.mustChangePassword ? void 0 : account.value?.id, (id, _, cleanup) => {
+			if (!id) return;
+			let active = true;
+			let scheduled = false;
+			function refresh() {
+				if (scheduled) return;
+				scheduled = true;
+				Promise.allSettled(scoreRequests).then(() => (void 0).setTimeout(() => {
+					scheduled = false;
+					if (active) progress.syncProgress();
+				}, 0));
+			}
+			const close = openNotificationStream(base, refresh, restore);
+			cleanup(() => {
+				active = false;
+				close();
+			});
+		}, { flush: "sync" });
 		(void 0).addEventListener("pageshow", (e) => {
 			if (e.persisted) restore();
 		});
@@ -1801,7 +1883,7 @@ function createSession(base) {
 		setAccount,
 		restore,
 		init,
-		...createProgress(account, api)
+		...progress
 	};
 }
 function useSession() {
@@ -1899,7 +1981,7 @@ function resolveLayoutName(route, name) {
 var virtual_nuxt__23build_2Flayouts_default = {
 	admin: defineAsyncComponent(() => import('../build/admin-C0mXKWY5.mjs').then((m) => m.default || m)),
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BAyLUy9L.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-CwClzhRZ.mjs').then((m) => m.default || m))
 };
 // node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
