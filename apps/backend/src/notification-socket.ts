@@ -23,11 +23,13 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
     clientTracking: false,
   });
   private readonly clients = new Map<string, Map<WebSocket, Buffer>>();
+  private readonly dashboards = new Set<WebSocket>();
   private readonly waiting = new Set<WebSocket>();
   private listener?: Client;
   private online = false;
   private closing = false;
   private retry?: NodeJS.Timeout;
+  private invalidate?: NodeJS.Timeout;
   private ping?: NodeJS.Timeout;
 
   constructor(
@@ -60,6 +62,7 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
 
   private accept(ws: WebSocket, { user, key, expiresAt }: Session) {
     const peers = this.clients.get(user.id) ?? new Map<WebSocket, Buffer>();
+    if (ws.protocol === 'gora-analytics' && user.role === 'admin') this.dashboards.add(ws);
     peers.set(ws, key);
     this.clients.set(user.id, peers);
     const expiry = setTimeout(() => ws.close(4001), Math.max(0, expiresAt.getTime() - Date.now()));
@@ -69,6 +72,7 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
     ws.on('close', () => {
       clearTimeout(expiry);
       this.waiting.delete(ws);
+      this.dashboards.delete(ws);
       peers.delete(ws);
       if (!peers.size) this.clients.delete(user.id);
     });
@@ -112,6 +116,17 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
     client.on('end', lost);
     client.on('error', lost);
     client.on('notification', ({ channel, payload }) => {
+      if (channel === 'gora_dashboard') {
+        if (this.dashboards.size && !this.invalidate) {
+          this.invalidate = setTimeout(() => {
+            this.invalidate = undefined;
+            for (const ws of this.dashboards) {
+              if (ws.readyState === WebSocket.OPEN && !ws.bufferedAmount) ws.send('analytics');
+            }
+          }, 200);
+        }
+        return;
+      }
       if (!payload) return;
       const peers = this.clients.get(payload);
       if (!peers) return;
@@ -125,7 +140,9 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
     });
     try {
       await client.connect();
-      await client.query('LISTEN gora_inbox_changed; LISTEN gora_session_changed');
+      await client.query(
+        'LISTEN gora_inbox_changed; LISTEN gora_session_changed; LISTEN gora_dashboard',
+      );
       if (this.listener === client) this.online = true;
     } catch {
       lost();
@@ -150,6 +167,7 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
   async onModuleDestroy() {
     this.closing = true;
     clearTimeout(this.retry);
+    clearTimeout(this.invalidate);
     clearInterval(this.ping);
     for (const peers of this.clients.values()) for (const ws of peers.keys()) ws.terminate();
     this.server.close();

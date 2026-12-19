@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 
 const props = defineProps<{ mode: 'cinema' | 'raid' }>()
+const launch = useLaunch(props.mode)
 const movies = [
   {
     question: 'Командировка на один день затянулась. Бухгалтерия отказывается верить, что это всё ещё одно и то же утро.',
@@ -30,6 +31,7 @@ const answers = ref<number[]>([])
 const { reward, record } = useGameReward()
 function selectAnswer(index: number) {
   if (answers.value.length >= questions.length) return
+  launch.start()
   answers.value.push(index)
   if (answers.value.length === questions.length) {
     void record({ type: 'quiz', mode: props.mode, answers: [...answers.value] })
@@ -69,7 +71,7 @@ const role = computed(() => {
         <p>{{ role === 'Универсал' ? 'Готов закрыть любую роль. Рейд-лидер уже добавил тебя в друзья.' : 'Твоё место в рейде нашлось! Можно начинать проверку готовности.' }}</p>
       </template>
       <GameReward :reward="reward" />
-      <button class="btn primary" @click="answers = []">Пройти ещё раз</button>
+      <button class="btn primary" @click="launch.reset(); answers = []">Пройти ещё раз</button>
     </template>
   </div>
 </template>

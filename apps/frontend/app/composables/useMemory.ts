@@ -37,6 +37,7 @@ function trainingDeck() {
 }
 
 export function useMemory() {
+  const launch = useLaunch('memory')
   const { account, ready, api } = useSession()
   const { reward, record: award, clearReward } = useGameReward()
   const browserId = getBrowserId()
@@ -81,6 +82,7 @@ export function useMemory() {
   }
 
   function restart() {
+    launch.reset()
     clearReward()
     generation++
     window.clearTimeout(hide)
@@ -140,6 +142,7 @@ export function useMemory() {
     pending.value = i
     notice.value = ''
     if (first) {
+      launch.start()
       started = Date.now()
       clock = window.setInterval(() => { elapsed.value = Date.now() - started }, 100)
     }

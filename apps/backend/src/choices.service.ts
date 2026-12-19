@@ -37,6 +37,7 @@ export class ChoicesService {
          WHERE b.browser_hash=$1 AND b.question_id=ANY($2::text[]) AND b.vote_id=v.id AND v.user_id IS NULL`,
         [browser, ids, userId],
       );
+      await recordMilestones(c, userId);
     });
   }
 

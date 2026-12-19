@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { colorAccuracy } from './rgb'
 
 const { reward, record } = useGameReward()
+const launch = useLaunch('color')
 const channels = ['Красный', 'Зелёный', 'Синий']
 const randomColor = () => channels.map(() => Math.floor(Math.random() * 256))
 const goal = ref(randomColor())
@@ -12,12 +13,14 @@ const score = ref<number | null>(null)
 function check() {
   if (score.value !== null) return
 
+  launch.start()
   score.value = colorAccuracy(goal.value, mix.value)
   void record({ type: 'color', goal: [...goal.value], mix: [...mix.value] })
 }
 
 function next() {
   if (score.value === null) return
+  launch.reset()
   goal.value = randomColor()
   mix.value = [128, 128, 128]
   score.value = null
@@ -34,7 +37,7 @@ function next() {
   </div>
   <label v-for="(label, i) in channels" :key="label" class="flex items-center gap-3 text-sm">
     <span class="w-20">{{ label }}</span>
-    <input v-model.number="mix[i]" class="min-w-0 flex-1 accent-accent" type="range" min="0" max="255" :disabled="score !== null" />
+    <input v-model.number="mix[i]" @input="launch.start" class="min-w-0 flex-1 accent-accent" type="range" min="0" max="255" :disabled="score !== null" />
     <output class="w-7 text-right tabular-nums">{{ mix[i] }}</output>
   </label>
   <div class="flex flex-wrap items-center justify-between gap-3">

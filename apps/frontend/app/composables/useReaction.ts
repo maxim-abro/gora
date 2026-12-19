@@ -31,6 +31,7 @@ function readLocal(): Stats {
 }
 
 export function useReaction() {
+  const launch = useLaunch('start')
   const { api, account, ready } = useSession()
   const { reward, record: award, clearReward } = useGameReward()
   const browserId = getBrowserId()
@@ -161,6 +162,8 @@ export function useReaction() {
       clearReward()
       practice.value = false
       warning.value = ''
+      launch.reset()
+      launch.start()
       phase.value = 'waiting'
       timer = window.setTimeout(() => countdown(1), 450)
       return

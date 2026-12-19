@@ -52,6 +52,7 @@ function readCompleted(session: Session, byId: Map<string, Dilemma>) {
 }
 
 export function useChoices() {
+  const launch = useLaunch('choices')
   const { api } = useSession()
   const { reward, record } = useGameReward()
   let byId = new Map<string, Dilemma>()
@@ -72,6 +73,7 @@ export function useChoices() {
   const pending = ref(false)
 
   async function loadCatalog(reset = false) {
+    if (reset) launch.reset()
     loading.value = true
     current.value = undefined
     selected.value = null
@@ -101,6 +103,7 @@ export function useChoices() {
     const question = current.value
     if (selected.value !== null || !question?.options[side]) return
     message.value = ''
+    launch.start()
     selected.value = side
     await submitVote()
   }

@@ -14,6 +14,7 @@ export const questions = shallowRef<AdminQuestion[]>([])
 export const pending = computed(() => questions.value.filter(q => q.status === 'pending'))
 export const questionError = ref('')
 export const loadingQuestions = ref(false)
+export const dashboardRevision = ref(0)
 let generation = 0
 
 function expire() {
@@ -75,7 +76,7 @@ watch(() => authorized.value && user.value?.id, (id, _, cleanup) => {
   questionError.value = ''
   if (!id) return
   void refreshQuestions()
-  const close = openNotificationStream(base, refreshQuestions, restore)
+  const close = openNotificationStream(base, refreshQuestions, restore, () => dashboardRevision.value++)
   cleanup(() => {
     close()
     controller?.abort()

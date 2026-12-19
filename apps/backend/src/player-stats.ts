@@ -18,16 +18,24 @@ type PlayerRow = Stats & {
   colorAccuracy: number | null;
 };
 
-type Filter = { userId: string; includeBlocked?: boolean } | { publicId: string } | 'all';
+type Filter =
+  | { userId: string; includeBlocked?: boolean }
+  | { publicId: string }
+  | 'all'
+  | 'allIncludingBlocked';
 
 // One snapshot for a single account or the full field. Group each game separately
 // so joining a player's votes and race history never multiplies their XP.
 export async function playerStats(db: Pool | PoolClient, filter: Filter) {
-  const target = filter === 'all' ? '' : 'userId' in filter ? 'AND id = $2' : 'AND public_id = $2';
+  const target =
+    typeof filter === 'string' ? '' : 'userId' in filter ? 'AND id = $2' : 'AND public_id = $2';
   const active =
-    filter !== 'all' && 'userId' in filter && filter.includeBlocked ? '' : 'AND blocked_at IS NULL';
+    filter === 'allIncludingBlocked' ||
+    (typeof filter !== 'string' && 'userId' in filter && filter.includeBlocked)
+      ? ''
+      : 'AND blocked_at IS NULL';
   const params =
-    filter === 'all'
+    typeof filter === 'string'
       ? [colorLimit]
       : [colorLimit, 'userId' in filter ? filter.userId : filter.publicId];
   const { rows } = await db.query<PlayerRow>(

@@ -4,6 +4,7 @@ import { useFavorites } from '~/favorites'
 const { restoreFavorites } = useFavorites()
 onNuxtReady(restoreFavorites)
 useSiteSeo()
+useSitePresence()
 </script>
 
 <template>

@@ -3,6 +3,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { gameBrowser, credentials } from './browser';
+import { recordMilestones } from './notifications';
 import { digest } from './security';
 
 export type GamePlayer = { browser: Buffer; userId: string | null };
@@ -57,6 +58,7 @@ export async function resolvePlayer(
         guest.id,
       ]);
     }
+    if (guest) await recordMilestones(c, userId);
     if (account || guest) return (account ?? guest).id;
   } else if (guest) return guest.id;
   if (!create) return null;

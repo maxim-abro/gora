@@ -2,6 +2,7 @@ import { useSession } from '~/account'
 import { bracket, decode, draw, encode, sizes, type Category, type Tournament } from './tournament'
 
 export function useDuel() {
+  const launch = useLaunch('duel')
   const { account, ready } = useSession()
   const { reward, record, clearReward } = useGameReward()
   const route = useRoute()
@@ -87,6 +88,8 @@ export function useDuel() {
 
   function start(sameDraw?: Tournament) {
     if (!canReplace(saved.value)) return
+    launch.reset()
+    launch.start()
     clearReward()
     exitShared()
     const seed = sameDraw?.seed ?? crypto.getRandomValues(new Uint32Array(1))[0]
@@ -96,6 +99,7 @@ export function useDuel() {
   function choose(side: 0 | 1) {
     const current = game.value
     if (!current || shared.value || !table.value?.pair.length || picked.value !== undefined) return
+    launch.start()
     picked.value = side
     const next = { ...current, picks: current.picks + side }
     persist(next)

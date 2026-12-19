@@ -115,3 +115,35 @@ export type Inventory = {
   balance: number
   received?: string[]
 }
+
+export type AnalyticsProject = 'choices' | 'start' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
+export type SiteEvent = { browserId: string; launch?: { id: string; project: AnalyticsProject } }
+export type DashboardPeriod = 1 | 7 | 30
+export interface DashboardDay {
+  day: string
+  registrations: number
+  active: number | null
+  guests: number | null
+  earned: number | null
+  spent: number
+  launches: number | null
+}
+export interface Dashboard {
+  days: DashboardPeriod
+  asOf: string
+  since: string
+  online: { users: number; guests: number; expiresIn: number | null }
+  active: Record<DashboardPeriod, number>
+  daily: DashboardDay[]
+  projects: { id: AnalyticsProject; launches: number; players: number }[]
+  devices: { key: string; count: number }[]
+  countries: { key: string; count: number }[]
+  recent: {
+    at: string
+    nickname: string | null
+    publicId: string | null
+    action: 'registration' | 'launch' | 'pack' | 'avatar' | 'earned' | 'achievement' | 'suggestion'
+    project: AnalyticsProject | null
+    gems: number | null
+  }[]
+}

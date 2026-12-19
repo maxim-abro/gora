@@ -2,7 +2,8 @@ import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Wallet } from '@gora/shared';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { earnedCrystals, xpPerCrystal } from './progress';
+import { gameplayGems } from './earnings';
+import { xpPerCrystal } from './progress';
 
 const avatarPrice = 10;
 
@@ -55,7 +56,7 @@ export async function accountWallet(
   );
   if (!row) throw new NotFoundException();
   // Only gameplay earns crystals. Editing XP never changes the wallet.
-  const earned = earnedCrystals(summary.sources.reduce((total, s) => total + s.count * s.xp, 0));
+  const earned = gameplayGems(summary);
   const current = wallet(earned, earned - row.spent + row.adjustment, row.seed, row.outfit);
   if (!order || 'adminView' in order || order.seed === row.seed) return current;
   const selected = order.seed;

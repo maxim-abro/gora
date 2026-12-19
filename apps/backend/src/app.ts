@@ -26,6 +26,7 @@ import { ReactionService } from './reaction.service';
 import { ReactionController } from './reaction.controller';
 import { ChoicesService } from './choices.service';
 import { ChoicesController } from './choices.controller';
+import { AnalyticsController } from './analytics.controller';
 import { AdminController } from './admin.controller';
 import { PagesController } from './pages.controller';
 import { AuthService } from './auth.service';
@@ -65,6 +66,7 @@ class HealthController {
     QuestionsController,
     AdminQuestionsController,
     AdminController,
+    AnalyticsController,
     HealthController,
     PagesController,
   ],

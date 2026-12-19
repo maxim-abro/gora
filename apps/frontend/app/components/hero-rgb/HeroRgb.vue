@@ -5,6 +5,7 @@ import { colorAccuracy } from '../rgb'
 import { shuffledHeroes, type Category, type Hero, type RGB } from './heroes'
 import { createPainter } from './paint'
 
+const launch = useLaunch('hero-rgb')
 const { category } = defineProps<{ category: Category }>()
 const { reward, record, summary, clearReward } = useGameReward()
 const channels = [
@@ -65,6 +66,7 @@ watch([mix, original], () => render?.(original.value ? null : mix.value), { deep
 
 function submit() {
   if (!ready.value || answer.value) return
+  launch.start()
   const score = colorAccuracy(hero.value.goal, mix.value)
   answers.value.push({ hero: hero.value, mix: [...mix.value], score })
   void record({ type: 'hero', hero: hero.value.id, mix: [...mix.value] })
@@ -77,6 +79,7 @@ function advance() {
   original.value = false
   mix.value = [128, 128, 128]
   if (finished.value) {
+    launch.reset()
     clearReward()
     order.value = shuffledHeroes(category, order.value.at(-1)?.id)
     answers.value = []
@@ -126,7 +129,7 @@ function advance() {
         <div class="sliders">
           <label v-for="(channel, index) in channels" :key="channel.letter" :style="{ '--channel': channel.color }">
             <span aria-hidden="true">{{ channel.letter }}</span>
-            <input type="range" min="0" max="255" step="1" v-model.number="mix[index]"
+            <input type="range" min="0" max="255" step="1" v-model.number="mix[index]" @input="launch.start"
               :aria-label="channel.name" :disabled="!ready" />
             <output>{{ mix[index] }}</output>
           </label>

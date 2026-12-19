@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { seedEarnings } from './earnings';
 import { Db } from './db';
 import { seedReadAchievements, seedLevels } from './notifications';
 export async function migrate(db: Db) {
@@ -24,6 +25,7 @@ export async function migrate(db: Db) {
     // Both backfills use the current player query, including columns added after 011.
     if (applied.has('010_achievement_notifications.sql')) await seedReadAchievements(c);
     if (applied.has('011_account_events.sql')) await seedLevels(c);
+    if (applied.has('018_analytics.sql')) await seedEarnings(c);
   });
 }
 if (require.main === module) {

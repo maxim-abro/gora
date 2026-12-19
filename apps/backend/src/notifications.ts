@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import { gameplayGems, recordEarnings } from './earnings';
 import { playerStats } from './player-stats';
 import { progress } from './progress';
 
@@ -95,6 +96,7 @@ export async function recordMilestones(client: PoolClient, userId: string) {
   const [player] = await playerStats(client, { userId });
   if (!player) return;
   const summary = progress(player);
+  await recordEarnings(client, userId, gameplayGems(summary));
   await persist(client, userId, summary);
   return summary;
 }
