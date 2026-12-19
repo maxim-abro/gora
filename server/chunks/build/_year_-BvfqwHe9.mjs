@@ -5,7 +5,7 @@ import { Monitor, ArrowRight } from '@lucide/vue';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { F as FavoriteButton_default } from './FavoriteButton-DfrpyUVt.mjs';
 import { a as projects, m as museumPath, e as eras } from '../_/site.mjs';
-import { q as defineComponent, T as watch, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, U as createTextVNode, _ as toDisplayString, V as ssrRenderAttr, E as computed, D as ref, $ as openBlock, a0 as createBlock, j as createVNode, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, T as watch, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, y as withCtx, U as createTextVNode, $ as toDisplayString, V as ssrRenderAttr, E as computed, D as ref, a0 as openBlock, a1 as createBlock, j as createVNode, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';
