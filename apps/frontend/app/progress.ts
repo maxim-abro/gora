@@ -58,6 +58,17 @@ export function createProgress(
   const progressFailed = ref(false)
   let queue = Promise.resolve()
   let generation = 0
+  let refreshTimer: number | undefined
+
+  // A shop response and its WebSocket update usually arrive together.
+  // Keep these reads separate from the synchronous reward calculations in games.
+  function scheduleProgressRefresh() {
+    if (refreshTimer !== undefined || !account.value) return
+    refreshTimer = window.setTimeout(() => {
+      refreshTimer = undefined
+      void syncProgress()
+    }, 120)
+  }
 
   // Serialize snapshots so a slower refresh cannot overwrite a more recent award.
   function syncProgress(input?: Completion | { type: 'avatar/regenerate'; seed: string }) {
@@ -111,6 +122,8 @@ export function createProgress(
   watch(account, (user, previous) => {
     if (user?.id !== previous?.id) {
       generation++
+      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer)
+      refreshTimer = undefined
       queue = Promise.resolve()
       notificationsOpen.value = false
       progress.value = undefined
@@ -118,5 +131,5 @@ export function createProgress(
     }
     if (user) void syncProgress()
   }, { flush: 'sync' })
-  return { progress, progressFailed, syncProgress, inbox, markRead, toastHost, questionHost, notificationsOpen }
+  return { progress, progressFailed, syncProgress, scheduleProgressRefresh, inbox, markRead, toastHost, questionHost, notificationsOpen }
 }

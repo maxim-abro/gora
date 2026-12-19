@@ -14,7 +14,7 @@ import { useSession, ApiError, errorText } from '~/account'
 import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs } from '~/cosmetics'
 
 const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
-const { api, account, progress, ready, syncProgress } = useSession()
+const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
 const catalog = shallowRef<ShopCatalog>()
 const inventory = shallowRef<Inventory>()
 const active = ref<PackTheme>()
@@ -25,6 +25,18 @@ const dialog = ref<HTMLDialogElement>()
 const loadError = ref('')
 const error = ref('')
 const busy = ref(false)
+const waitSeconds = ref(0)
+let waitTimer: number | undefined
+
+function waitForPack(seconds: number) {
+  const until = Date.now() + seconds * 1000
+  waitSeconds.value = seconds
+  waitTimer = window.setInterval(() => {
+    waitSeconds.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    if (!waitSeconds.value) window.clearInterval(waitTimer)
+  }, 1000)
+}
+
 const order = ref<OpenPack>()
 const received = ref<string[]>([])
 const balance = computed(() => inventory.value?.balance ?? progress.value?.wallet?.balance)
@@ -79,6 +91,7 @@ watch([ready, owner], () => {
   if (ready.value) void load()
 })
 onBeforeUnmount(() => {
+  window.clearInterval(waitTimer)
   revision++
 })
 watch(
@@ -118,7 +131,7 @@ function reset() {
   received.value = []
 }
 async function change(item?: CosmeticItem) {
-  if (busy.value || !inventory.value || !catalog.value || !owner.value || (!item && !active.value)) return
+  if (busy.value || !inventory.value || !catalog.value || !owner.value || (!item && (!active.value || waitSeconds.value))) return
   const current = ++revision
   error.value = ''
   busy.value = true
@@ -149,10 +162,13 @@ async function change(item?: CosmeticItem) {
       if (current !== revision) return
       inventory.value = result
     }
-    void syncProgress()
+    scheduleProgressRefresh()
   } catch (e) {
     if (current !== revision) return
-    if (e instanceof ApiError && ['ORDER_CHANGED', 'INSUFFICIENT_CRYSTALS'].includes(e.code)) {
+    if (!item && e instanceof ApiError && e.status === 429) {
+      // Keep the original order ID in case an earlier response was lost.
+      waitForPack(e.retryAfterSeconds ?? 5)
+    } else if (e instanceof ApiError && ['ORDER_CHANGED', 'INSUFFICIENT_CRYSTALS'].includes(e.code)) {
       error.value =
         e.code === 'ORDER_CHANGED'
           ? 'Покупки или цена изменились. Проверь баланс и подтверди заново.'
@@ -366,9 +382,10 @@ async function change(item?: CosmeticItem) {
             <NuxtLink v-if="short && !order" class="text-accent" to="/games"
               >Не хватает {{ short }} · К играм →</NuxtLink
             >
-            <button v-else class="btn primary" :disabled="busy || !!loadError" @click="change()">
-              <template v-if="busy">Открываем…</template>
-              <template v-else-if="order">Проверить покупку</template>
+            <button v-else class="btn primary" :disabled="busy || !!loadError || waitSeconds > 0" @click="change()">
+              <template v-if="waitSeconds">Повторить через {{ waitSeconds }} с</template>
+              <template v-else-if="busy">Открываем…</template>
+              <template v-else-if="order">Повторить запрос · {{ catalog.price }} <CrystalIcon class="size-5" /></template>
               <template v-else>Купить и открыть за {{ catalog.price }} <CrystalIcon class="size-5" /></template>
             </button>
           </div>

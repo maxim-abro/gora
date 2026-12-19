@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(readonly status: number, readonly code: string) { super(code) }
+  constructor(readonly status: number, readonly code: string, readonly retryAfterSeconds?: number) { super(code) }
 }
 
 export function errorText(e: unknown) {
@@ -40,7 +40,8 @@ export function createApi(base: string, onExpired: () => void) {
     if (!response.ok || !result) {
       const code = typeof result?.message === 'string' ? result.message : ''
       if (response.status === 401 && code !== 'INVALID_CREDENTIALS') onExpired()
-      throw new ApiError(response.status, code)
+      const delay = response.status === 429 ? Number(response.headers.get('Retry-After')) : 0
+      throw new ApiError(response.status, code, Number.isSafeInteger(delay) && delay > 0 ? delay : undefined)
     }
     return result
   }

@@ -37,7 +37,8 @@ export class ShopController {
 
   @Post('shop/open')
   @HttpCode(200)
-  @Throttle({ default: { ttl: 60000, limit: 15 } })
+  // Only slow bursts. Let the next request through as soon as the oldest hit expires.
+  @Throttle({ default: { ttl: 5000, limit: 8, blockDuration: 0 } })
   open(@Current() session: Session, @Body() order: OpenDto) {
     return this.db.tx((c) => inventory(c, session, order));
   }

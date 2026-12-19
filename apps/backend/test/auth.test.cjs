@@ -1950,16 +1950,13 @@ test('only admins see user history, with exact diffs, names, sessions and filter
   await history(byUser, 403);
 });
 
-test('pack orders serialize purchases, protect ownership and award style XP only once', async () => {
-  const player = await playerForProgress('wardrobe@example.org', '192.0.2.241');
-  const other = await playerForProgress('visitor@example.org', '192.0.2.242');
-  const { request } = player;
+test('shop rejects invalid orders and insufficient funds without granting items', async () => {
+  const { request } = await playerForProgress('invalid-order@example.org', '192.0.2.245');
   const catalog = await api('/progress/shop', null, 200);
   assert.equal(catalog.editions.length, 9);
   assert.equal(catalog.price, 15);
   const order = { theme: 'neon', order: randomUUID(), opened: 0, price: catalog.price };
   const open = (o = order, status = 200) => request('/shop/open', o, status);
-  const equip = (item, equipped = true) => request('/inventory/equip', { id: item.id, equipped });
   await api('/progress/inventory', null, 401);
   await api('/progress/shop/open', order, 401);
   await open({ ...order, theme: 'other' }, 400);
@@ -1967,6 +1964,15 @@ test('pack orders serialize purchases, protect ownership and award style XP only
   await open({ ...order, price: 1 }, 409);
   assert.equal((await open(order, 409)).message, 'INSUFFICIENT_CRYSTALS');
   assert.equal((await request('/inventory')).items.length, 0);
+});
+
+test('pack orders serialize purchases, protect ownership and award style XP only once', async () => {
+  const player = await playerForProgress('wardrobe@example.org', '192.0.2.241');
+  const other = await playerForProgress('visitor@example.org', '192.0.2.242');
+  const { request } = player;
+  const order = { theme: 'neon', order: randomUUID(), opened: 0, price: 15 };
+  const open = (o = order, status = 200) => request('/shop/open', o, status);
+  const equip = (item, equipped = true) => request('/inventory/equip', { id: item.id, equipped });
   await db.pool.query(
     `INSERT INTO activity_results(user_id,activity,item,best)
     SELECT $1,'cinema','film'||i,0 FROM generate_series(1,6)i`,
@@ -2077,4 +2083,49 @@ test('two tabs cannot spend the same pack quote or overdraw the wallet', async (
   await request('/shop/open', { theme: 'sun', order: randomUUID(), opened: 1, price: 15 }, 409);
   assert.deepEqual(await request('/inventory'), owned);
   assert.equal((await request()).notifications.filter((x) => x.id === 'collector').length, 1);
+});
+
+test('consecutive pack purchases work at human speed and bursts recover without a second charge', async (t) => {
+  const ip = '192.0.2.244';
+  const { request, id, accessToken } = await playerForProgress('pack-series@example.org', ip);
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+    SELECT $1,'cinema','film'||i,0 FROM generate_series(1,51)i`,
+    [id],
+  );
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  const buy = (opened) => ({ theme: 'frost', order: randomUUID(), price: 15, opened });
+  // Reproduce 16 purchases in 45 seconds without sleeping in CI.
+  let last;
+  for (let opened = 0; opened < 16; opened++) {
+    last = buy(opened);
+    const result = await request('/shop/open', last);
+    assert.equal(result.balance, (16 - opened) * 15);
+    now += 3000;
+  }
+  now += 5000;
+  for (let i = 0; i < 8; i++) await request('/shop/open', last);
+  now += 3000;
+  const next = buy(16);
+  const blocked = await fetch(base + '/progress/shop/open', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Forwarded-For': ip,
+      Origin: 'http://localhost:5173',
+      Authorization: 'Bearer ' + accessToken,
+    },
+    body: JSON.stringify(next),
+  });
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.headers.get('retry-after'), '2');
+  assert.match(blocked.headers.get('access-control-expose-headers'), /retry-after/i);
+  assert.equal((await request('/inventory')).balance, 15);
+  now += 2000;
+  const complete = await request('/shop/open', next);
+  assert.equal(complete.balance, 0);
+  assert.equal(complete.items.length, 51);
+  assert.deepEqual(await request('/shop/open', next), complete);
+  assert.equal((await request()).notifications.filter((n) => n.id === 'collector').length, 1);
 });

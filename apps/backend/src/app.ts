@@ -113,6 +113,7 @@ export async function createApp() {
     credentials: true,
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
     allowedHeaders: ['Authorization', 'Content-Type', 'X-Gora-Client'],
+    exposedHeaders: ['Retry-After'],
   });
   app.useBodyParser('json', { limit: '12kb' });
   app.useGlobalPipes(

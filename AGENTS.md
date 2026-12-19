@@ -30,7 +30,7 @@
 1. Используй Node.js 24.15+ в ветке 24 LTS и npm 11. После клонирования или смены зависимостей выполни `npm ci`.
 2. `npm run dev` запускает сайт, админку и API с локальной БД. Инструкции для `apps/backend/.env` есть в README.
 3. Для фронта выполни `npm run test:frontend`, `npm run typecheck -w apps/frontend`, `npm run build:frontend` и проверку SSR по README.
-4. Для API выполни `npm run test:backend` с отдельной локальной PostgreSQL и `TEST_PGDATABASE`, оканчивающейся на `_test`. Тесты собирают API и создают временную схему. Никогда не используй продакшен для тестов.
+4. Для API выполни `npm run test:backend` с отдельной тестовой PostgreSQL и `TEST_PGDATABASE`, оканчивающейся на `_test`. Если в корне есть `.env.gora-test`, используй тестовый кластер через SSH по инструкции из README. На этом Mac для него не нужен Docker Desktop. Тесты собирают API и создают временную схему. Никогда не используй продакшен для тестов.
 5. Для админки выполни `npm run test:admin`, `npm run typecheck -w apps/admin`, `npm run build:admin`. Проверь гостя, обычного пользователя и администратора. Для действий с правами и вопросами используй локальную БД.
 6. Для общих изменений проверь все приложения через `npm run typecheck`, `npm test` и `npm run build`, затем SSR. Перед коммитом просмотри diff и `git diff --check`.
 
