@@ -1,6 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { Db } from './db';
+import { recordMilestones } from './notifications';
 import { resolvePlayer, type GamePlayer } from './game-player';
 
 type Entry = {
@@ -54,6 +55,9 @@ export class ReactionService {
           [id, attemptId, ms],
         );
         if (!retry.rowCount) throw new ConflictException('INVALID_START');
+      } else if (player.userId) {
+        // Only a freshly inserted finish counts. A signal or a retry never earns XP.
+        await recordMilestones(c, player.userId);
       }
       return this.board(c, id);
     });
@@ -95,15 +99,13 @@ export class ReactionService {
       : [];
     return {
       players: rows[0]?.players ?? 0,
-      top: rows
-        .slice(0, 10)
-        .map(({ pilot, nickname, publicId, ms, rank }) => ({
-          pilot,
-          nickname,
-          ...(publicId ? { publicId } : {}),
-          ms,
-          rank,
-        })),
+      top: rows.slice(0, 10).map(({ pilot, nickname, publicId, ms, rank }) => ({
+        pilot,
+        nickname,
+        ...(publicId ? { publicId } : {}),
+        ms,
+        rank,
+      })),
       me: mine
         ? { pilot: mine.pilot, nickname: mine.nickname, rank: mine.rank, best: mine.ms, recent }
         : null,

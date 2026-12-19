@@ -17,6 +17,7 @@ import {
   QuestionsController,
   AdminQuestionsController,
 } from './questions.controller';
+import { NotificationSocket } from './notification-socket';
 import { ProgressController } from './progress.controller';
 import { MemoryController } from './memory.controller';
 import { MemoryService } from './memory.service';
@@ -67,6 +68,7 @@ class HealthController {
   ],
   providers: [
     Db,
+    NotificationSocket,
     AuthService,
     ChoicesService,
     ReactionService,
@@ -120,5 +122,6 @@ export async function createApp() {
       disableErrorMessages: true,
     }),
   );
+  app.get(NotificationSocket).attach(app.getHttpServer());
   return app;
 }

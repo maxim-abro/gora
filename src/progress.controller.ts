@@ -14,8 +14,8 @@ import {
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
-import { inbox, markRead } from './notifications';
-import { accuracy, heroes, progress } from './progress';
+import { inbox, markRead, recordMilestones } from './notifications';
+import { accuracy, heroes } from './progress';
 import { leaderboard, playerStats, publicPlayer } from './player-stats';
 
 class ReadNotificationsDto {
@@ -98,23 +98,28 @@ export class ProgressController {
     score: number,
   ) {
     // One daily credit for a given item. Better retries can still unlock skill badges.
-    await this.db.pool.query(
-      `INSERT INTO activity_results(user_id,activity,item,best) VALUES ($1,$2,$3,$4)
+    return this.summary(userId, { activity, item, score });
+  }
+
+  private async summary(
+    userId: string,
+    result?: { activity: string; item: string; score: number },
+  ) {
+    return this.db.tx(async (client) => {
+      if (result)
+        await client.query(
+          `INSERT INTO activity_results(user_id,activity,item,best) VALUES ($1,$2,$3,$4)
        ON CONFLICT (user_id,played_on,activity,item) DO UPDATE SET best=excluded.best
        WHERE activity_results.best < excluded.best`,
-      [userId, activity, item, score],
-    );
-    return this.summary(userId);
+          [userId, result.activity, result.item, result.score],
+        );
+      const summary = await recordMilestones(client, userId);
+      if (!summary) throw new NotFoundException();
+      return { ...summary, notifications: await inbox(client, userId, summary) };
+    });
   }
 
-  private async summary(userId: string) {
-    const [player] = await playerStats(this.db.pool, { userId });
-    if (!player) throw new NotFoundException();
-    const summary = progress(player);
-    return { ...summary, notifications: await inbox(this.db.pool, userId, summary) };
-  }
-
-  // An open tab only needs to fetch the full game stats if the unread set changed.
+  // Kept for older clients during the transition to WebSocket.
   @Get('notifications/unread')
   async unread(@Current() session: Session) {
     const { rows } = await this.db.pool.query<{ id: string }>(

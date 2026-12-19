@@ -1,5 +1,6 @@
 import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import { Db } from './db';
+import { recordMilestones } from './notifications';
 
 type Vote = { id: string; option_id: string; user_id: string | null };
 
@@ -102,6 +103,7 @@ export class ChoicesService {
           [questionId, browser, vote.id],
         );
       }
+      if (userId && (!repeated || !vote.user_id)) await recordMilestones(c, userId);
       const counts = await c.query<{ option_id: string; count: number }>(
         'SELECT option_id, count(*)::int AS count FROM choice_votes WHERE question_id=$1 GROUP BY option_id',
         [questionId],

@@ -2,7 +2,7 @@ import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Pool, PoolClient, PoolConfig } from 'pg';
 import { required, secret } from './config';
 
-function connection(): PoolConfig {
+export function connection(): PoolConfig {
   const host = required('PGHOST');
   const mode = process.env.PG_TLS ?? 'verify';
   const local = host === '127.0.0.1' || host === '::1';

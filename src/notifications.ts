@@ -54,16 +54,19 @@ export async function notifyQuestion(client: PoolClient, questionId: string, kin
     return;
   }
   await client.query(
-    `UPDATE account_events SET read_at=now()
-     WHERE kind='suggested' AND question_id=$1 AND read_at IS NULL`,
+    `UPDATE account_events SET read_at=coalesce(read_at, now())
+     WHERE kind='suggested' AND question_id=$1`,
     [questionId],
   );
-  await client.query(
+  const result = await client.query<{ user_id: string }>(
     `INSERT INTO account_events(user_id,kind,question_id)
      SELECT author_id,$2,id FROM choice_questions WHERE id=$1 AND author_id IS NOT NULL
-     ON CONFLICT DO NOTHING`,
+     ON CONFLICT DO NOTHING RETURNING user_id`,
     [questionId, kind],
   );
+  // The author's first published question earns its award even while offline.
+  const author = result.rows[0]?.user_id;
+  if (kind === 'approved' && author) await recordMilestones(client, author);
 }
 
 export async function markRead(client: PoolClient, userId: string, ids: string[]) {
@@ -82,9 +85,18 @@ export async function markRead(client: PoolClient, userId: string, ids: string[]
 
 type Notification = { id: string; createdAt: Date | null; read: boolean };
 
-export async function inbox(pool: Pool, userId: string, summary: Summary) {
+export async function recordMilestones(client: PoolClient, userId: string) {
+  // Serialize simultaneous XP changes for one player before computing thresholds.
+  await client.query('SELECT pg_advisory_xact_lock(505, hashtext($1))', [userId]);
+  const [player] = await playerStats(client, { userId });
+  if (!player) return;
+  const summary = progress(player);
+  await persist(client, userId, summary);
+  return summary;
+}
+
+async function persist(pool: Pool | PoolClient, userId: string, summary: Summary) {
   const ids = unlocked(summary);
-  // Serialize neither devices nor games: the unique keys cover simultaneous syncs.
   if (ids.length || summary.level > 1) {
     await pool.query(
       `WITH badges AS (
@@ -101,6 +113,10 @@ export async function inbox(pool: Pool, userId: string, summary: Summary) {
       [userId, ids, summary.level],
     );
   }
+}
+
+export async function inbox(pool: Pool | PoolClient, userId: string, summary: Summary) {
+  const ids = unlocked(summary);
   // Recheck the current role even for historical items. Only the queue gets
   // the submitter's nickname. Keep every unread event and a bounded read history.
   const { rows } = await pool.query<{ notice: Notification }>(

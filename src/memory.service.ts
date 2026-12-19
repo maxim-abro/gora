@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { Db } from './db';
+import { recordMilestones } from './notifications';
 import { resolvePlayer, type GamePlayer } from './game-player';
 
 export const CARD_COUNT = 16;
@@ -80,6 +81,7 @@ export class MemoryService {
            FROM memory_players WHERE id=$1`,
           [id],
         );
+        if (player.userId) await recordMilestones(c, player.userId);
       }
       const {
         rows: [score],
@@ -117,16 +119,14 @@ export class MemoryService {
     const mine = rows.find((row) => row.player === id);
     return {
       players: rows[0]?.players ?? 0,
-      top: rows
-        .slice(0, 10)
-        .map(({ player, nickname, publicId, moves, ms, rank }) => ({
-          player,
-          nickname,
-          ...(publicId ? { publicId } : {}),
-          moves,
-          ms,
-          rank,
-        })),
+      top: rows.slice(0, 10).map(({ player, nickname, publicId, moves, ms, rank }) => ({
+        player,
+        nickname,
+        ...(publicId ? { publicId } : {}),
+        moves,
+        ms,
+        rank,
+      })),
       me: mine
         ? {
             player: mine.player,

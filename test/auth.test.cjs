@@ -1303,3 +1303,139 @@ test('moderation events reach only active admins and the author, once per commit
     0,
   );
 });
+
+const socketUrl = () => base.replace('http:', 'ws:') + '/progress/notifications/ws';
+function openNotifications(player, origin = 'http://localhost:5173') {
+  const WS = require('ws');
+  return new WS(socketUrl(), {
+    origin,
+    handshakeTimeout: 3000,
+    headers: player ? { cookie: 'gora-dev=' + player.accessToken } : {},
+  });
+}
+const socketEvent = (socket, event) =>
+  require('node:events').once(socket, event, { signal: AbortSignal.timeout(3000) });
+async function subscribe(t, player) {
+  const ws = openNotifications(player);
+  t.after(() => ws.terminate());
+  const [first] = await socketEvent(ws, 'message');
+  assert.equal(first.toString(), 'ready');
+  const events = [];
+  ws.on('message', (data) => events.push(data.toString()));
+  return { ws, events };
+}
+
+test('notifications require the web session and trusted origin and stop on logout', async (t) => {
+  const player = await playerForProgress('socket@example.org', '192.0.2.203');
+  for (const [identity, origin, status] of [
+    [undefined, 'http://localhost:5173', 401],
+    [player, 'https://other.example', 403],
+  ]) {
+    const socket = openNotifications(identity, origin);
+    await assert.rejects(
+      socketEvent(socket, 'open'),
+      new RegExp('Unexpected server response: ' + status),
+    );
+  }
+  const { ws } = await subscribe(t, player);
+  const closed = socketEvent(ws, 'close');
+  await api('/auth/logout', {}, 200, player.accessToken, '192.0.2.203');
+  assert.equal((await closed)[0], 4001);
+});
+
+test('approval commits the author award and level together before the first vote or progress refresh', async (t) => {
+  const writer = await playerForProgress('live-writer@example.org', '192.0.2.204');
+  const admin = await playerForProgress('live-review@example.org', '192.0.2.205');
+  const observer = await playerForProgress('live-reader@example.org', '192.0.2.206');
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
+  await writer.request('/quiz', { mode: 'cinema', answers: [0, 0, 0] });
+  const sender = await subscribe(t, writer),
+    second = await subscribe(t, writer);
+  const reviewer = await subscribe(t, admin),
+    outsider = await subscribe(t, observer);
+  const proposed = socketEvent(reviewer.ws, 'message');
+  const pair = { left: 'Выбрать рассвет', right: 'Выбрать закат' };
+  const q = await api('/choices/suggestions', pair, 201, writer.accessToken, '192.0.2.204');
+  await proposed;
+  assert.deepEqual(sender.events, []);
+  const received = [sender, second, reviewer].map((peer) => socketEvent(peer.ws, 'message'));
+  await api(
+    '/admin/choices/' + q.id + '/approve',
+    { ...pair, version: q.version },
+    200,
+    admin.accessToken,
+    '192.0.2.205',
+  );
+  await Promise.all(received);
+  // Direct database read, without running a progress handler that could repair a missed award.
+  const {
+    rows: [record],
+  } = await db.pool.query(
+    `SELECT (n.created_at=q.reviewed_at) AS immediate, n.read_at, e.level,
+       (SELECT count(*)::int FROM choice_votes WHERE question_id=q.id) AS votes
+     FROM choice_questions q
+     JOIN achievement_notifications n ON n.user_id=q.author_id AND n.achievement_id='author'
+     JOIN account_events e ON e.user_id=q.author_id AND e.kind='level'
+     WHERE q.id=$1`,
+    [q.id],
+  );
+  assert.deepEqual(record, { immediate: true, read_at: null, level: 2, votes: 0 });
+  assert.deepEqual(sender.events, ['changed']);
+  assert.deepEqual(second.events, ['changed']);
+  assert.deepEqual(reviewer.events, ['changed', 'changed']);
+  assert.equal((await writer.request()).xp, 110);
+  const read = socketEvent(second.ws, 'message');
+  await writer.request('/notifications/read', { ids: ['author'] });
+  await read;
+  assert.deepEqual(outsider.events, []);
+  const rollback = new Error('rollback');
+  await assert.rejects(
+    db.tx(async (client) => {
+      await client.query('UPDATE account_events SET read_at=now() WHERE user_id=$1', [writer.id]);
+      throw rollback;
+    }),
+    rollback,
+  );
+  // A later committed event provides a delivery barrier for the rollback check.
+  const next = socketEvent(second.ws, 'message');
+  await writer.request('/notifications/read', { ids: ['level-2'] });
+  await next;
+  assert.deepEqual(second.events, ['changed', 'changed', 'changed']);
+  assert.deepEqual(outsider.events, []);
+});
+
+test('racer stays at 9/10 on a false start, an invalid finish and a superseded signal', async (t) => {
+  const { ReactionService } = require('../dist/reaction.service');
+  const game = app.get(ReactionService);
+  const player = await playerForProgress('nine-starts@example.org', '192.0.2.207');
+  const identity = { browser: randomBytes(32), userId: player.id };
+  await db.pool.query(
+    `WITH p AS (INSERT INTO reaction_players(user_id) VALUES ($1) RETURNING id)
+     INSERT INTO reaction_results(attempt_id,player_id,ms)
+     SELECT gen_random_uuid(),p.id,310 FROM p CROSS JOIN generate_series(1,9)`,
+    [player.id],
+  );
+  const before = await player.request();
+  const racer = (progress) => progress.achievements.find((a) => a.id === 'racer');
+  assert.equal(racer(before).value, 9);
+  const peer = await subscribe(t, player);
+  const early = await game.signal(identity);
+  await assert.rejects(game.finish(identity, early.attemptId, 9999), /INVALID_START/);
+  const valid = await game.signal(identity);
+  await assert.rejects(game.finish(identity, early.attemptId, 310), /INVALID_START/);
+  assert.deepEqual(await player.request(), before);
+  assert.deepEqual(peer.events, []);
+  await db.pool.query(
+    "UPDATE reaction_players SET signal_at=now()-interval '310 milliseconds' WHERE user_id=$1",
+    [player.id],
+  );
+  const event = socketEvent(peer.ws, 'message');
+  await game.finish(identity, valid.attemptId, 310);
+  await event;
+  await game.finish(identity, valid.attemptId, 310);
+  const final = await player.request();
+  assert.equal(racer(final).unlocked, true);
+  assert.equal(final.xp, before.xp + 5 + 30);
+  assert.equal(final.notifications.filter((n) => n.id === 'racer').length, 1);
+  assert.deepEqual(peer.events, ['changed']);
+});

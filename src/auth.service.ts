@@ -46,6 +46,7 @@ function handleNicknameConflict(error: unknown): never {
 }
 
 export interface Session {
+  expiresAt: Date;
   user: User;
   key: Buffer;
 }
@@ -228,14 +229,14 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     if (!token) throw new UnauthorizedException();
     const key = digest(token);
     const user = (
-      await this.db.pool.query<User>(
-        `SELECT ${fields} FROM users u JOIN sessions s ON s.user_id=u.id
+      await this.db.pool.query<User & { expires_at: Date }>(
+        `SELECT ${fields},s.expires_at FROM users u JOIN sessions s ON s.user_id=u.id
     WHERE s.digest=$1 AND s.expires_at>now() AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL AND (u.temporary_until IS NULL OR u.temporary_until>now())`,
         [key],
       )
     ).rows[0];
     if (!user) throw new UnauthorizedException();
-    return { key, user };
+    return { key, user, expiresAt: user.expires_at };
   }
   async logout({ key }: Session) {
     await this.db.pool.query('DELETE FROM sessions WHERE digest=$1', [key]);

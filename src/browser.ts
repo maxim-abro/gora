@@ -1,5 +1,6 @@
 import { isUUID } from 'class-validator';
 import { ForbiddenException } from '@nestjs/common';
+import type { IncomingMessage } from 'node:http';
 import type { CookieOptions, Request, Response } from 'express';
 import { origin, required } from './config';
 
@@ -22,10 +23,13 @@ export function browserRequest(req: Request) {
 }
 export function credentials(req: Request) {
   if (!browserRequest(req)) return req.headers.authorization;
+  return sessionCookie(req);
+}
+export function sessionCookie(req: IncomingMessage) {
   const token = readCookie(req, cookieName());
   return token ? 'Bearer ' + token : undefined;
 }
-function readCookie(req: Request, key: string) {
+function readCookie(req: IncomingMessage, key: string) {
   const name = key + '=';
   const raw = req.headers.cookie
     ?.split(';')
