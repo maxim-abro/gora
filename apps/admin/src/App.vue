@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElConfigProvider, ElDrawer, ElMessage } from 'element-plus'
 import ru from 'element-plus/es/locale/lang/ru'
-import { ArrowRight, ArrowUpRight, Inbox, LogOut, Menu, ShieldCheck, Split, Users } from '@lucide/vue'
+import { ArrowRight, ArrowUpRight, History, Inbox, LogOut, Menu, ShieldCheck, Split, Users } from '@lucide/vue'
 import { errorText } from '@gora/web/client'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { authorized, user, pending, ready, restore, signOut, site, unavailable } from './session'
@@ -14,12 +14,18 @@ const leaving = ref(false)
 const version = import.meta.env.ADMIN_VERSION
 const links = [
   { path: '/', name: 'users', label: 'Пользователи', icon: Users },
+  { path: '/history', name: 'history', label: 'Журнал изменений', icon: History },
   { path: '/choices', name: 'choices', label: 'Вопросы', icon: Split },
   { path: '/review', name: 'review', label: 'Модерация', icon: Inbox },
 ]
 const login = computed(() => {
   const url = new URL('/login', site)
-  url.searchParams.set('next', route.name === 'review' ? 'admin-review' : route.name === 'choices' ? 'admin-choices' : 'admin')
+  const next = route.name === 'review' ? 'admin-review' : route.name === 'choices' ? 'admin-choices'
+    : route.name === 'history' ? 'admin-history' : 'admin'
+  url.searchParams.set('next', next)
+  if (route.name === 'history' && typeof route.query.player === 'string' && /^[a-f0-9-]{36}$/i.test(route.query.player)) {
+    url.searchParams.set('player', route.query.player)
+  }
   if (route.name === 'review' && typeof route.query.review === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(route.query.review)) url.searchParams.set('review', route.query.review)
   return url.href
 })
@@ -80,7 +86,7 @@ watch(() => route.fullPath, () => { mobile.value = false })
         <nav aria-label="Разделы">
           <a :href="site" class="brand"><img class="logo" src="/gora.svg" alt="Gora digital"></a>
           <template v-for="entry in links" :key="entry.name">
-            <small v-if="entry.name !== 'review'">{{ entry.name === 'users' ? 'Сообщество' : 'Сложные выборы' }}</small>
+            <small v-if="entry.name === 'users' || entry.name === 'choices'">{{ entry.name === 'users' ? 'Сообщество' : 'Сложные выборы' }}</small>
             <RouterLink :to="entry.path" :class="{ active: route.name === entry.name }" @click="mobile = false">
               <component :is="entry.icon" :size="18" />{{ entry.label }}
               <b v-if="entry.name === 'review' && pending.length">{{ pending.length }}</b>

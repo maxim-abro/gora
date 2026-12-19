@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { ElAlert, ElButton, ElDrawer, ElInput, ElMessage, ElOption, ElPagination, ElSelect, ElTable, ElTableColumn, ElTag } from 'element-plus'
-import { Ban, ChevronRight, KeyRound, Trophy, LockOpen, RefreshCw, Search, ShieldCheck, UserRound } from '@lucide/vue'
+import { Ban, ChevronRight, History, KeyRound, Trophy, LockOpen, RefreshCw, Search, ShieldCheck, UserRound } from '@lucide/vue'
 import type { Member, Members } from '@gora/shared'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { errorText } from '@gora/web/client'
@@ -165,6 +165,9 @@ async function apply() {
         <ElButton v-if="member.emailVerified && !action" type="primary" class="open-progress" @click="editing = true">
           <Trophy :size="18" />Достижения, XP и гемы
         </ElButton>
+        <RouterLink v-if="!action" class="user-history" :to="{ name: 'history', query: { player: member.publicId } }">
+          <History :size="18" />Журнал изменений<ChevronRight :size="16" />
+        </RouterLink>
         <ProgressEditor v-if="editing" :member="member" @close="editing = false" />
         <ElAlert v-if="issue" type="error" :closable="false" :title="issue" />
         <p v-if="!canManage(user,member)" class="muted">{{ member.id === user?.id ? 'Это твой аккаунт. Изменить собственные права здесь нельзя.' : 'Сначала пользователь должен подтвердить почту.' }}</p>
@@ -184,3 +187,9 @@ async function apply() {
     </ElDrawer>
   </section>
 </template>
+
+<style scoped>
+.user-history { display: flex; align-items: center; gap: 8px; padding: 11px 15px; margin-bottom: 14px; border: 1px solid var(--el-border-color); border-radius: 9px; font-size: 13px; font-weight: 620 }
+.user-history svg:last-child { margin-left: auto }
+.user-history:hover { border-color: var(--lime) }
+</style>

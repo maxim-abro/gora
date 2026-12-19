@@ -9,6 +9,9 @@ test('Login only returns to known admin pages, with a single question ID', () =>
   assert.equal(adminLink(host, 'admin-review', 'q-42'), host + '/review?review=q-42')
   assert.equal(adminLink(host, 'admin-choices', 'q-42'), host + '/review?review=q-42')
   assert.equal(adminLink(host, 'admin-review', 'a&token=secret'), host + '/review')
+  const player = '8714e710-4408-4ceb-bc52-bfa09dfa4770'
+  assert.equal(adminLink(host, 'admin-history', undefined, player), host + '/history?player=' + player)
+  assert.equal(adminLink(host, 'admin-history', undefined, 'x&token=no'), host + '/history')
   for (const next of [undefined, ['admin'], 'https://example.org/', '//example.org', '__proto__']) {
     assert.equal(adminLink(host, next), undefined)
   }

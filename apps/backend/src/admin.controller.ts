@@ -17,6 +17,7 @@ import { Session } from './auth.service';
 import { Db } from './db';
 import type { PoolClient } from 'pg';
 import { EditProgressDto, editProgress, inspectProgress } from './admin-progress';
+import { HistoryDto, userHistory } from './user-history';
 import { lockProgress } from './notifications';
 import { RoleDto, PageDto, BlockDto } from './dto';
 import { profile, User, Role } from './security';
@@ -48,6 +49,12 @@ export class AdminController {
   @HttpCode(200)
   search(@Body() page: PageDto) {
     return this.list(page);
+  }
+
+  @Post('history')
+  @HttpCode(200)
+  history(@Body() filter: HistoryDto) {
+    return userHistory(this.db.pool, filter);
   }
 
   private async list(page: PageDto) {

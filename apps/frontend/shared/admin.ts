@@ -1,5 +1,12 @@
 // Return only to known sections. Never use a login query parameter as a URL.
-export function adminLink(origin: string, next: unknown, review?: unknown) {
+export function adminLink(origin: string, next: unknown, review?: unknown, player?: unknown) {
+  if (next === 'admin-history') {
+    const url = new URL('/history', origin)
+    if (typeof player === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(player)) {
+      url.searchParams.set('player', player)
+    }
+    return url.href
+  }
   if (next !== 'admin' && next !== 'admin-choices' && next !== 'admin-review') return
   const valid = typeof review === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(review)
   const queue = next === 'admin-review' || (next === 'admin-choices' && valid)

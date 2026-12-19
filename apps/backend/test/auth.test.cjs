@@ -1847,3 +1847,105 @@ test('balance-only updates reach the player, and manual badges never pay twice',
     role: 'user',
   });
 });
+
+test('only admins see user history, with exact diffs, names, sessions and filtered pages', async () => {
+  const editor = await playerForProgress('history-editor@example.org', '192.0.2.232');
+  const player = await playerForProgress('history-player@example.org', '192.0.2.233');
+  await db.pool.query("UPDATE users SET role='admin',nickname='Логист' WHERE id=$1", [editor.id]);
+  const {
+    rows: [target],
+  } = await db.pool.query("UPDATE users SET nickname='Сирень' WHERE id=$1 RETURNING public_id", [
+    player.id,
+  ]);
+  const url = '/admin/users/history';
+  const history = (query = {}, status = 200) =>
+    api(url, query, status, editor.accessToken, '192.0.2.232');
+  const byUser = { player: target.public_id };
+  await api(url, {}, 401);
+  await api(url, byUser, 403, player.accessToken);
+  for (const invalid of [
+    { player: 'bad' },
+    { player: null },
+    { kind: 'login' },
+    { search: {} },
+    { offset: -1 },
+    { limit: 51 },
+    { actor_id: editor.id },
+  ]) {
+    await history(invalid, 400);
+  }
+  await history({ player: randomUUID() }, 404);
+  assert.equal((await history(byUser)).total, 0);
+  const path = '/admin/users/' + player.id;
+  const modify = (endpoint, body, status = 200) =>
+    questionApi('PATCH', path + endpoint, editor.accessToken, status, body);
+  const start = await questionApi('GET', path + '/progress', editor.accessToken, 200);
+  const edit = { revision: start.revision, xp: 115, balance: 50, unlocked: ['choice', 'raid'] };
+  const saved = await modify('/progress', edit);
+  await modify('/progress', edit, 409);
+  await modify('/progress', { ...edit, revision: saved.revision });
+  await modify('/progress', { ...edit, revision: saved.revision, unlocked: ['raid', 'cinema'] });
+  await modify('/role', { role: 'admin' });
+  await modify('/role', { role: 'admin' });
+  await modify('/block', { blocked: true });
+  await modify('/block', { blocked: true });
+  await modify('/block', { blocked: false });
+  await api(
+    '/auth/login',
+    { email: 'history-player@example.org', password },
+    200,
+    null,
+    '192.0.2.233',
+  );
+  await api(path + '/revoke', {}, 200, editor.accessToken);
+  await db.pool.query("UPDATE users SET nickname='Ирис' WHERE id=$1", [player.id]);
+  await db.pool.query("UPDATE users SET nickname='НовоеИмя' WHERE id=$1", [editor.id]);
+  const { items, total, player: account } = await history(byUser);
+  assert.equal(total, 6);
+  assert.equal(account.nickname, 'Ирис');
+  assert.deepEqual(
+    items.map((row) => row.kind),
+    ['revoke', 'unblock', 'block', 'role', 'progress', 'progress'],
+  );
+  assert.ok(
+    items.every(
+      (item) =>
+        item.actor.nickname === 'Логист' &&
+        item.user.nickname === 'Сирень' &&
+        item.user.publicId === target.public_id &&
+        item.actor.email === 'history-editor@example.org' &&
+        Number.isFinite(Date.parse(item.createdAt)),
+    ),
+  );
+  assert.deepEqual(items[0].changes, [{ field: 'sessions', before: 1, after: 0 }]);
+  assert.deepEqual(items[1].changes, [{ field: 'blocked', before: true, after: false }]);
+  assert.deepEqual(items[2].changes, [{ field: 'blocked', before: false, after: true }]);
+  assert.deepEqual(items[3].changes, [
+    { field: 'role', before: 'user', after: 'admin' },
+    { field: 'sessions', before: 1, after: 0 },
+  ]);
+  assert.deepEqual(items[4].changes, [
+    { field: 'achievement', id: 'choice', title: 'Есть мнение', before: true, after: false },
+    { field: 'achievement', id: 'cinema', title: 'Кинокритик', before: false, after: true },
+  ]);
+  assert.deepEqual(items[5].changes.slice(0, 3), [
+    { field: 'xp', before: 0, after: 115 },
+    { field: 'level', before: 1, after: 2 },
+    { field: 'balance', before: 0, after: 50 },
+  ]);
+  assert.equal((await history({ search: 'лОГИСТ' })).total, 6);
+  assert.equal((await history({ search: 'СИРЕНЬ' })).total, 6);
+  assert.equal((await history({ search: 'ирис' })).total, 6);
+  assert.equal((await history({ search: 'history-editor@', kind: 'progress' })).total, 2);
+  assert.equal((await history({ ...byUser, search: 'unknown-email-address' })).total, 0);
+  assert.deepEqual((await history({ ...byUser, limit: 2, offset: 2 })).items, items.slice(2, 4));
+  const beyond = await history({ ...byUser, offset: 20 });
+  assert.equal(beyond.total, 6);
+  assert.deepEqual(beyond.items, []);
+  assert.doesNotMatch(
+    JSON.stringify(items),
+    /digest|password|token|actor_id|adjustment|revision|avatarOptions/i,
+  );
+  await db.pool.query("UPDATE users SET role='user' WHERE id=$1", [editor.id]);
+  await history(byUser, 403);
+});

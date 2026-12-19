@@ -7,11 +7,13 @@ import './style.css'
 import App from './App.vue'
 import Users from './Users.vue'
 import Choices from './Choices.vue'
+import History from './History.vue'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', alias: '/users', name: 'users', component: Users, meta: { title: 'Пользователи' } },
+    { path: '/history', name: 'history', component: History, meta: { title: 'Журнал изменений' } },
     { path: '/choices', name: 'choices', component: Choices, meta: { title: 'Вопросы' } },
     { path: '/review', name: 'review', component: Choices, meta: { title: 'Модерация' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },

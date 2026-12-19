@@ -23,7 +23,7 @@ export default defineNuxtPlugin(nuxt => {
           void router.replace({ path: '/games/choices', query: { suggest: '1' } })
           return
         }
-        const target = user.role === 'admin' && adminLink(adminOrigin, query.next, query.review)
+        const target = user.role === 'admin' && adminLink(adminOrigin, query.next, query.review, query.player)
         if (target) window.location.replace(target)
         else void router.replace('/account')
       }

@@ -1,0 +1,27 @@
+import type { UserChangeField, UserChangeKind } from '@gora/shared'
+
+export const actions: Record<UserChangeKind, string> = {
+  progress: 'Прогресс',
+  role: 'Смена роли',
+  block: 'Блокировка',
+  unblock: 'Разблокировка',
+  revoke: 'Завершение сеансов',
+}
+const fields = { xp: 'XP', balance: 'Гемы', level: 'Уровень', blocked: 'Доступ', role: 'Роль', sessions: 'Активные сеансы' }
+export function fieldLabel(change: UserChangeField) {
+  return change.field === 'achievement' ? '«' + change.title + '»' : fields[change.field]
+}
+export function displayValue(change: UserChangeField, side: 'before' | 'after') {
+  switch (change.field) {
+    case 'role': return change[side] === 'admin' ? 'Администратор' : 'Пользователь'
+    case 'blocked': return change[side] ? 'Заблокирован' : 'Открыт'
+    case 'achievement': return change[side] ? 'Открыто' : 'Закрыто'
+    default: return change[side]?.toLocaleString('ru-RU') ?? 'Нет данных'
+  }
+}
+
+const date = new Intl.DateTimeFormat('ru-RU', {
+  timeZone: 'Europe/Moscow', day: '2-digit', month: 'short', year: 'numeric',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+})
+export const moscowTime = (iso: string) => date.format(new Date(iso))

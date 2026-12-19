@@ -67,3 +67,25 @@ export type AdminProgress = {
     unlocked: boolean
   }[]
 }
+
+export type UserChangeKind = 'progress' | 'role' | 'block' | 'unblock' | 'revoke'
+export type HistoryAccount = {
+  publicId: string | null
+  nickname: string | null
+  email: string | null
+}
+export type UserChangeField =
+  | { field: 'xp' | 'level' | 'balance'; before: number; after: number }
+  | { field: 'sessions'; before: number | null; after: number }
+  | { field: 'role'; before: Role; after: Role }
+  | { field: 'blocked'; before: boolean; after: boolean }
+  | { field: 'achievement'; id: string; title: string; before: boolean; after: boolean }
+export type UserChange = {
+  id: string
+  kind: UserChangeKind
+  createdAt: string
+  actor: HistoryAccount
+  user: HistoryAccount
+  changes: UserChangeField[]
+}
+export type UserHistory = { items: UserChange[]; total: number; player: HistoryAccount | null }
