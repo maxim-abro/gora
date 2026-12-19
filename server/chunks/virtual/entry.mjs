@@ -1111,7 +1111,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-D2PCN1IN.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-CVv_iknm.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1132,7 +1132,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-CL-VfB44.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-kd7mWnfc.mjs'))
 	},
 	{
 		name: "admin",
@@ -1171,12 +1171,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-BXhsr4SJ.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-zAYjdlBe.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-BdzrehKL.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-Dq4tLb85.mjs'))
 	},
 	{
 		name: "login",
@@ -1208,7 +1208,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-DYOjBZO-.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-CKj6ADlc.mjs'))
 	},
 	{
 		name: "tests",
@@ -2025,7 +2025,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BKdt6gOb.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-uQeBUVuY.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
