@@ -25,7 +25,7 @@ const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => {
   return pathname
 })
 assert.equal(new Set(paths).size, paths.length)
-for (const path of ['/', '/games', '/tests', '/leaderboard', '/games/choices', '/tests/cinema', '/museum', '/museum/history', '/museum/1990', '/museum/2010']) {
+for (const path of ['/', '/games', '/tests', '/leaderboard', '/games/choices', '/games/duel', '/tests/cinema', '/museum', '/museum/history', '/museum/1990', '/museum/2010']) {
   assert.ok(paths.includes(path), path + ' missing from sitemap')
 }
 
@@ -75,7 +75,7 @@ for (const path of [...paths, ...privatePages]) {
   const image = new URL(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1])
   assert.equal(image.origin, origin)
   images.add(image.pathname)
-  // The memory deck reuses all catalog covers, including multi-image artwork.
+  // Check catalog covers, including multi-image artwork.
   for (const [, src] of html.matchAll(/<img\b[^>]* src="(\/art\/[^"]+)"/g)) images.add(src)
   const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)?.[1])
   assert.ok(schema['@graph'].some(item => item.url === origin + path && item.description))

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useSession } from '~/account'
 import { computed, onMounted, ref } from 'vue'
-import { ChevronLeft, Palette, X } from '@lucide/vue'
+import { ChevronLeft, Clapperboard, Palette, X } from '@lucide/vue'
 import type { Project } from '#shared/projects'
 import Quiz from './Quiz.vue'
 import Reaction from './Reaction.vue'
@@ -13,6 +13,7 @@ import type { Category } from './hero-rgb/heroes'
 import SiteVersion from './SiteVersion.vue'
 
 const props = defineProps<{ project: Project | 'about' }>()
+const isDuel = computed(() => props.project !== 'about' && props.project.id === 'duel')
 const isMemory = computed(() => props.project !== 'about' && props.project.id === 'memory')
 const isStart = computed(() => props.project !== 'about' && props.project.id === 'start')
 const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
@@ -40,7 +41,7 @@ onMounted(() => dialog.value?.showModal())
     ref="dialog"
     aria-labelledby="dialog-title"
     class="m-auto max-h-[90dvh] w-[min(34rem,92vw)] overscroll-contain rounded-2xl border border-white/15 bg-panel text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
-    :class="{ 'memory-dialog': isMemory, 'race-dialog': isStart, 'hero-dialog': isHero, 'category-dialog': isHero && !category }"
+    :class="{ 'duel-dialog': isDuel, 'memory-dialog': isMemory, 'race-dialog': isStart, 'hero-dialog': isHero, 'category-dialog': isHero && !category }"
     @close="$emit('close')"
     @pointerdown.capture="trackBackdrop"
     @pointerup.capture="trackBackdrop"
@@ -54,6 +55,7 @@ onMounted(() => dialog.value?.showModal())
           <span class="sr-only">Старт Формулы-1 на реакцию</span>
         </h2>
         <h2 v-else class="flex items-center gap-3 text-xl" id="dialog-title">
+          <Clapperboard v-if="isDuel" class="text-accent" :size="23" />
           <Palette v-if="isHero" class="text-accent" :size="23" />
           {{ project === 'about' ? 'О лаборатории' : project.title }}
         </h2>
@@ -64,6 +66,7 @@ onMounted(() => dialog.value?.showModal())
         <button class="icon-btn -mr-2" aria-label="Закрыть" @click="dialog?.close()"><X :size="21" /></button>
       </header>
       <Reaction v-if="isStart" />
+      <LazyDuelGame v-else-if="isDuel" />
       <Memory v-else-if="isMemory" />
       <template v-else-if="isHero">
         <HeroRgb v-if="category" :key="category" :category="category" />
@@ -85,6 +88,12 @@ onMounted(() => dialog.value?.showModal())
 </template>
 
 <style scoped>
+.duel-dialog { width: min(95vw, 49rem); max-width: none; max-height: 95dvh; }
+.duel-dialog header { padding-block: .55rem; }
+@media (max-width: 550px) {
+  .duel-dialog header { padding: .25rem .95rem; }
+  .duel-dialog h2 { font-size: 1.1rem; gap: .55rem; }
+}
 .hero-dialog {
   width: min(96vw, 64rem);
   max-width: none;

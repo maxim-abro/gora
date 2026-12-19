@@ -27,6 +27,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - run: node --test scripts/duel.test.mjs
       - run: npm run typecheck
       - run: npm run build
       - name: Check rendered pages, sitemap, metadata and assets

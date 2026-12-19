@@ -52,6 +52,12 @@ export const projects = [
     section: 'games',
     description: 'Открывай по две плитки и найди все пары за минимум ходов.',
   },
+  {
+    id: 'duel',
+    title: 'Кинодуэль',
+    section: 'games',
+    description: 'Фильмы и мультфильмы из топ-250 Кинопоиска. Выбирай по одному из пары, пока не останется победитель.',
+  },
 ] as const
 
 export type Project = typeof projects[number]

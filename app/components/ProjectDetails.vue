@@ -9,7 +9,7 @@ const router = useRouter()
 const project = projects.find(item => item.id === route.params.project)
 if (!project) throw createError({ statusCode: 404 })
 const info = details[project.id]
-const back = computed(() => ({ path: '/' + section, query: route.query }))
+const back = computed(() => ({ path: '/' + section, query: project.id === 'duel' ? {} : route.query }))
 
 function closeDialog() {
   if (router.options.history.state.openedFromList) router.back()
