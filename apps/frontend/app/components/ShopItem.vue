@@ -2,8 +2,9 @@
 import type { CosmeticStyle, CosmeticSlot } from '@gora/shared'
 import { itemName, nickAttrs, rarities, slots } from '~/cosmetics'
 
-defineProps<{
+const { item, seed, name, count = 1 } = defineProps<{
   item: CosmeticStyle & { slot: CosmeticSlot; serial?: number | null }
+  count?: number
   seed: string
   name: string
 }>()
@@ -17,9 +18,14 @@ defineProps<{
       <b v-else class="truncate max-w-full px-2 text-lg" v-bind="nickAttrs(item)">{{ name }}</b>
     </div>
     <div class="caption">
-      <small
-        >{{ slots[item.slot] }} <template v-if="item.serial">· №{{ item.serial }}</template></small
-      >
+      <div class="details">
+        <small>
+          {{ slots[item.slot] }}<template v-if="item.serial && count === 1"> · №{{ item.serial }}</template>
+        </small>
+        <span v-if="count > 1" class="quantity">
+          <span class="sr-only">Количество </span><span aria-hidden="true">×</span>{{ count }}
+        </span>
+      </div>
       <strong>{{ itemName(item) }}</strong>
       <span class="quality">{{ rarities[item.rarity].label }}</span>
     </div>
@@ -58,6 +64,25 @@ defineProps<{
   gap: 0.26rem;
   padding: 0.85rem;
   text-align: left;
+}
+.details {
+  display: flex;
+  min-height: 1.3rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+}
+.quantity {
+  color: var(--tier);
+  background: color-mix(in srgb, var(--tier) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tier) 32%, transparent);
+  border-radius: 0.4rem;
+  padding: 0 0.38rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
 }
 small {
   color: var(--color-muted);

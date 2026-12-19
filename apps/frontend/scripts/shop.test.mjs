@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { collections, tiers, slotKeys, itemName, tint, nickAttrs, artPath, frameShape } from '../app/cosmetics.ts'
+import {
+  collections, tiers, slotKeys, itemName, tint, nickAttrs, artPath, frameShape, stackInventory,
+} from '../app/cosmetics.ts'
 
 test('shop has a named, legible design for every rarity and slot', () => {
   assert.deepEqual(collections, ['frost', 'neon', 'sun'])
@@ -42,4 +44,43 @@ test('each style has its own pixel art for the avatar and profile', () => {
     }
   }
   assert.equal(designs.size, 30)
+})
+
+test('inventory shows one card per theme, slot and rarity without changing the pack receipt', () => {
+  assert.deepEqual(stackInventory([]), [])
+  const base = { theme: 'frost', rarity: 'rare', slot: 'frame', equipped: false, serial: null }
+  const items = [
+    { ...base, id: 'new' },
+    { ...base, id: 'sun', theme: 'sun' },
+    { ...base, id: 'worn', equipped: true },
+    { ...base, id: 'background', slot: 'background' },
+    { ...base, id: 'common', rarity: 'common' },
+    { ...base, id: 'old' },
+  ]
+  const before = structuredClone(items)
+  const stacks = stackInventory(items)
+  assert.deepEqual(stacks.map(({ item }) => item.id), ['worn', 'sun', 'background', 'common'])
+  assert.deepEqual(stacks.map(({ copies }) => copies.length), [3, 1, 1, 1])
+  assert.deepEqual(stacks[0].copies.map((copy) => copy.id), ['new', 'worn', 'old'])
+  assert.deepEqual(items, before)
+  const unequipped = stackInventory(items.map((item) => ({ ...item, equipped: false })))
+  assert.equal(unequipped[0].item.id, 'new')
+  assert.equal(unequipped[0].key, stacks[0].key)
+})
+
+test('numbered copies keep their serials and use the chosen ID for equipping', () => {
+  const base = { theme: 'neon', rarity: 'legendary', slot: 'nickname', equipped: false }
+  const items = [
+    { ...base, id: 'b', serial: 19 },
+    { ...base, id: 'a', serial: 2, equipped: true },
+  ]
+  const [group] = stackInventory(items)
+  assert.equal(group.item.id, 'a')
+  assert.deepEqual(group.copies.map((copy) => copy.serial), [19, 2])
+  const [chosen] = stackInventory(items, { [group.key]: 'b' })
+  assert.equal(chosen.item.id, 'b')
+  assert.equal(chosen.item.equipped, false)
+  const [remaining] = stackInventory(items.slice(1), { [group.key]: 'b' })
+  assert.equal(remaining.item.id, 'a')
+  assert.equal(remaining.copies.length, 1)
 })

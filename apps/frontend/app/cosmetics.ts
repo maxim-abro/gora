@@ -1,4 +1,4 @@
-import type { CosmeticSlot, CosmeticStyle, PackTheme, Rarity } from '@gora/shared'
+import type { CosmeticItem, CosmeticSlot, CosmeticStyle, PackTheme, Rarity } from '@gora/shared'
 
 export const themes = {
   frost: {
@@ -46,6 +46,23 @@ export const tint = (style: CosmeticStyle) => themes[style.theme].colors[tier(st
 export const frameShape = (style: CosmeticStyle) => themes[style.theme].frames[tier(style)]
 export const artPath = (style: CosmeticStyle, kind: 'frame' | 'scene') =>
   `/cosmetics/${style.theme}-${style.rarity}-${kind}.png`
+
+export function stackInventory(items: readonly CosmeticItem[], selected: Record<string, string> = {}) {
+  const groups = new Map<string, CosmeticItem[]>()
+  for (const item of items) {
+    const key = `${item.theme}:${item.slot}:${item.rarity}`
+    const copies = groups.get(key)
+    if (copies) copies.push(item)
+    else groups.set(key, [item])
+  }
+
+  // The API lists newest first. Keep the worn copy actionable even after a new drop.
+  return Array.from(groups, ([key, copies]) => {
+    const picked = copies.find((copy) => copy.id === selected[key])
+    const item = picked ?? copies.find((copy) => copy.equipped) ?? copies[0]!
+    return { key, item, copies }
+  })
+}
 
 export function nickAttrs(style?: CosmeticStyle) {
   if (!style) return

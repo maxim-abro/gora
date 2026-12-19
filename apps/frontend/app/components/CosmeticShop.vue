@@ -11,7 +11,7 @@ import type {
 } from '@gora/shared'
 import { Backpack, Check, ChevronRight, ShoppingBag, Sparkles, X } from '@lucide/vue'
 import { useSession, ApiError, errorText } from '~/account'
-import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs } from '~/cosmetics'
+import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs, stackInventory, itemName } from '~/cosmetics'
 
 const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
 const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
@@ -47,11 +47,13 @@ const nickname = computed(
     (account.value ? 'Игрок ' + account.value.publicId.slice(0, 6).toUpperCase() : 'GORA'),
 )
 const items = computed(() => inventory.value?.items ?? [])
+const selectedCopies = ref<Record<string, string>>({})
+const stacks = computed(() => stackInventory(items.value, selectedCopies.value))
 const visible = computed(() =>
-  items.value.filter(
-    (i) =>
-      (filter.value === 'all' || i.slot === filter.value) &&
-      (rarity.value === 'all' || i.rarity === rarity.value),
+  stacks.value.filter(
+    ({ item }) =>
+      (filter.value === 'all' || item.slot === filter.value) &&
+      (rarity.value === 'all' || item.rarity === rarity.value),
   ),
 )
 const equipped = computed(() => items.value.filter((item) => item.equipped))
@@ -86,6 +88,7 @@ onMounted(() => {
 watch([ready, owner], () => {
   if (inventory.value) dialog.value?.close()
   inventory.value = undefined
+  selectedCopies.value = {}
   busy.value = false
   order.value = undefined
   if (ready.value) void load()
@@ -235,7 +238,7 @@ async function change(item?: CosmeticItem) {
       <section class="info">
         <h2><Sparkles :size="19" class="text-accent" />Шансы выпадения</h2>
         <p>
-          Редкость определяется отдельно для каждой вещи. Повторы остаются в инвентаре как отдельные экземпляры.
+          Редкость определяется отдельно для каждой вещи. В инвентаре одинаковые вещи собраны на одной карточке с указанием количества.
         </p>
         <ul class="chance-row">
           <li v-for="key in tiers" :key="key" :style="{ color: rarities[key].color }">
@@ -273,7 +276,7 @@ async function change(item?: CosmeticItem) {
         </div>
       </div>
       <p role="status" class="mt-3 text-muted text-sm">
-        Надето {{ equipped.length }} из 3 · {{ items.length }} в инвентаре
+        Надето {{ equipped.length }} из 3 · Вещей {{ items.length }} · Дизайнов {{ stacks.length }}
       </p>
       <p v-if="!items.length" class="empty">
         Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">Выбрать пак →</NuxtLink>
@@ -298,9 +301,21 @@ async function change(item?: CosmeticItem) {
         <p v-if="error" role="alert" class="issue">{{ error }}</p>
         <p v-if="!visible.length" class="empty">Таких предметов пока нет.</p>
         <div class="grid-items">
-          <article v-for="item of visible" :key="item.id" class="owned">
-            <ShopItem :item="item" :seed="seed" :name="nickname" />
+          <article v-for="{ key, item, copies } in visible" :key="key" class="owned">
+            <ShopItem :item="item" :seed="seed" :name="nickname" :count="copies.length" />
             <small>{{ themes[item.theme].title }}</small>
+            <select
+              v-if="item.serial && copies.length > 1"
+              class="copy-picker"
+              :aria-label="`Номер экземпляра · ${slots[item.slot]} «${itemName(item)}»`"
+              :disabled="busy"
+              :value="item.id"
+              @change="selectedCopies[key] = ($event.target as HTMLSelectElement).value"
+            >
+              <option v-for="copy in copies" :key="copy.id" :value="copy.id">
+                №{{ copy.serial }}{{ copy.equipped ? ' · Надето' : '' }}
+              </option>
+            </select>
             <button :disabled="busy" :aria-pressed="item.equipped" @click="change(item)">
               <Check v-if="item.equipped" :size="16" />{{ item.equipped ? 'Снять' : 'Надеть' }}
             </button>
@@ -657,6 +672,14 @@ select,
   margin-inline: 0.35rem;
   color: var(--color-muted);
   font-size: 0.78rem;
+}
+.copy-picker {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.48rem 0.5rem;
+  font-size: 0.78rem;
+  color: #ffce76;
 }
 .owned button {
   width: 100%;
