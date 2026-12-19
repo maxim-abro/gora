@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSession } from '~/account'
 import { onMounted, ref, watch } from 'vue'
 import { ArrowRight, Check, LoaderCircle, Plus, RotateCcw, X } from '@lucide/vue'
 import QuestionDialog from './QuestionDialog.vue'
@@ -11,6 +12,7 @@ const router = useRouter()
 const suggesting = ref(false)
 const { reward, current, selected, choose, loadCatalog, loading, catalogError, empty, message, result, pending, submitVote, error, advance } = useChoices()
 const dialog = ref<HTMLDialogElement>()
+const { toastHost } = useSession()
 const stage = ref<HTMLElement>()
 const action = ref<HTMLButtonElement>()
 watch([result, error], () => action.value?.focus({ preventScroll: true }), { flush: 'post' })
@@ -144,6 +146,7 @@ watch(current, () => {
         </div>
       </section>
     </div>
+    <div ref="toastHost" class="contents"></div>
   </dialog>
   <QuestionDialog v-if="suggesting" action="suggest" @close="suggesting = false" />
 </template>

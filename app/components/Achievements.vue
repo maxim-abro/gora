@@ -1,25 +1,31 @@
 <script setup lang="ts">
-import {
-  ArrowUpRight, Check, Clapperboard, Flag, FlaskConical, Footprints, Gamepad2, Gauge,
-  GraduationCap, Layers, LockKeyhole, MessagesSquare, Palette, PenLine, ScanEye,
-  Sparkles, Swords, Target, Trophy, Zap,
-} from '@lucide/vue'
+import { ArrowUpRight, Check, LockKeyhole } from '@lucide/vue'
+import { achievementIcon } from '~/achievementIcons'
 import { projects, projectPath } from '#shared/projects'
 import type { Achievement, Progress } from '~/progress'
 
 const { progress } = defineProps<{ progress: Progress }>()
-const icons: Record<string, typeof Trophy> = {
-  first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
-  cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
-  portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
-  memory: Layers, sharp: Sparkles, explorer: Gamepad2,
-}
 const filters = ['Все', 'Открытые', 'Закрытые']
 const filter = ref(0)
 const unlocked = computed(() => progress.achievements.filter(a => a.unlocked).length)
 const visible = computed(() => progress.achievements
   .filter(a => !filter.value || a.unlocked === (filter.value === 1))
   .sort((a, b) => Number(b.unlocked) - Number(a.unlocked)))
+
+const route = useRoute()
+const selected = computed(() => route.name === 'account' ? route.query.achievement : undefined)
+const shelf = ref<HTMLElement>()
+async function reveal() {
+  const id = selected.value
+  if (typeof id !== 'string' || !progress.achievements.some(b => b.id === id && b.unlocked)) return
+  filter.value = 0
+  await nextTick()
+  const link = shelf.value?.querySelector<HTMLElement>('[data-selected] a')
+  link?.focus({ preventScroll: true })
+  link?.scrollIntoView({ block: 'center' })
+}
+onMounted(reveal)
+watch(selected, reveal, { flush: 'post' })
 
 function target(item: Achievement) {
   const project = projects.find(p => p.id === item.project)
@@ -42,11 +48,11 @@ function target(item: Achievement) {
         <button v-for="(name, i) in filters" :key="name" :aria-pressed="filter === i" @click="filter = i">{{ name }}</button>
       </div>
     </div>
-    <ul class="shelf">
-      <li v-for="item in visible" :key="item.id">
+    <ul ref="shelf" class="shelf">
+      <li v-for="item in visible" :key="item.id" :data-selected="selected === item.id || undefined">
         <NuxtLink :to="target(item)" :class="{ unlocked: item.unlocked }" class="badge">
           <div class="medallion">
-            <component :is="icons[item.id] ?? Trophy" :size="24" />
+            <component :is="achievementIcon(item.id)" :size="24" />
             <div class="state">
               <Check v-if="item.unlocked" :size="13" :stroke-width="3.5" />
               <LockKeyhole v-else :size="11" />
@@ -99,6 +105,7 @@ h2 span { color: var(--color-accent); font-size: 1rem; letter-spacing: -.01em; f
   border: 1px solid #ffffff14;
   transition: border-color .18s;
 }
+[data-selected] .badge { border-color: var(--color-accent); box-shadow: 0 0 0 3px #80ed451c; }
 .badge:hover { border-color: #80ed4580; }
 .badge:hover .status svg { color: var(--color-accent); }
 .medallion {

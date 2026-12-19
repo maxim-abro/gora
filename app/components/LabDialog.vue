@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSession } from '~/account'
 import { computed, onMounted, ref } from 'vue'
 import { ChevronLeft, Palette, X } from '@lucide/vue'
 import type { Project } from '#shared/projects'
@@ -17,6 +18,7 @@ const isStart = computed(() => props.project !== 'about' && props.project.id ===
 const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
 defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
+const { toastHost } = useSession()
 const category = ref<Category>()
 // A drag from a range input onto the backdrop can emit a click on the dialog.
 let backdropPointer: number | null = null
@@ -78,6 +80,7 @@ onMounted(() => dialog.value?.showModal())
         <ColorMix v-else-if="project.id === 'color'" />
       </div>
     </div>
+    <div ref="toastHost" class="contents"></div>
   </dialog>
 </template>
 

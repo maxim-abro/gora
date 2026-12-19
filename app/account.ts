@@ -102,7 +102,7 @@ export function createSession(base: string) {
     ready.value = true
   }
   return { account, linkToken, ready, unavailable, notice, emailHint, api, setAccount, restore, init,
-    ...createProgress(account, api) }
+    ...createProgress(account, api, () => channel?.postMessage('refresh')) }
 }
 
 export function useSession() {

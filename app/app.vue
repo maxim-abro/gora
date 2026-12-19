@@ -10,4 +10,5 @@ useSiteSeo()
   <NuxtLayout>
     <NuxtPage :page-key="route => route.path" />
   </NuxtLayout>
+  <ClientOnly><AchievementToast /></ClientOnly>
 </template>

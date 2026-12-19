@@ -8,6 +8,7 @@ const { favorites } = useFavorites()
 const route = useRoute()
 const menuOpen = ref(false)
 const aboutOpen = ref(false)
+const notificationsOpen = ref(false)
 const navigation = [
   { path: '/', title: 'Главная' },
   { path: '/tests', title: 'Тесты' },
@@ -19,6 +20,7 @@ const navigation = [
 watch(() => route.fullPath, () => {
   menuOpen.value = false
   aboutOpen.value = false
+  notificationsOpen.value = false
 })
 </script>
 
@@ -36,7 +38,9 @@ watch(() => route.fullPath, () => {
             {{ item.title }}
           </NuxtLink>
         </nav>
-        <div class="col-start-3 flex items-center justify-self-end gap-2 sm:gap-4">
+        <div class="tools col-start-3 flex items-center justify-self-end gap-2 sm:gap-4">
+          <NotificationCenter v-if="account && !account.mustChangePassword" :key="account.id"
+            v-model="notificationsOpen" @open="menuOpen = false" />
           <NuxtLink
             to="/favorites"
             class="icon-btn"
@@ -59,7 +63,7 @@ watch(() => route.fullPath, () => {
             :aria-label="menuOpen ? 'Закрыть меню' : 'Открыть меню'"
             :aria-expanded="menuOpen"
             class="icon-btn nav-toggle"
-            @click="menuOpen = !menuOpen"
+            @click="notificationsOpen = false; menuOpen = !menuOpen"
           >
             <X v-if="menuOpen" /><Menu v-else />
           </button>
@@ -97,5 +101,23 @@ watch(() => route.fullPath, () => {
   display: grid; place-items: center; min-width: 1.55rem; height: 1.55rem; padding-inline: .26rem;
   border-radius: .5rem; background: var(--color-accent); color: #102107;
   font-size: .85rem; font-weight: 820; font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1241px) and (max-width: 1350px) {
+  .main-nav { gap: 1.55rem; }
+  .tools { gap: .6rem; }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  .main-nav { gap: clamp(.75rem, 1.6vw, 1.25rem); }
+  .tools { gap: .38rem; }
+  .tools .account-link { width: 2.5rem; padding: 0; }
+  .tools .account-link span { display: none; }
+}
+@media (max-width: 530px) {
+  .tools { gap: .25rem; }
+}
+@media (max-width: 380px) {
+  .tools { gap: 0; }
+  .tools .icon-btn, .tools .account-link { width: 2.2rem; }
+  .brand { width: 6.6rem; }
 }
 </style>

@@ -5,7 +5,11 @@ import { useSession, ApiError, errorText, type Profile } from '~/account'
 import AuthNickname from '~/components/auth/Nickname.vue'
 import { authPages } from '#shared/site'
 
-definePageMeta({ layout: 'auth' })
+definePageMeta({
+  layout: 'auth',
+  // A notification focuses its card after mount. Keep Nuxt from scrolling back over it.
+  scrollToTop: to => !to.query.achievement,
+})
 const { account, api, setAccount, restore, progress, progressFailed, syncProgress } = useSession()
 const editing = ref(false)
 const pending = ref(false)
