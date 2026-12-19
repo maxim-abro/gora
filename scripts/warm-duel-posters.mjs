@@ -18,7 +18,8 @@ async function worker() {
         await response.body?.cancel()
         throw new Error('HTTP ' + response.status)
       }
-      bytes += (await response.arrayBuffer()).byteLength
+      const content = await response.arrayBuffer()
+      bytes += content.byteLength
     } catch (error) {
       console.error(id, error.message)
       failed.push(id)
