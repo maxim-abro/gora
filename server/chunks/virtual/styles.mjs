@@ -1,10 +1,10 @@
 const interopDefault = r => r.default || r || [];
 const styles = {
-  "../../../node_modules/nuxt/dist/app/entry.js": () => import('../build/entry-styles.Bn_IiBXI.mjs').then(interopDefault),
+  "../../../node_modules/nuxt/dist/app/entry.js": () => import('../build/entry-styles.BzRVep8l.mjs').then(interopDefault),
   "../../../packages/web/PlayerAvatar.vue": () => import('../build/PlayerAvatar-styles.C79o0Cgc.mjs').then(interopDefault),
   "components/AccountLevel.vue": () => import('../build/AccountLevel-styles.B7hZxQwX.mjs').then(interopDefault),
-  "components/Achievements.vue": () => import('../build/Achievements-styles.CTFzbN5j.mjs').then(interopDefault),
-  "components/CosmeticShop.vue": () => import('../build/CosmeticShop-styles.ChWqckoy.mjs').then(interopDefault),
+  "components/Achievements.vue": () => import('../build/Achievements-styles.DKosj8jv.mjs').then(interopDefault),
+  "components/CosmeticShop.vue": () => import('../build/CosmeticShop-styles.C7ALs2iF.mjs').then(interopDefault),
   "components/CrystalWallet.vue": () => import('../build/CrystalWallet-styles.D2_DCx7H.mjs').then(interopDefault),
   "components/NotificationCenter.vue": () => import('../build/NotificationCenter-styles.DqdTVUb8.mjs').then(interopDefault),
   "components/PasswordInput.vue": () => import('../build/PasswordInput-styles.DPxL959S.mjs').then(interopDefault),
@@ -13,20 +13,22 @@ const styles = {
   "components/ShopPack.vue": () => import('../build/ShopPack-styles.DON4tbAU.mjs').then(interopDefault),
   "components/ShopScene.vue": () => import('../build/ShopScene-styles.ncyDmQu-.mjs').then(interopDefault),
   "components/StyledAvatar.vue": () => import('../build/StyledAvatar-styles.DZP2dnhF.mjs').then(interopDefault),
-  "components/auth/Nickname.vue": () => import('../build/Nickname-styles.CItRRoo1.mjs').then(interopDefault),
+  "components/auth/Nickname.vue": () => import('../build/Nickname-styles.Bwkf23JK.mjs').then(interopDefault),
   "components/museum/Desktop.vue": () => import('../build/Desktop-styles.DRBlIM0_.mjs').then(interopDefault),
   "components/museum/HistoryLink.vue": () => import('../build/HistoryLink-styles.FH3V605t.mjs').then(interopDefault),
   "components/museum/Terminal.vue": () => import('../build/Terminal-styles.2Srt8Evb.mjs').then(interopDefault),
   "layouts/auth.vue": () => import('../build/auth-styles.CbHgKhOM.mjs').then(interopDefault),
-  "layouts/default.vue": () => import('../build/default-styles.BK3g4j6j.mjs').then(interopDefault),
-  "pages/(auth)/account.vue": () => import('../build/account-styles.Diy8PMbp.mjs').then(interopDefault),
-  "pages/leaderboard.vue": () => import('../build/leaderboard-styles.k78l3stV.mjs').then(interopDefault),
+  "layouts/default.vue": () => import('../build/default-styles.D8qJQ68_.mjs').then(interopDefault),
+  "pages/(auth)/account.vue": () => import('../build/account-styles.BZiS-9wi.mjs').then(interopDefault),
+  "pages/leaderboard.vue": () => import('../build/leaderboard-styles.B75Y--qO.mjs').then(interopDefault),
+  "pages/legal/[document].vue": () => import('../build/_document_-styles.b7ZsGTYu.mjs').then(interopDefault),
   "pages/museum/[[year]].vue": () => import('../build/HistoryLink-styles.FH3V605t.mjs').then(interopDefault),
   "pages/museum/history.vue": () => import('../build/history-styles.uXcabiVA.mjs').then(interopDefault),
-  "pages/players/[publicId].vue": () => import('../build/_publicId_-styles.BwsQwTFv.mjs').then(interopDefault)
+  "pages/players/[publicId].vue": () => import('../build/_publicId_-styles.BGWW8h-q.mjs').then(interopDefault),
+  "pages/privacy-settings.vue": () => import('../build/privacy-settings-styles.vQ18nzqX.mjs').then(interopDefault)
 };
 
-const inlinedCSS = {"ShopScene.5geDC3rK.css":[["components/ShopScene.vue"]],"Nickname.DKJf-PCl.css":[["components/auth/Nickname.vue"]],"ProjectCover.CNk0Oapo.css":[["components/ProjectCover.vue"]],"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"Achievements.D52jYX5l.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"CosmeticShop.CWHy0KeG.css":[["components/ShopPack.vue"],["components/ShopItem.vue"],["components/CosmeticShop.vue"]],"StyledAvatar.CQmhjmag.css":[["../../../packages/web/PlayerAvatar.vue"],["components/StyledAvatar.vue"]],"auth.DF4xRyRV.css":[["layouts/auth.vue"]],"default.CjWYAPKA.css":[["layouts/default.vue","components/NotificationCenter.vue"],["layouts/default.vue"]],"account.D8UsUwH9.css":[["pages/(auth)/account.vue","components/CrystalWallet.vue"],["pages/(auth)/account.vue"]],"leaderboard.Cdl8sft7.css":[["pages/leaderboard.vue"]],"_year_.DACqSM8Z.css":[["pages/museum/[[year]].vue","components/museum/HistoryLink.vue"]],"history.C3oWX62X.css":[["pages/museum/history.vue","components/museum/Terminal.vue"],["pages/museum/history.vue","components/museum/Desktop.vue"],["pages/museum/history.vue"]],"_publicId_.mfRfl0BO.css":[["pages/players/[publicId].vue"]]};
+const inlinedCSS = {"Nickname.DcgIoz2L.css":[["components/auth/Nickname.vue"]],"ShopScene.5geDC3rK.css":[["components/ShopScene.vue"]],"StyledAvatar.CQmhjmag.css":[["../../../packages/web/PlayerAvatar.vue"],["components/StyledAvatar.vue"]],"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"CosmeticShop.DyGiCwYo.css":[["components/ShopPack.vue"],["components/ShopItem.vue"],["components/CosmeticShop.vue"]],"ProjectCover.CNk0Oapo.css":[["components/ProjectCover.vue"]],"Achievements.BN9--Ajl.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"auth.DF4xRyRV.css":[["layouts/auth.vue"]],"default.CUkZKh62.css":[["layouts/default.vue","components/NotificationCenter.vue"],["layouts/default.vue"]],"account.B_bmQsHu.css":[["pages/(auth)/account.vue","components/CrystalWallet.vue"],["pages/(auth)/account.vue"]],"leaderboard.xrtT6S9N.css":[["pages/leaderboard.vue"]],"_document_.ykTOAzzl.css":[["pages/legal/[document].vue"]],"_year_.DACqSM8Z.css":[["pages/museum/[[year]].vue","components/museum/HistoryLink.vue"]],"history.C3oWX62X.css":[["pages/museum/history.vue","components/museum/Terminal.vue"],["pages/museum/history.vue","components/museum/Desktop.vue"],["pages/museum/history.vue"]],"_publicId_.Cirr68o6.css":[["pages/players/[publicId].vue"]],"privacy-settings.DuCR3FIG.css":[["pages/privacy-settings.vue"]]};
 
 export { styles as default, inlinedCSS };
 //# sourceMappingURL=styles.mjs.map

@@ -152,7 +152,17 @@ const eras = [
 
 const origin = "https://gora.digital";
 const sections = { tests: "\u0422\u0435\u0441\u0442\u044B", games: "\u041C\u0438\u043D\u0438-\u0438\u0433\u0440\u044B", favorites: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435" };
+const legalTitles = {
+  terms: "\u041F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u0435\u043B\u044C\u0441\u043A\u043E\u0435 \u0441\u043E\u0433\u043B\u0430\u0448\u0435\u043D\u0438\u0435",
+  privacy: "\u041F\u043E\u043B\u0438\u0442\u0438\u043A\u0430 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u043A\u0438 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445",
+  consent: "\u0421\u043E\u0433\u043B\u0430\u0441\u0438\u0435 \u043D\u0430 \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u043A\u0443 \u0434\u0430\u043D\u043D\u044B\u0445",
+  publication: "\u0421\u043E\u0433\u043B\u0430\u0441\u0438\u0435 \u043D\u0430 \u0440\u0430\u0441\u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0435\u043D\u0438\u0435",
+  cookies: "\u041F\u043E\u043B\u0438\u0442\u0438\u043A\u0430 cookies",
+  rights: "\u041F\u0440\u0430\u0432\u043E\u043E\u0431\u043B\u0430\u0434\u0430\u0442\u0435\u043B\u044F\u043C",
+  contacts: "\u041A\u043E\u043D\u0442\u0430\u043A\u0442\u044B"
+};
 const authPages = {
+  "privacy-settings": "\u041F\u0440\u0438\u0432\u0430\u0442\u043D\u043E\u0441\u0442\u044C \u0438 \u0434\u0430\u043D\u043D\u044B\u0435",
   login: "\u0412\u0445\u043E\u0434",
   register: "\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F",
   "forgot-password": "\u0412\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u043F\u0430\u0440\u043E\u043B\u044F",
@@ -163,6 +173,7 @@ const authPages = {
 };
 const museumPath = (year) => year === "2000" ? "/museum" : "/museum/" + year;
 const publicPaths = [
+  ...Object.keys(legalTitles).map((key) => "/legal/" + key),
   "/",
   "/games",
   "/tests",
@@ -173,5 +184,5 @@ const publicPaths = [
   ...eras.map((era) => museumPath(era.year))
 ];
 
-export { projects as a, projectPath as b, authPages as c, projectTarget as d, eras as e, isAdult as i, museumPath as m, origin as o, publicPaths as p, sections as s };
+export { projects as a, projectPath as b, authPages as c, projectTarget as d, eras as e, isAdult as i, legalTitles as l, museumPath as m, origin as o, publicPaths as p, sections as s };
 //# sourceMappingURL=site.mjs.map

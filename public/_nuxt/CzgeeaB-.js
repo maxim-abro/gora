@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import{Ct as e,Et as t,Ot as n,S as r,Tt as i,U as a,bt as o,cn as s,rn as c,z as l,zt as u}from"#entry";import{t as d}from"./DocIKx1L.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=n({__name:`index`,setup(n){let h=a.filter(e=>e.section===`games`);return(n,a)=>(u(),e(`section`,f,[o(`div`,p,[o(`h1`,m,[t(c(r)),i(s(c(l).games),1)])]),t(d,{projects:c(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};

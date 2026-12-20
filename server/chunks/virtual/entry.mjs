@@ -3,8 +3,8 @@ import { c as createHooks, b as baseURL } from '../routes/renderer.mjs';
 import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
 import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
-import { a as projects, b as projectPath, o as origin, p as publicPaths, c as authPages, e as eras, m as museumPath } from '../_/site.mjs';
-import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, Gauge, Zap, FlaskConical, Target, ScanEye, Palette, GraduationCap, Swords, Clapperboard, PenLine, Flag, MessagesSquare, Footprints, Backpack, ShoppingBag, Trophy } from '@lucide/vue';
+import { a as projects, b as projectPath, o as origin, p as publicPaths, l as legalTitles, c as authPages, e as eras, m as museumPath } from '../_/site.mjs';
+import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, Gauge, Zap, FlaskConical, Target, ScanEye, Palette, GraduationCap, Swords, Clapperboard, PenLine, Flag, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck, Trophy } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
 import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as cloneVNode, H as createElementBlock, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
@@ -183,7 +183,18 @@ const pages = {
   "/museum/2010": { title: "\u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442 2010-\u0445 \u2014 \u0441\u043C\u0430\u0440\u0442\u0444\u043E\u043D\u044B, \u0444\u043E\u0442\u043E \u0438 \u0441\u043E\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0435 \u0441\u0435\u0442\u0438", description: "\u0417\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 2010-\u0445. \u0412\u0441\u043F\u043E\u043C\u043D\u0438 \u043A\u0432\u0430\u0434\u0440\u0430\u0442\u043D\u044B\u0435 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0438, \u043C\u0443\u0437\u044B\u043A\u0443 \u043D\u0430 \u0441\u0442\u0435\u043D\u0435 \u0438 \u043F\u0435\u0440\u0432\u044B\u0435 \u0432\u043F\u0435\u0447\u0430\u0442\u043B\u0435\u043D\u0438\u044F \u043E\u0442 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430.", art: "museum-2010" },
   "/favorites": { title: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0438\u0433\u0440\u044B \u0438 \u0442\u0435\u0441\u0442\u044B", description: "\u041E\u0442\u043A\u0440\u043E\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u044E \u043F\u0440\u043E\u0435\u043A\u0442\u043E\u0432 GORA Labs, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u0442\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u043B \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435." }
 };
+const legalDescriptions = {
+  terms: "\u041F\u0440\u0430\u0432\u0438\u043B\u0430 GORA Labs \u0434\u043B\u044F \u0438\u0433\u0440\u043E\u043A\u043E\u0432, \u043C\u043E\u0434\u0435\u0440\u0430\u0446\u0438\u044F \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432, \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u0438\u0435 XP, \u0433\u0435\u043C\u044B \u0438 \u043F\u0430\u043A\u0438 \u0441 \u043F\u0440\u0435\u0434\u043C\u0435\u0442\u0430\u043C\u0438.",
+  privacy: "\u041A\u0430\u043A\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043E\u0431\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442 GORA Labs, \u0434\u043B\u044F \u0447\u0435\u0433\u043E \u043E\u043D\u0438 \u043D\u0443\u0436\u043D\u044B \u0438 \u043A\u0430\u043A \u0432\u043E\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F \u0441\u0432\u043E\u0438\u043C\u0438 \u043F\u0440\u0430\u0432\u0430\u043C\u0438.",
+  consent: "\u0414\u043E\u0431\u0440\u043E\u0432\u043E\u043B\u044C\u043D\u044B\u0439 \u043F\u0435\u0440\u0435\u043D\u043E\u0441 \u0433\u043E\u0441\u0442\u0435\u0432\u043E\u0433\u043E \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441\u0430 \u0432 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 GORA Labs \u0438 \u043F\u043E\u0440\u044F\u0434\u043E\u043A \u043E\u0442\u0437\u044B\u0432\u0430 \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u044F.",
+  publication: "\u041A\u0430\u043A \u0432\u044B\u0431\u0440\u0430\u0442\u044C, \u043A\u0430\u043A\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0431\u0443\u0434\u0443\u0442 \u0432\u0438\u0434\u043D\u044B \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435 \u0438 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430\u0445 GORA Labs. \u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u044F \u0440\u0430\u0441\u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0435\u043D\u0438\u044F.",
+  cookies: "\u041A\u0430\u043A\u0438\u0435 cookies \u0438 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043D\u0443\u0436\u043D\u044B \u0434\u043B\u044F \u0440\u0430\u0431\u043E\u0442\u044B GORA Labs \u0438 \u043A\u0430\u043A \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u043E\u0439.",
+  rights: "\u041F\u043E\u0440\u044F\u0434\u043E\u043A \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0439 \u043F\u043E \u043F\u043E\u0432\u043E\u0434\u0443 \u0430\u0432\u0442\u043E\u0440\u0441\u043A\u0438\u0445 \u043F\u0440\u0430\u0432 \u043D\u0430 \u043C\u0430\u0442\u0435\u0440\u0438\u0430\u043B\u044B GORA Labs \u0438 \u0444\u043E\u0440\u043C\u0430 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\u0439 \u0441\u0432\u044F\u0437\u0438.",
+  contacts: "\u0412\u043B\u0430\u0434\u0435\u043B\u0435\u0446 GORA Labs, \u0440\u0435\u043A\u0432\u0438\u0437\u0438\u0442\u044B \u043E\u043F\u0435\u0440\u0430\u0442\u043E\u0440\u0430 \u0438 \u0444\u043E\u0440\u043C\u0430 \u0434\u043B\u044F \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0439 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u0438 \u043F\u0440\u0430\u0432\u043E\u043E\u0431\u043B\u0430\u0434\u0430\u0442\u0435\u043B\u0435\u0439."
+};
+for (const key of Object.keys(legalTitles)) pages["/legal/" + key] = { title: legalTitles[key], description: legalDescriptions[key] };
 const descriptions = {
+  "privacy-settings": "\u0423\u043F\u0440\u0430\u0432\u043B\u044F\u0439 \u0432\u0438\u0434\u0438\u043C\u043E\u0441\u0442\u044C\u044E \u043F\u0440\u043E\u0444\u0438\u043B\u044F, \u043F\u0435\u0440\u0435\u043D\u043E\u0441\u043E\u043C \u0433\u043E\u0441\u0442\u0435\u0432\u044B\u0445 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432, \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u043E\u0439 \u0438 \u0434\u0430\u043D\u043D\u044B\u043C\u0438 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 GORA Labs.",
   login: "\u0412\u043E\u0439\u0434\u0438 \u0432 GORA Labs \u043F\u043E \u044D\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u043E\u0439 \u043F\u043E\u0447\u0442\u0435 \u0438 \u043F\u0430\u0440\u043E\u043B\u044E, \u0447\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u0435\u043C \u0438 \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0442\u044C \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u0434\u043B\u044F \u0438\u0433\u0440\u044B.",
   register: "\u0421\u043E\u0437\u0434\u0430\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 GORA Labs \u0438 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438 \u044D\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u0443\u044E \u043F\u043E\u0447\u0442\u0443, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0442\u044C \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u0434\u043B\u044F \xAB\u0421\u043B\u043E\u0436\u043D\u044B\u0445 \u0432\u044B\u0431\u043E\u0440\u043E\u0432\xBB.",
   "forgot-password": "\u0423\u043A\u0430\u0436\u0438 \u043F\u043E\u0447\u0442\u0443 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 GORA Labs, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u0441\u044B\u043B\u043A\u0443 \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u0434\u043E\u0441\u0442\u0443\u043F\u0430.",
@@ -1094,36 +1105,41 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "museum-history",
 		path: "/museum/history",
-		component: memoizeRouteComponent(() => import('../build/history-BxQIRws_.mjs'))
+		component: memoizeRouteComponent(() => import('../build/history-FkwC7q-l.mjs'))
 	},
 	{
 		name: "favorites-project",
 		path: "/favorites/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-D68mb6an.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-BquKiy87.mjs'))
 	},
 	{
 		name: "games-project",
 		path: "/games/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-BSMtXdv5.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-9EXCvSnA.mjs'))
+	},
+	{
+		name: "legal-document",
+		path: "/legal/:document()",
+		component: memoizeRouteComponent(() => import('../build/_document_-DB-7jKhE.mjs'))
 	},
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-CVv_iknm.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-egDonWIS.mjs'))
 	},
 	{
 		name: "tests-project",
 		path: "/tests/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-DwmvHVdR.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-DoFnsL0E.mjs'))
 	},
 	{
 		name: "museum-year",
 		path: "/museum/:year?",
 		meta: __nuxt_page_meta$8 || {},
-		component: memoizeRouteComponent(() => import('../build/_year_-BvfqwHe9.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_year_-DLkVARUY.mjs'))
 	},
 	{
 		name: "account",
@@ -1132,7 +1148,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-kd7mWnfc.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-Bgi2Nq6d.mjs'))
 	},
 	{
 		name: "admin",
@@ -1147,12 +1163,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$5 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/change-password-DqJPwgCJ.mjs'))
+		component: memoizeRouteComponent(() => import('../build/change-password-BBTht7f2.mjs'))
 	},
 	{
 		name: "favorites",
 		path: "/favorites",
-		component: memoizeRouteComponent(() => import('../build/favorites-9-uJdajD.mjs'))
+		component: memoizeRouteComponent(() => import('../build/favorites-DWlTU6jm.mjs'))
 	},
 	{
 		name: "forgot-password",
@@ -1161,22 +1177,22 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$4 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/forgot-password-BczBY_w1.mjs'))
+		component: memoizeRouteComponent(() => import('../build/forgot-password-CwluY0pX.mjs'))
 	},
 	{
 		name: "games",
 		path: "/games",
-		component: memoizeRouteComponent(() => import('../build/games-Bk7MefWO.mjs'))
+		component: memoizeRouteComponent(() => import('../build/games-ehz_wUha.mjs'))
 	},
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-zAYjdlBe.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-D985afLy.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-Dq4tLb85.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-BLHj-XwV.mjs'))
 	},
 	{
 		name: "login",
@@ -1185,7 +1201,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$3 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/login-BjyHQB6w.mjs'))
+		component: memoizeRouteComponent(() => import('../build/login-sC4ziLlj.mjs'))
+	},
+	{
+		name: "privacy-settings",
+		path: "/privacy-settings",
+		component: memoizeRouteComponent(() => import('../build/privacy-settings--yk_IVNQ.mjs'))
 	},
 	{
 		name: "register",
@@ -1194,7 +1215,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$2 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/register-C4Vh1gzw.mjs'))
+		component: memoizeRouteComponent(() => import('../build/register-D68wBMnb.mjs'))
 	},
 	{
 		name: "reset-password",
@@ -1203,17 +1224,17 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$1 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/reset-password-x-A78MES.mjs'))
+		component: memoizeRouteComponent(() => import('../build/reset-password-BNWDTtBf.mjs'))
 	},
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-CKj6ADlc.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-O8P9bXzV.mjs'))
 	},
 	{
 		name: "tests",
 		path: "/tests",
-		component: memoizeRouteComponent(() => import('../build/tests-CRrln7Le.mjs'))
+		component: memoizeRouteComponent(() => import('../build/tests-B4fNgWXt.mjs'))
 	},
 	{
 		name: "verify-email",
@@ -1222,12 +1243,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/verify-email-Be-EGtD0.mjs'))
+		component: memoizeRouteComponent(() => import('../build/verify-email-CXPoDZVC.mjs'))
 	},
 	{
 		name: "index",
 		path: "/",
-		component: memoizeRouteComponent(() => import('../build/pages-BJHtxnKv.mjs'))
+		component: memoizeRouteComponent(() => import('../build/pages-30FF6MjV.mjs'))
 	},
 	{
 		name: void 0,
@@ -1269,7 +1290,7 @@ var globalMiddleware = [
 		}
 	})
 ];
-var namedMiddleware = { project: () => import('../build/project-BtfU2iyU.mjs') };
+var namedMiddleware = { project: () => import('../build/project-bd5u_YvX.mjs') };
 Object.assign(Object.create(null), {});
 var pageIslandRoutes = Object.assign(Object.create(null), {});
 // ../../node_modules/nuxt/dist/pages/runtime/plugins/router.js
@@ -1561,6 +1582,12 @@ function errorText(e) {
 	if (e.status === 429) return "Слишком много попыток. Попробуй через минуту.";
 	if (e.status >= 500) return "Сервер временно недоступен. Попробуй ещё раз чуть позже.";
 	switch (e.code) {
+		case "TERMS_REQUIRED": return "Для продолжения прими соглашение в разделе «Приватность и данные».";
+		case "LEGAL_UPDATED": return "Версия изменилась. Обнови страницу и проверь условия ещё раз.";
+		case "DOCUMENT_SIZE": return "Проверь объём документа. Нужно от 60 символов до 11 000 байт.";
+		case "SIGNATURE_REQUIRED": return "Укажи фамилию, имя и отчество при наличии. Подтверди выбранные условия.";
+		case "INVALID_PASSWORD": return "Проверь текущий пароль.";
+		case "LAST_ADMIN": return "Сначала назначь другого администратора с постоянным паролем.";
 		case "NICKNAME_COOLDOWN": return "Менять никнейм можно раз в месяц.";
 		case "NICKNAME_TAKEN": return "Этот никнейм уже занят. Выбери другой.";
 		case "INVALID_NICKNAME": return "Проверь длину никнейма и допустимые символы.";
@@ -1661,6 +1688,7 @@ function openNotificationStream(base, refresh, restore, dashboard) {
 }
 // app/achievementIcons.ts
 var icons = {
+	privacy: ShieldCheck,
 	collector: ShoppingBag,
 	stylist: Backpack,
 	first: Footprints,
@@ -2018,6 +2046,78 @@ function useSiteSeo() {
 		}] : []
 	}));
 }
+// ../../node_modules/nuxt/dist/app/composables/state.js
+var useStateKeyPrefix = "$s";
+function useState(...args) {
+	const autoKey = typeof args[args.length - 1] === "string" ? args.pop() : void 0;
+	if (typeof args[0] !== "string") args.unshift(autoKey);
+	const [_key, init] = args;
+	if (!_key || typeof _key !== "string") throw stateDiagnostics.NUXT_E7009({ key: _key });
+	if (init !== void 0 && typeof init !== "function") throw stateDiagnostics.NUXT_E7007({ type: typeof init });
+	const key = useStateKeyPrefix + _key;
+	const nuxtApp = useNuxtApp();
+	const state = toRef(nuxtApp.payload.state, key);
+	if (init) {
+		const inits = nuxtApp._state[key] ||= /* @__PURE__ */ new Map();
+		const scope = getCurrentScope();
+		if (!inits.has(scope)) {
+			inits.set(scope, init);
+			if (scope) onScopeDispose(() => {
+				inits.delete(scope);
+				if (!inits.size && nuxtApp._state[key] === inits) delete nuxtApp._state[key];
+			});
+		}
+	}
+	if (state.value === void 0 && init) {
+		const initialValue = init();
+		if (isRef(initialValue)) {
+			nuxtApp.payload.state[key] = initialValue;
+			return state;
+		}
+		state.value = initialValue;
+	}
+	return state;
+}
+// app/composables/useLegal.ts
+var signalKey = "gora.privacy.changed";
+function useLegal() {
+	const { api, account } = useSession();
+	const state = useState("privacy", () => null);
+	const error = useState("privacyError", () => "");
+	const sequence = useState("privacyRequest", () => 0);
+	async function refresh() {
+		const current = ++sequence.value;
+		const user = account.value?.id;
+		try {
+			const result = await api("/legal/state");
+			if (sequence.value !== current || user !== account.value?.id) return;
+			state.value = result.configured ? result : null;
+			error.value = result.configured ? "" : "Документы готовятся к публикации.";
+		} catch (e) {
+			if (sequence.value !== current) return;
+			state.value = null;
+			error.value = errorText(e);
+		}
+	}
+	async function save(path, body) {
+		await api("/legal/" + path, body);
+		try {
+			localStorage.setItem(signalKey, String(Date.now()));
+		} catch {}
+		await refresh();
+	}
+	return {
+		state,
+		error,
+		customize: useState("customCookies", () => false),
+		refresh,
+		save
+	};
+}
+function useLegalSync() {
+	useLegal();
+	const { account, ready } = useSession();
+}
 // app/gameBrowser.ts
 var browserKey = "gora.choices.browser.v1";
 var fallbackId;
@@ -2036,25 +2136,32 @@ function getBrowserId() {
 // app/composables/useAnalytics.ts
 function useEventSender() {
 	const { api } = useSession();
+	const { state, refresh } = useLegal();
+	const { account } = useSession();
+	const enabled = () => state.value?.analytics === true && (!account.value || state.value.terms);
 	return async (project) => {
+		if (!enabled()) return;
 		try {
 			const body = { browserId: await getBrowserId() };
 			if (project) body.launch = {
 				id: crypto.randomUUID(),
 				project
 			};
-			const send = () => api("/analytics/events", body, "POST", AbortSignal.timeout(6e3));
+			const send = () => enabled() && api("/analytics/events", body, "POST", AbortSignal.timeout(6e3));
 			try {
 				await send();
 			} catch (error) {
 				if (project && (void 0).onLine && (error instanceof TypeError || error instanceof DOMException)) await send();
 			}
-		} catch {}
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 403) await refresh();
+		}
 	};
 }
 function useSitePresence() {
 	useEventSender();
 	const { ready, account } = useSession();
+	useLegal();
 }
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
@@ -2063,7 +2170,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-Dj15OsyX.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-BtaA3mzw.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2310,38 +2417,6 @@ var ClientOnly = defineComponent({
 		};
 	}
 });
-// ../../node_modules/nuxt/dist/app/composables/state.js
-var useStateKeyPrefix = "$s";
-function useState(...args) {
-	const autoKey = typeof args[args.length - 1] === "string" ? args.pop() : void 0;
-	if (typeof args[0] !== "string") args.unshift(autoKey);
-	const [_key, init] = args;
-	if (!_key || typeof _key !== "string") throw stateDiagnostics.NUXT_E7009({ key: _key });
-	if (init !== void 0 && typeof init !== "function") throw stateDiagnostics.NUXT_E7007({ type: typeof init });
-	const key = useStateKeyPrefix + _key;
-	const nuxtApp = useNuxtApp();
-	const state = toRef(nuxtApp.payload.state, key);
-	if (init) {
-		const inits = nuxtApp._state[key] ||= /* @__PURE__ */ new Map();
-		const scope = getCurrentScope();
-		if (!inits.has(scope)) {
-			inits.set(scope, init);
-			if (scope) onScopeDispose(() => {
-				inits.delete(scope);
-				if (!inits.size && nuxtApp._state[key] === inits) delete nuxtApp._state[key];
-			});
-		}
-	}
-	if (state.value === void 0 && init) {
-		const initialValue = init();
-		if (isRef(initialValue)) {
-			nuxtApp.payload.state[key] = initialValue;
-			return state;
-		}
-		state.value = initialValue;
-	}
-	return state;
-}
 // app/favorites.ts
 function loadFavorites() {
 	try {
@@ -2373,6 +2448,7 @@ var app_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineCompon
 	setup(__props) {
 		useFavorites();
 		useSiteSeo();
+		useLegalSync();
 		useSitePresence();
 		return (_ctx, _push, _parent, _attrs) => {
 			_push(`<!--[-->`);
@@ -2490,5 +2566,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch as $, ApiError as A, isUntrustedError as B, ClientOnly as C, defineNuxtRouteMiddleware as D, nuxt_layout_default as E, entry as F, useRuntimeConfig as a, useSeoMeta as b, createError as c, useRouter as d, details as e, useSession as f, errorText as g, achievementIcon as h, useFavorites as i, encodeRoutePath as j, isAbsoluteHref as k, hashMode as l, useNuxtApp as m, navigateTo as n, isRootedPath as o, parseQuery as p, nuxtLinkDefaults as q, resolveRouteObject as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useRoute as u, vforBound as v, fetchDefaults as w, prodReporters as x, docsBase as y, asyncDataDefaults as z };
+export { $fetch as $, ApiError as A, asyncDataDefaults as B, ClientOnly as C, isUntrustedError as D, defineNuxtRouteMiddleware as E, nuxt_layout_default as F, entry as G, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, errorText as h, achievementIcon as i, useFavorites as j, encodeRoutePath as k, isAbsoluteHref as l, hashMode as m, navigateTo as n, useNuxtApp as o, parseQuery as p, isRootedPath as q, resolveRouteObject as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useRoute as u, vforBound as v, nuxtLinkDefaults as w, fetchDefaults as x, prodReporters as y, docsBase as z };
 //# sourceMappingURL=entry.mjs.map

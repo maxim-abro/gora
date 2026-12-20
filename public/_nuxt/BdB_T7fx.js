@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import"./BoIGozAS.js";import{Ot as e,xt as t,zt as n}from"#entry";import{t as r}from"./CO8t9BlN.js";var i=e({__name:`forgot-password`,setup(e){return(e,i)=>(n(),t(r,{type:`reset`}))}});export{i as default};
