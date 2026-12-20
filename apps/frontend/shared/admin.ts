@@ -1,5 +1,6 @@
 // Return only to known sections. Never use a login query parameter as a URL.
 export function adminLink(origin: string, next: unknown, review?: unknown, player?: unknown) {
+  if (next === 'admin-legal') return new URL('/legal',origin).href
   if (next === 'admin-users') return new URL('/users', origin).href
   if (next === 'admin-history') {
     const url = new URL('/history', origin)

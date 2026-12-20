@@ -96,7 +96,7 @@ async function submit() {
         <button class="btn secondary mt-5 w-full" @click="sent = ''">Предложить ещё</button>
       </div>
       <form v-else @submit.prevent="submit">
-        <p class="my-4 text-sm leading-relaxed text-muted">Придумай два варианта. После одобрения пара появится в игре без твоего имени.</p>
+        <p class="my-4 text-sm leading-relaxed text-muted">Используй свой текст без личных данных. После одобрения пара появится в игре без твоего имени. <NuxtLink class="text-accent" target="_blank" to="/legal/terms">Правила публикации</NuxtLink></p>
         <label class="red">Левый вариант <span>{{ left.length }}/120</span>
           <textarea v-model="left" maxlength="120" rows="2" required placeholder="Например, уметь летать" :disabled="busy" />
         </label>

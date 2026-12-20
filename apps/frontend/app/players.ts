@@ -9,12 +9,12 @@ export interface PublicPlayer {
 
 export interface XpBoard {
   players: number
-  top: (PublicPlayer & { rank: number; xp: number; level: number; unlocked: number })[]
+  top: (Omit<PublicPlayer,'publicId'> & {publicId:string|null; rank: number; xp: number; level: number; unlocked: number|null })[]
 }
 
 export interface PlayerProfile extends PublicPlayer {
   progress: Progress
-  stats: {
+  stats: null | {
     votes: number
     published: number
     starts: number
@@ -35,4 +35,4 @@ export interface PlayerProfile extends PublicPlayer {
 }
 
 export const playerPath = (id: string) => '/players/' + id
-export const playerName = (p: PublicPlayer) => p.nickname || 'Игрок ' + p.publicId.slice(0, 6).toUpperCase()
+export const playerName = (p: {nickname:string|null;publicId:string|null}) => p.nickname || (p.publicId?'Игрок ' + p.publicId.slice(0, 6).toUpperCase():'Игрок')

@@ -13,6 +13,7 @@ definePageMeta({
   scrollToTop: to => !to.query.achievement && !to.query.level,
 })
 const { adminOrigin } = useRuntimeConfig().public
+const {state:legal}=useLegal()
 const { account, api, setAccount, restore, progress, progressFailed, syncProgress } = useSession()
 const avatarSeed = computed(() => progress.value?.wallet?.avatarSeed ?? account.value?.avatarSeed ?? account.value?.publicId)
 const avatarError = ref(false)
@@ -120,7 +121,8 @@ watch(() => account.value?.id, () => { editing.value = false })
           <a v-if="account.role === 'admin'" class="btn primary" :href="adminOrigin">
             <ShieldCheck :size="20"/>Панель администратора
           </a>
-          <NuxtLink v-if="account.publicId" class="btn secondary" :to="playerPath(account.publicId)">
+          <NuxtLink class="btn secondary" to="/privacy-settings"><ShieldCheck :size="18"/>Приватность и данные</NuxtLink>
+          <NuxtLink v-if="account.publicId && legal?.visibility.profile" class="btn secondary" :to="playerPath(account.publicId)">
             <UserRound :size="18" />Публичный профиль
           </NuxtLink>
           <NuxtLink class="btn secondary" to="/change-password"><KeyRound :size="18"/>Сменить пароль</NuxtLink>

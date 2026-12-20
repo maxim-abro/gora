@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PoolClient } from 'pg';
+import { recordChoice, versionLock, hasGrant, requireTerms } from './legal';
 import { Db } from './db';
 import { Mailer, Purpose } from './mail';
 import {
@@ -71,16 +72,35 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.cleanup);
   }
   private async purge() {
+    // Cleanup must also run when everyone has declined analytics.
+    await this.db.pool
+      .query(`DELETE FROM site_visits WHERE day < (now() AT TIME ZONE 'Europe/Moscow')::date - 30;
+      DELETE FROM project_launches WHERE launched_at < now() - interval '31 days';
+      DELETE FROM gem_earnings WHERE earned_at < now() - interval '31 days'`);
+    await this.db.pool.query(
+      "DELETE FROM legal_tickets WHERE closed_at < now()-interval '30 days'; DELETE FROM legal_receipts WHERE browser IS NOT NULL AND created_at<now()-interval '180 days'",
+    );
     await this.db.pool.query('DELETE FROM sessions WHERE expires_at<=now()');
     await this.db.pool.query('DELETE FROM email_tokens WHERE expires_at<=now()');
     await this.db.pool.query(
       "DELETE FROM users WHERE verified_at IS NULL AND password_changed_at < now()-interval '7 days'",
     );
   }
+  async mayTransfer(id: string) {
+    return (await hasGrant(this.db.pool, id, 'terms')) && hasGrant(this.db.pool, id, 'consent');
+  }
+  checkTerms(id: string) {
+    return requireTerms(this.db.pool, id);
+  }
   async register(dto: RegisterDto) {
     const nickname = normalizeNickname(dto.nickname);
     const hash = await hashPassword(dto.password);
-    return this.requestMail(dto.email, 'verify', { hash, nickname }).catch(handleNicknameConflict);
+    return this.requestMail(dto.email, 'verify', {
+      hash,
+      nickname,
+      terms: dto.termsVersion,
+      transfer: dto.transferVersion,
+    }).catch(handleNicknameConflict);
   }
   async setNickname({ user, key }: Session, raw: string) {
     if (user.temporary_until) throw new ForbiddenException('PASSWORD_CHANGE_REQUIRED');
@@ -117,11 +137,13 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   async requestMail(
     email: string,
     purpose: Purpose,
-    registration?: { hash: string; nickname: string | null },
+    registration?: { hash: string; nickname: string | null; terms: number; transfer?: number },
   ) {
     const token = newToken();
     const send = await this.db.tx(async (c) => {
       if (registration) {
+        await versionLock(c, 'terms', registration.terms);
+        if (registration.transfer) await versionLock(c, 'consent', registration.transfer);
         // Report reserved names independently of whether the email already has an account.
         // The unique index also covers concurrent registrations and profile changes.
         if (registration.nickname) {
@@ -151,11 +173,17 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
         [user.id, purpose, digest(token), purpose === 'verify' ? '24 hours' : '30 minutes'],
       );
       if (!issued.rowCount) return false;
-      if (registration)
+      if (registration) {
+        await recordChoice(c, user.id, 'terms', registration.terms, true);
+        const v =
+          registration.transfer ??
+          (await c.query("SELECT version FROM legal_current WHERE key='consent'")).rows[0].version;
+        await recordChoice(c, user.id, 'consent', v, !!registration.transfer);
         await c.query(
           'UPDATE users SET password_hash=$2,nickname=$3,password_changed_at=now() WHERE id=$1',
           [user.id, registration.hash, registration.nickname],
         );
+      }
       return true;
     });
     // Don't reveal account existence through an SMTP round trip.

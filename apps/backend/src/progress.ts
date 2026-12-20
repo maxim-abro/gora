@@ -20,6 +20,7 @@ export type Stats = {
   xpAdjustment?: number;
   granted?: string[];
   revoked?: string[];
+  privacyCheck?: number;
   packs: number;
   styled: boolean;
   votes: number;
@@ -67,6 +68,7 @@ export function progress(s: Stats) {
       xp: 25,
     },
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
+    { label: 'Первая успешная проверка знаний о приватности', count: s.privacyCheck ?? 0, xp: 5 },
   ];
   const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
   const games = [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels].filter(Boolean).length;
@@ -240,6 +242,13 @@ export function progress(s: Stats) {
       games + s.tests,
       legacyExplorer ? 7 : 8,
       75,
+    ),
+    badge(
+      'privacy',
+      'Цифровая гигиена',
+      'Ответь на оба вопроса о приватности в настройках аккаунта.',
+      'privacy-settings',
+      s.privacyCheck ?? 0,
     ),
   ];
   for (const badge of achievements) {

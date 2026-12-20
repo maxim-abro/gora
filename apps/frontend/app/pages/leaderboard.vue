@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
 import { nickAttrs } from '~/cosmetics'
 import { ArrowUpRight, Award, Crown, RefreshCw, Trophy, Zap } from '@lucide/vue'
 import { useSession } from '~/account'
@@ -9,7 +10,8 @@ const { data, error, status, refresh } = await useFetch<XpBoard>('/progress/lead
   baseURL: useRuntimeConfig().public.apiOrigin,
   credentials: 'omit', retry: 0, timeout: 6000,
 })
-const mine = computed(() => account.value?.publicId)
+const {state:legal}=useLegal()
+const mine = computed(() => legal.value?.visibility.profile?account.value?.publicId:undefined)
 </script>
 
 <template>
@@ -40,28 +42,30 @@ const mine = computed(() => account.value?.publicId)
         <span>Место</span><span>Игрок</span><span>Уровень</span><span>Достижения</span><span>Опыт</span>
       </div>
       <ol>
-        <li v-for="entry in data.top" :key="entry.publicId">
-          <NuxtLink class="row player" :class="{ mine: entry.publicId === mine }" :data-rank="entry.rank"
-            :to="playerPath(entry.publicId)">
+        <li v-for="(entry,i) in data.top" :key="entry.publicId ?? i">
+          <component :is="entry.publicId?NuxtLink:'div'" class="row player" :class="{ mine: entry.publicId === mine }" :data-rank="entry.rank"
+            :to="entry.publicId?playerPath(entry.publicId):undefined">
             <span class="rank">
               <Crown v-if="entry.rank === 1" :size="16" aria-hidden="true" />
               <span class="sr-only">Место </span>{{ entry.rank }}
             </span>
             <span class="person">
-              <StyledAvatar :frame="entry.outfit?.frame" class="portrait" :id="entry.avatarSeed ?? entry.publicId" />
+              <StyledAvatar v-if="entry.publicId" :frame="entry.outfit?.frame" class="portrait" :id="entry.avatarSeed ?? entry.publicId" />
               <span class="truncate" v-bind="nickAttrs(entry.outfit?.nickname)" :title="playerName(entry)">{{ playerName(entry) }}</span>
               <small v-if="entry.publicId === mine">ты</small>
             </span>
             <span class="metric"><span class="sr-only">Уровень </span><span class="abbr" aria-hidden="true">Ур. </span>{{ entry.level }}</span>
-            <span class="metric"><Award :size="18" /><span class="sr-only">Достижений </span>{{ entry.unlocked }}</span>
+            <span class="metric"><Award :size="18" /><span class="sr-only">Достижений </span>{{ entry.unlocked ?? '—' }}</span>
             <strong><Zap :size="15" fill="currentColor" />{{ entry.xp.toLocaleString('ru-RU') }} XP</strong>
-            <ArrowUpRight class="arrow" :size="18" />
-          </NuxtLink>
+            <ArrowUpRight v-if="entry.publicId" class="arrow" :size="18" />
+          </component>
         </li>
       </ol>
     </div>
+    <p class="mt-4 text-muted text-sm">В топе XP участвуют игроки, разрешившие публикацию. <NuxtLink to="/legal/publication" class="text-accent">Ограничения на распространение</NuxtLink></p>
     <div class="links">
       <NuxtLink v-if="mine" :to="playerPath(mine)">Мой публичный профиль <ArrowUpRight :size="17" /></NuxtLink>
+      <NuxtLink v-else-if="account" to="/privacy-settings">Настроить видимость</NuxtLink>
       <NuxtLink v-else to="/login">Войти и получать XP <ArrowUpRight :size="17" /></NuxtLink>
       <NuxtLink to="/games">Мини-игры <ArrowUpRight :size="17" /></NuxtLink>
     </div>

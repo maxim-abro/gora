@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { seedEarnings } from './earnings';
+import { separateParticipants, keyCheck } from './vote-privacy';
+import { seedLegal } from './legal';
 import { Db } from './db';
 import { seedReadAchievements, seedLevels } from './notifications';
 export async function migrate(db: Db) {
@@ -22,10 +24,16 @@ export async function migrate(db: Db) {
       await c.query('INSERT INTO schema_migrations(name) VALUES ($1)', [file]);
       console.log('Applied', file);
     }
+    // Validate the installation before switching processes. A new database also
+    // needs the converted counters for the historical rewards backfills.
+    keyCheck();
+    if (applied.has('018_analytics.sql') && applied.has('019_legal.sql'))
+      await separateParticipants(c);
     // Both backfills use the current player query, including columns added after 011.
     if (applied.has('010_achievement_notifications.sql')) await seedReadAchievements(c);
     if (applied.has('011_account_events.sql')) await seedLevels(c);
     if (applied.has('018_analytics.sql')) await seedEarnings(c);
+    if (applied.has('019_legal.sql')) await seedLegal(c);
   });
 }
 if (require.main === module) {

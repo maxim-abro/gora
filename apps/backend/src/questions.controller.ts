@@ -79,11 +79,11 @@ export class QuestionsService {
     const { rows } = await this.db.pool.query(
       `SELECT q.id,q.version,q.status,q.left_text AS "left",q.right_text AS "right",
          q.created_at AS "createdAt",u.email AS author,
-         count(v.id) FILTER (WHERE v.option_id=q.left_id)::int AS "leftVotes",
-         count(v.id) FILTER (WHERE v.option_id=q.right_id)::int AS "rightVotes"
+         coalesce(sum(v.votes) FILTER (WHERE v.option_id=q.left_id),0)::int AS "leftVotes",
+         coalesce(sum(v.votes) FILTER (WHERE v.option_id=q.right_id),0)::int AS "rightVotes"
        FROM choice_questions q
        LEFT JOIN users u ON u.id=q.author_id
-       LEFT JOIN choice_votes v ON v.question_id=q.id
+       LEFT JOIN anonymous_choices v ON v.question_id=q.id
        WHERE q.status IN ('published','pending')
        GROUP BY q.id,u.email
        ORDER BY coalesce(q.reviewed_at,q.created_at) DESC,q.id`,

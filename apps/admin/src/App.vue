@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElConfigProvider, ElDrawer, ElMessage } from 'element-plus'
 import ru from 'element-plus/es/locale/lang/ru'
-import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, History, Inbox, LogOut, Menu, ShieldCheck, Split, Users } from '@lucide/vue'
+import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, History, Inbox, LogOut, Scale, Menu, ShieldCheck, Split, Users } from '@lucide/vue'
 import { errorText } from '@gora/web/client'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { authorized, user, pending, ready, restore, signOut, site, unavailable } from './session'
@@ -16,13 +16,14 @@ const links = [
   { path: '/', name: 'dashboard', label: 'Дашборд', icon: ChartNoAxesCombined },
   { path: '/users', name: 'users', label: 'Пользователи', icon: Users },
   { path: '/history', name: 'history', label: 'Журнал изменений', icon: History },
+  { path: '/legal', name: 'legal', label: 'Документы и обращения', icon: Scale },
   { path: '/choices', name: 'choices', label: 'Вопросы', icon: Split },
   { path: '/review', name: 'review', label: 'Модерация', icon: Inbox },
 ]
 const login = computed(() => {
   const url = new URL('/login', site)
   const next = route.name === 'review' ? 'admin-review' : route.name === 'choices' ? 'admin-choices'
-    : route.name === 'history' ? 'admin-history' : route.name === 'users' ? 'admin-users' : 'admin'
+    : route.name === 'legal' ? 'admin-legal' : route.name === 'history' ? 'admin-history' : route.name === 'users' ? 'admin-users' : 'admin'
   url.searchParams.set('next', next)
   if (route.name === 'history' && typeof route.query.player === 'string' && /^[a-f0-9-]{36}$/i.test(route.query.player)) {
     url.searchParams.set('player', route.query.player)

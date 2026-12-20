@@ -4,6 +4,7 @@ import { useFavorites } from '~/favorites'
 const { restoreFavorites } = useFavorites()
 onNuxtReady(restoreFavorites)
 useSiteSeo()
+useLegalSync()
 useSitePresence()
 </script>
 
@@ -11,5 +12,5 @@ useSitePresence()
   <NuxtLayout>
     <NuxtPage :page-key="route => route.path" />
   </NuxtLayout>
-  <ClientOnly><NotificationToast /></ClientOnly>
+  <ClientOnly><NotificationToast /><CookieNotice /></ClientOnly>
 </template>

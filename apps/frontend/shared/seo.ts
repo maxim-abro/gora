@@ -1,4 +1,4 @@
-import { authPages, origin, publicPaths } from './site'
+import { legalTitles, authPages, origin, publicPaths } from './site'
 import { projectPath, projects } from './projects'
 
 type Info = { title: string; description: string; art?: string }
@@ -58,7 +58,18 @@ const pages: Record<string, Info> = {
   '/museum/2010': { title: 'Интернет 2010-х — смартфоны, фото и социальные сети', description: 'Загляни в интернет 2010-х. Вспомни квадратные фотографии, музыку на стене и первые впечатления от мобильного интернета.', art: 'museum-2010' },
   '/favorites': { title: 'Избранные игры и тесты', description: 'Открой коллекцию проектов GORA Labs, которые ты сохранил в этом браузере.' },
 }
+const legalDescriptions:Record<keyof typeof legalTitles,string>={
+ terms:'Правила GORA Labs для игроков, модерация вопросов, начисление XP, гемы и паки с предметами.',
+ privacy:'Какие данные обрабатывает GORA Labs, для чего они нужны и как воспользоваться своими правами.',
+ consent:'Добровольный перенос гостевого прогресса в аккаунт GORA Labs и порядок отзыва согласия.',
+ publication:'Как выбрать, какие данные будут видны в профиле и рейтингах GORA Labs. Условия и ограничения распространения.',
+ cookies:'Какие cookies и локальные данные нужны для работы GORA Labs и как управлять аналитикой.',
+ rights:'Порядок обращений по поводу авторских прав на материалы GORA Labs и форма обратной связи.',
+ contacts:'Владелец GORA Labs, реквизиты оператора и форма для обращений игроков и правообладателей.',
+}
+for(const key of Object.keys(legalTitles) as (keyof typeof legalTitles)[])pages['/legal/'+key]={title:legalTitles[key],description:legalDescriptions[key]}
 const descriptions: Record<keyof typeof authPages, string> = {
+  'privacy-settings':'Управляй видимостью профиля, переносом гостевых результатов, аналитикой и данными аккаунта GORA Labs.',
   login: 'Войди в GORA Labs по электронной почте и паролю, чтобы управлять профилем и предлагать вопросы для игры.',
   register: 'Создай аккаунт GORA Labs и подтверди электронную почту, чтобы предлагать вопросы для «Сложных выборов».',
   'forgot-password': 'Укажи почту аккаунта GORA Labs, чтобы получить ссылку для восстановления доступа.',

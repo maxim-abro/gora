@@ -147,3 +147,41 @@ export interface Dashboard {
     gems: number | null
   }[]
 }
+
+export type LegalKey = 'terms' | 'privacy' | 'consent' | 'publication' | 'cookies' | 'rights' | 'contacts'
+export type Operator = { name: string; address: string; email: string }
+export interface LegalDocument {
+  key: LegalKey
+  title: string
+  body: string
+  version: number
+  required: number
+  publishedAt: string
+  note: string
+}
+export type LegalCatalog = { operator: Operator | null; documents: LegalDocument[] }
+export type Visibility = { profile: boolean; ranking: boolean; badges: boolean; stats: boolean }
+export type LegalState = {
+  versions: Record<LegalKey, number>
+  analytics: boolean | null
+  terms: boolean
+  transfer: boolean
+  visibility: Visibility
+  expired: LegalKey[]
+  checked: boolean
+  configured: boolean
+}
+export type LegalRecord = {
+  id: string; key: LegalKey; version: number; granted: boolean; at: string
+  publicId: string | null; nickname: string | null; options: Visibility | null
+}
+export type LegalTicket = {
+  id: string; topic: 'privacy' | 'rights' | 'support'
+  email: string; message: string; version:number; createdAt: string; closedAt: string | null
+}
+export type LegalHistory = LegalDocument & { editor: string | null }
+export type LegalOverview = LegalCatalog & {
+  drafts: {key: LegalKey; body: string; revision: number; base: number}[]
+  history: LegalHistory[]
+  reviews: {key:string;at:string;reviewer:string|null}[]
+}

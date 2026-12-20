@@ -7,6 +7,7 @@ import { passwordProblem } from '~/password'
 type Letter = 'verify' | 'reset'
 type Fields = { email: string; nickname: string; current: string; password: string }
 const props = defineProps<{
+  disabled?: boolean
   title: string
   submitTitle: string
   emailField?: boolean
@@ -123,7 +124,8 @@ async function submit() {
           <PasswordInput id="new" v-model="password" :label="newLabel" fresh />
           <PasswordInput id="repeat" v-model="repeat" label="Повтори пароль" fresh :match="password" />
         </template>
-        <button class="btn primary mt-1 w-full" :disabled="pending" type="submit">
+        <slot name="legal" />
+        <button class="btn primary mt-1 w-full" :disabled="pending || disabled" type="submit">
           {{ submitTitle }}<LoaderCircle v-if="pending" class="animate-spin" :size="19"/><ArrowRight v-else :size="19"/>
         </button>
       </form>

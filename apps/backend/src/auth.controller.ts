@@ -91,7 +91,7 @@ export class AuthController {
     const result = await this.auth.login(dto);
     if (!web) return result;
     const browser = existingGameBrowser(req);
-    if (browser) {
+    if (browser && (await this.auth.mayTransfer(result.user.id))) {
       // Game reconciliation can be retried on the next visit and should not block login.
       await this.choices.claimGuestVotes(digest(browser), result.user.id).catch(() => {
         console.error('Could not reconcile guest votes');

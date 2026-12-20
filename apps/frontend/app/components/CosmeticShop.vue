@@ -40,6 +40,7 @@ function waitForPack(seconds: number) {
 const order = ref<OpenPack>()
 const received = ref<string[]>([])
 const balance = computed(() => inventory.value?.balance ?? progress.value?.wallet?.balance)
+const {state:legal}=useLegal()
 const seed = computed(() => progress.value?.wallet?.avatarSeed || account.value?.publicId || 'gora-shop')
 const nickname = computed(
   () =>
@@ -272,7 +273,7 @@ async function change(item?: CosmeticItem) {
           <strong class="break-anywhere block text-2xl" v-bind="nickAttrs(outfit.nickname)">{{
             nickname
           }}</strong>
-          <NuxtLink v-if="account" :to="'/players/' + account.publicId">Посмотреть профиль ↗</NuxtLink>
+          <NuxtLink v-if="account && legal?.visibility.profile" :to="'/players/' + account.publicId">Посмотреть профиль ↗</NuxtLink>
         </div>
       </div>
       <p role="status" class="mt-3 text-muted text-sm">

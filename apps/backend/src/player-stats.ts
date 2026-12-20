@@ -3,6 +3,10 @@ import type { Pool, PoolClient } from 'pg';
 import { colorLimit, progress, type Stats } from './progress';
 
 type PlayerRow = Stats & {
+  profile: boolean;
+  ranking: boolean;
+  badges: boolean;
+  stats: boolean;
   revision: string;
   xpAdjustment: number;
   crystalAdjustment: number;
@@ -43,8 +47,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        SELECT id, public_id, avatar_seed, nickname, outfit_completed_at FROM users
        WHERE verified_at IS NOT NULL ${active} ${target}
      ), votes AS (
-       SELECT user_id, count(*)::int AS votes FROM choice_votes v JOIN eligible u ON u.id=v.user_id
-       GROUP BY user_id
+       SELECT user_id,votes FROM choice_credits v JOIN eligible u ON u.id=v.user_id
      ), authored AS (
        SELECT author_id, count(*)::int AS published FROM choice_questions q JOIN eligible u ON u.id=q.author_id
        WHERE reviewed_at IS NOT NULL AND status IN ('published','deleted') GROUP BY author_id
@@ -80,6 +83,8 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        ) daily GROUP BY user_id
      )
      SELECT u.id AS "userId", u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", u.nickname, o.outfit,
+       sp.profile,sp.ranking,sp.badges,sp.stats,
+       EXISTS(SELECT 1 FROM privacy_checks pc WHERE pc.user_id=u.id)::int AS "privacyCheck",
        u.outfit_completed_at IS NOT NULL AS styled,
        (SELECT count(*)::int FROM crystal_purchases
         WHERE user_id=u.id AND product LIKE 'pack:%') AS packs,
@@ -101,6 +106,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(c.colors,0) AS colors, coalesce(p.color_best>=950,false)::int AS precise,
        p.color_best::float8/10 AS "colorAccuracy"
      FROM eligible u
+     LEFT JOIN sharing_permissions sp ON sp.user_id=u.id
      LEFT JOIN player_outfits o ON o.owner_id=u.id
      LEFT JOIN LATERAL (
        SELECT id, xp_adjustment, crystal_adjustment, granted, revoked
@@ -135,46 +141,60 @@ export function publicPlayer(s: PlayerRow) {
     colors,
     colorAccuracy,
   } = s;
+  const summary = progress(s);
+  if (!s.stats) summary.sources = [];
+  if (!s.badges) {
+    summary.achievements = [];
+    summary.bonus = 0;
+  } else if (!s.stats)
+    summary.achievements = summary.achievements.map((a) => ({
+      ...a,
+      value: a.unlocked ? a.target : 0,
+    }));
   return {
     publicId,
     ...(s.avatarSeed && { avatarSeed: s.avatarSeed }),
     ...(s.outfit && { outfit: s.outfit }),
     nickname,
-    progress: progress(s),
-    stats: {
-      votes,
-      published,
-      starts,
-      bestStart,
-      wins,
-      bestMoves,
-      bestTime,
-      quizzes,
-      tests,
-      duels,
-      largestDuel,
-      portraits,
-      heroes,
-      heroAccuracy,
-      colors,
-      colorAccuracy,
-    },
+    progress: summary,
+    stats: s.stats
+      ? {
+          votes,
+          published,
+          starts,
+          bestStart,
+          wins,
+          bestMoves,
+          bestTime,
+          quizzes,
+          tests,
+          duels,
+          largestDuel,
+          portraits,
+          heroes,
+          heroAccuracy,
+          colors,
+          colorAccuracy,
+        }
+      : null,
   };
 }
 
 export function leaderboard(rows: PlayerRow[]) {
   // Score with the same rules as /progress, including one-time bonuses.
   const scored = rows
+    .filter((r) => r.ranking)
     .map((row) => {
       const { xp, level, achievements } = progress(row);
       return {
         publicId: row.publicId,
-        ...(row.avatarSeed && { avatarSeed: row.avatarSeed }),
-        ...(row.outfit && { outfit: row.outfit }),
+        profile: row.profile,
+        ...(row.profile && row.avatarSeed && { avatarSeed: row.avatarSeed }),
+        ...(row.profile && row.outfit && { outfit: row.outfit }),
         nickname: row.nickname,
         xp,
         level,
-        unlocked: achievements.filter((a) => a.unlocked).length,
+        unlocked: row.profile && row.badges ? achievements.filter((a) => a.unlocked).length : null,
       };
     })
     .filter((p) => p.xp > 0);
@@ -182,7 +202,8 @@ export function leaderboard(rows: PlayerRow[]) {
   let rank = 0;
   const top = scored.slice(0, 10).map((entry, i) => {
     if (i === 0 || scored[i - 1].xp !== entry.xp) rank = i + 1;
-    return { ...entry, rank };
+    const { profile, publicId, ...score } = entry;
+    return { ...score, publicId: profile ? publicId : null, rank };
   });
   return { players: scored.length, top };
 }

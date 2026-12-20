@@ -33,7 +33,7 @@ function openSession(byId: Map<string, Dilemma>): Session {
     if (Array.isArray(saved?.order) && saved.order.length === byId.size
       && new Set(saved.order).size === byId.size && saved.order.every((id: string) => byId.has(id))
       && saved.votes && typeof saved.votes === 'object' && !Array.isArray(saved.votes)) {
-      return saved
+      return {order:saved.order as string[],votes:Object.fromEntries(Object.keys(saved.votes).filter(id=>byId.has(id)).map(id=>[id,'answered']))}
     }
   } catch {
     // Invalid or unavailable session storage.
@@ -48,7 +48,7 @@ function readCompleted(session: Session, byId: Map<string, Dilemma>) {
   } catch {
     // Fall back to the votes in this tab.
   }
-  return new Set(session.order.filter(id => byId.get(id)?.options.some(o => o.id === session.votes[id])))
+  return new Set(session.order.filter(id => session.votes[id]==='answered'))
 }
 
 export function useChoices() {
@@ -125,7 +125,7 @@ export function useChoices() {
       void record()
       selected.value = picked
       result.value = { percentages: percentages(left, right), total, repeated: data.repeated }
-      session.votes[question.id] = data.optionId
+      session.votes[question.id] = 'answered'
       completed.add(question.id)
       persist()
     } catch (e) {

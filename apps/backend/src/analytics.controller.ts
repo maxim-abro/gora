@@ -23,6 +23,7 @@ import { browserRequest } from './browser';
 import { dashboard } from './dashboard';
 import { Db } from './db';
 import { gamePlayer } from './game-player';
+import { analyticsAllowed, decision } from './legal';
 import { digest } from './security';
 
 class Launch {
@@ -71,7 +72,6 @@ export class AnalyticsController {
     private readonly db: Db,
     private readonly auth: AuthService,
   ) {}
-  private pruneAfter = 0;
 
   @AccessLevel('public')
   @Post('analytics/events')
@@ -82,6 +82,8 @@ export class AnalyticsController {
     @Body() event: EventDto,
   ) {
     if (!browserRequest(req)) throw new ForbiddenException();
+    if (!(await analyticsAllowed(this.db.pool, decision(req))))
+      throw new ForbiddenException('ANALYTICS_DISABLED');
     const ua = req.get('user-agent');
     if (/bot\b|spider|crawler|preview/i.test(ua || '')) return { ok: true };
     const player = await gamePlayer(this.auth, req, res, event.browserId);
@@ -105,16 +107,6 @@ export class AnalyticsController {
        ) previous WHERE user_id IS DISTINCT FROM $2::uuid`,
       [browser, player.userId, device(ua), country(req.ip), launch?.id, launch?.project],
     );
-    if (Date.now() >= this.pruneAfter) {
-      this.pruneAfter = Date.now() + 3600000;
-      void this.db.pool
-        .query(
-          `DELETE FROM site_visits WHERE day < (now() AT TIME ZONE 'Europe/Moscow')::date - 30;
-         DELETE FROM project_launches WHERE launched_at < now() - interval '31 days';
-         DELETE FROM gem_earnings WHERE earned_at < now() - interval '31 days'`,
-        )
-        .catch(() => console.warn('Analytics cleanup deferred'));
-    }
     return { ok: true };
   }
 

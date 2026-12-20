@@ -28,6 +28,8 @@ export class NicknameDto {
   @IsString() @MaxLength(64) nickname!: string;
 }
 export class RegisterDto extends EmailDto {
+  @IsInt() @Min(1) termsVersion!: number;
+  @ValidateIf((_, v) => v !== undefined) @IsInt() @Min(1) transferVersion?: number;
   @ValidateIf((_, value) => value !== undefined) @IsString() @MaxLength(64) nickname?: string;
   @IsString() @Length(8, 128) password!: string;
 }

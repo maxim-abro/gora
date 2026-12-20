@@ -8,6 +8,7 @@ import App from './App.vue'
 import Dashboard from './Dashboard.vue'
 import Users from './Users.vue'
 import Choices from './Choices.vue'
+import Legal from './Legal.vue'
 import History from './History.vue'
 
 const router = createRouter({
@@ -15,6 +16,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'dashboard', component: Dashboard, meta: { title: 'Дашборд' } },
     { path: '/users', name: 'users', component: Users, meta: { title: 'Пользователи' } },
+    { path: '/legal', name: 'legal', component: Legal, meta: { title: 'Документы и обращения' } },
     { path: '/history', name: 'history', component: History, meta: { title: 'Журнал изменений' } },
     { path: '/choices', name: 'choices', component: Choices, meta: { title: 'Вопросы' } },
     { path: '/review', name: 'review', component: Choices, meta: { title: 'Модерация' } },

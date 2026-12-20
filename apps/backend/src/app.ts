@@ -28,6 +28,8 @@ import { ChoicesService } from './choices.service';
 import { ChoicesController } from './choices.controller';
 import { AnalyticsController } from './analytics.controller';
 import { AdminController } from './admin.controller';
+import { LegalController } from './legal.controller';
+import { AdminLegalController } from './admin-legal.controller';
 import { PagesController } from './pages.controller';
 import { AuthService } from './auth.service';
 import { AccessLevel, AccessGuard } from './access';
@@ -58,6 +60,8 @@ class HealthController {
   imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])],
   controllers: [
     AuthController,
+    LegalController,
+    AdminLegalController,
     ChoicesController,
     ReactionController,
     MemoryController,

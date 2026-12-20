@@ -19,7 +19,7 @@ export default defineNuxtPlugin(nuxt => {
       } else if (user?.mustChangePassword && (name === 'account' || name === 'login' || name === 'register')) {
         void router.replace('/change-password')
       } else if (user && (name === 'login' || name === 'register')) {
-        if (query.next === 'shop' || query.next === 'inventory') {
+        if (query.next === 'shop' || query.next === 'inventory' || query.next === 'privacy-settings') {
           void router.replace('/' + query.next)
           return
         }

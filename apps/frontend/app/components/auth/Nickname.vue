@@ -40,7 +40,7 @@ defineExpose({ validate, showConflict })
         :aria-invalid="!!problem" aria-describedby="nickname-hint" />
     </div>
     <small id="nickname-hint" aria-live="polite" :class="{ problem }">
-      {{ problem || (editing ? 'Менять никнейм можно раз в месяц.' : 'Публичное имя, от 3 до 20 символов.') }}
+      {{ problem || (editing ? 'Менять никнейм можно раз в месяц.' : 'От 3 до 20 символов. Публикация настраивается отдельно.') }}
     </small>
   </div>
 </template>

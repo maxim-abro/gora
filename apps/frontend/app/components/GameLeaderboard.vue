@@ -69,6 +69,7 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
         <p>{{ memory ? 'Собери все пары, чтобы попасть в рейтинг.' : 'Дождись, пока погаснут огни, и займи первое место.' }}</p>
       </template>
     </div>
+    <NuxtLink v-if="board?.top.some(p=>p.nickname||p.publicId)" class="text-xs text-muted mt-2" to="/legal/publication" target="_blank">Данные игроков только для просмотра ↗</NuxtLink>
   </aside>
 </template>
 

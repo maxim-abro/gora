@@ -24,7 +24,7 @@ useSeoMeta({ title, description, robots: 'noindex, follow', ogTitle: title, ogDe
   ogUrl: origin + playerPath(id), ogImage: origin + '/art/mountain.webp' })
 
 const accuracy = (v: number | null) => v === null ? '—' : v.toLocaleString('ru-RU') + '%'
-const results = [
+const results = !stats ? [] : [
   { label: 'Старт Формулы-1', icon: Flag, value: stats.bestStart ? stats.bestStart + ' мс' : '—', note: 'Успешных стартов — ' + stats.starts },
   { label: 'Пиксельная память', icon: Layers,
     value: stats.bestMoves && stats.bestTime ? stats.bestMoves + ' ' + moveUnit(stats.bestMoves) + ' · ' + memoryTime(stats.bestTime) : '—',
@@ -70,7 +70,7 @@ async function copyLink() {
       </div>
       <AccountLevel :progress="progress" public-view />
     </div>
-    <section aria-labelledby="player-stats" class="stats">
+    <section v-if="stats" aria-labelledby="player-stats" class="stats">
       <h2 id="player-stats">Статистика и рекорды</h2>
       <ul>
         <li v-for="item in results" :key="item.label">
@@ -80,7 +80,8 @@ async function copyLink() {
         </li>
       </ul>
     </section>
-    <Achievements :progress="progress" />
+    <Achievements v-if="progress.achievements.length" :progress="progress" />
+    <p class="mt-6 text-sm text-muted">Только для просмотра на GORA. Дальнейшее распространение, сбор в сторонние базы и реклама запрещены. <NuxtLink class="text-accent" to="/legal/publication">Условия</NuxtLink></p>
   </article>
 </template>
 

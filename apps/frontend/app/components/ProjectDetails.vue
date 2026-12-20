@@ -4,6 +4,7 @@ import { details } from '#shared/seo'
 import { sections } from '#shared/site'
 
 const { section } = defineProps<{ section: keyof typeof sections }>()
+const adultConfirmed=ref(false)
 const route = useRoute()
 const router = useRouter()
 const project = projects.find(item => item.id === route.params.project)
@@ -31,7 +32,13 @@ function closeDialog() {
       <img :src="'/art/' + (info.art || project.id) + '.webp'" class="w-full rounded-2xl" :alt="project.title" width="685" height="378">
     </div>
     <ClientOnly>
-      <LazyChoicesGame v-if="project.id === 'choices'" @close="closeDialog" />
+      <section v-if="isAdult(project) && !adultConfirmed" class="mt-8 p-6 bg-panel border border-line rounded-2xl">
+        <h2 class="text-2xl font-bold" style="color:white;font-size:1.4rem">Тебе уже есть 18 лет?</h2>
+        <p class="my-4 text-muted">В игре встречаются грубые выражения и темы для взрослых. Выбранный вариант попадает только в общую статистику.</p>
+        <div class="flex flex-wrap gap-3"><button class="btn primary" @click="adultConfirmed=true">Мне есть 18 лет</button>
+        <button class="btn secondary" @click="closeDialog">Вернуться</button></div>
+      </section>
+      <LazyChoicesGame v-else-if="project.id === 'choices'" @close="closeDialog" />
       <LazyLabDialog v-else :project="project" @close="closeDialog" />
     </ClientOnly>
   </article>

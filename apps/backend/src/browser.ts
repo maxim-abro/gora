@@ -6,8 +6,8 @@ import { origin, required } from './config';
 
 export const webOrigins = () => required('WEB_ORIGINS').split(',').map(origin);
 const production = () => process.env.NODE_ENV === 'production';
-const cookieName = () => (production() ? '__Host-gora' : 'gora-dev');
-const options = (): CookieOptions => ({
+export const cookieName = () => (production() ? '__Host-gora' : 'gora-dev');
+export const options = (): CookieOptions => ({
   httpOnly: true,
   secure: production(),
   sameSite: 'strict',
@@ -29,7 +29,7 @@ export function sessionCookie(req: IncomingMessage) {
   const token = readCookie(req, cookieName());
   return token ? 'Bearer ' + token : undefined;
 }
-function readCookie(req: IncomingMessage, key: string) {
+export function readCookie(req: IncomingMessage, key: string) {
   const name = key + '=';
   const raw = req.headers.cookie
     ?.split(';')

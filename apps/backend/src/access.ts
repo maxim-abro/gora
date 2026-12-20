@@ -32,10 +32,19 @@ export class AccessGuard implements CanActivate {
     if (level === 'public') return true;
     const req = ctx.switchToHttp().getRequest<ApiRequest>();
     const session = await this.auth.session(credentials(req));
-    if (session.user.temporary_until && level !== 'account')
+    if (
+      session.user.temporary_until &&
+      (level !== 'account' || (req.path.startsWith('/legal/') && req.method !== 'GET'))
+    )
       throw new ForbiddenException('PASSWORD_CHANGE_REQUIRED');
     if (level === 'admin' && session.user.role !== 'admin')
       throw new ForbiddenException('ADMIN_REQUIRED');
+    if (
+      level === 'account' &&
+      req.method !== 'GET' &&
+      !/^\/(auth\/(logout|change-password)|legal\/|progress\/notifications\/read)/.test(req.path)
+    )
+      await this.auth.checkTerms(session.user.id);
     req.sessionInfo = session;
     return true;
   }

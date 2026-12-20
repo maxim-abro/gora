@@ -19,6 +19,9 @@ before(async () => {
     /_test$/,
     'Set TEST_PGDATABASE to a local database ending in _test',
   );
+  delete process.env.LEGAL_OPERATOR_FILE;
+  delete process.env.CHOICE_KEY_FILE;
+  delete process.env.CHOICE_KEY;
   delete process.env.PGPASSWORD_FILE;
   delete process.env.SMTP_PASSWORD_FILE;
   Object.assign(process.env, {
@@ -41,6 +44,9 @@ before(async () => {
   assert.equal((await db.pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
   await migrate(db);
   await migrate(db);
+  await db.pool.query(
+    `INSERT INTO legal_operator(info) VALUES('{"name":"Test","email":"test@example.org","address":"Test"}')`,
+  );
   app = await createApp();
   app.get(Mailer).send = async (to, purpose, token) => {
     messages.push({ to, purpose, token });
@@ -55,7 +61,17 @@ after(async () => {
     await db.onModuleDestroy();
   }
 });
+// Players in the existing game scenarios have opted into transfer and both public views.
+async function publicFixture(address) {
+  await db.pool.query(
+    `INSERT INTO legal_receipts(user_id,key,version,granted,options)
+    SELECT id,k,1,true,CASE WHEN k='publication' THEN '{"profile":true,"ranking":true,"badges":true,"stats":true}'::jsonb END
+    FROM users CROSS JOIN unnest(ARRAY['terms','consent','publication']) AS k WHERE email=$1`,
+    [address],
+  );
+}
 async function api(url, body, expected, token, ip = '192.0.2.21') {
+  if (url === '/auth/register' && body) body = { termsVersion: 1, ...body };
   const res = await fetch(base + url, {
     method:
       body === null ? 'GET' : url.endsWith('/role') || url === '/auth/nickname' ? 'PATCH' : 'POST',
@@ -102,6 +118,7 @@ test('registration rejects role injection, sends a single verification link, req
     ),
   );
   assert.deepEqual(responses.map((r) => r.status).sort(), [200, 400]);
+  await publicFixture(email);
   await api('/auth/register', { email, password: newPassword, nickname: 'OtherName' }, 202);
   assert.equal(messages.length, 1);
   const { accessToken, user } = await login(email, password);
@@ -336,11 +353,13 @@ test('choice voting validates the pair and counts simultaneous guest requests on
     Array.from({ length: 10 }, (_, i) => vote({ optionId: i % 2 ? 'legs' : 'arms' })),
   );
   assert.equal(batch.filter((r) => !r.repeated).length, 1);
-  assert.ok(
-    batch.every((r) => r.optionId === batch[0].optionId && r.votes.arms + r.votes.legs === 1),
-  );
-  const other = batch[0].optionId === 'legs' ? 'arms' : 'legs';
-  assert.deepEqual(await vote({ optionId: other }), { ...batch[0], repeated: true });
+  assert.ok(batch.every((r) => r.votes.arms + r.votes.legs === 1));
+  const other = batch[0].votes.legs === 1 ? 'arms' : 'legs';
+  assert.deepEqual(await vote({ optionId: other }), {
+    ...batch[0],
+    optionId: other,
+    repeated: true,
+  });
   assert.deepEqual((await vote({ optionId: other, browserId: randomUUID() })).votes, {
     arms: 1,
     legs: 1,
@@ -361,10 +380,12 @@ test('first guest vote survives sign-in, repeat on another browser and sign-out'
   const first = await vote(a, null, 'teleport');
   const expected = { optionId: 'teleport', repeated: true, votes: { teleport: 1, flight: 0 } };
   assert.deepEqual(first, { ...expected, repeated: false });
+  expected.optionId = 'flight';
   assert.deepEqual(await vote(a, accessToken), expected);
   assert.deepEqual(await vote(b, accessToken), expected);
   assert.deepEqual(await vote(b), expected);
   assert.equal((await vote(c)).votes.flight, 1);
+  expected.votes.flight = 1; // Anonymous totals can no longer be traced back to the overlapping visitor.
   assert.deepEqual(await vote(c, accessToken), expected);
   assert.deepEqual(await vote(c), expected);
 });
@@ -422,18 +443,18 @@ test('web login links old guest answers before another device can vote, resolvin
   await web('/choices/vote', { browserId, questionId: 'perks', optionId: 'sleep' });
   await web('/auth/login', { email, password });
   assert.deepEqual(await onRemote('perks', 'food'), {
-    optionId: 'sleep',
+    optionId: 'food',
     repeated: true,
     votes: { sleep: 1, food: 0 },
   });
   assert.deepEqual(await onRemote('office', 'call'), {
-    optionId: 'mail',
+    optionId: 'call',
     repeated: true,
-    votes: { call: 0, mail: 1 },
+    votes: { call: 1, mail: 1 },
   });
   assert.deepEqual(
     await web('/choices/vote', { browserId, questionId: 'office', optionId: 'call' }),
-    { optionId: 'mail', repeated: true, votes: { call: 0, mail: 1 } },
+    { optionId: 'call', repeated: true, votes: { call: 1, mail: 1 } },
   );
 });
 
@@ -632,6 +653,7 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
     addr,
     await hashPassword(password),
   ]);
+  await publicFixture(addr);
   const { accessToken, user } = await api(
     '/auth/login',
     { email: addr, password },
@@ -723,7 +745,12 @@ test('registration accepts optional nicknames, rejects invalid and duplicate nam
       fetch(base + '/auth/register', {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'X-Forwarded-For': '192.0.2.143' },
-        body: JSON.stringify({ email: 'speed' + index + '@example.org', password, nickname }),
+        body: JSON.stringify({
+          termsVersion: 1,
+          email: 'speed' + index + '@example.org',
+          password,
+          nickname,
+        }),
       }),
     ),
   );
@@ -741,6 +768,7 @@ test('nickname change is atomic, including two sessions racing for the first edi
     "INSERT INTO users(email,nickname,password_hash,verified_at) VALUES($1,'Original',$2,now())",
     [address, await hashPassword(password)],
   );
+  await publicFixture(address);
   const signIn = () => api('/auth/login', { email: address, password }, 200, null, ip);
   const [a, b] = await Promise.all([signIn(), signIn()]);
   assert.equal(a.user.nicknameChangeAvailableAt, null);
@@ -879,6 +907,7 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
     "INSERT INTO users(email, nickname,password_hash,verified_at) VALUES($1,'MemoryWinner',$2,now()) RETURNING id, public_id",
     [addr, await hashPassword(password)],
   );
+  await publicFixture(addr);
   const member = await add(null, user.id);
   await score(member, 25, 5000);
   const { accessToken } = await api('/auth/login', { email: addr, password }, 200, null, ip);
@@ -955,6 +984,7 @@ async function playerForProgress(addr, ip) {
     'INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now()) RETURNING id',
     [addr, await hashPassword(password)],
   );
+  await publicFixture(addr);
   const { accessToken } = await api('/auth/login', { email: addr, password }, 200, null, ip);
   return {
     id: user.id,
@@ -1170,6 +1200,7 @@ test('XP ranking has ten stable places, shared ranks, verified active players an
  CASE WHEN i=13 THEN now() END,CASE WHEN i<>11 THEN 'Leader.'||i END
  FROM generate_series(1,14)i RETURNING id,public_id,email,nickname`);
   for (const [i, player] of rows.entries()) {
+    await publicFixture(player.email);
     await db.pool.query(
       `WITH p AS (INSERT INTO reaction_players(user_id) VALUES($1) RETURNING id)
      INSERT INTO reaction_results(attempt_id,player_id,ms)
@@ -2150,6 +2181,7 @@ test('dashboard is private, de-duplicates presence and launches, and measures re
   assert.equal(first.daily[0].earned, null);
   const browserId = randomUUID();
   const launch = { id: randomUUID(), project: 'duel' };
+  let privacy = '';
   const emit = async (data, token, status = 200, origin = 'http://localhost:5173') => {
     const res = await fetch(base + '/analytics/events', {
       method: 'POST',
@@ -2159,12 +2191,24 @@ test('dashboard is private, de-duplicates presence and launches, and measures re
         'User-Agent': 'iPhone Mobile Safari',
         'X-Forwarded-For': '77.88.55.55',
         origin,
-        ...(token ? { cookie: 'gora-dev=' + token } : {}),
+        cookie: privacy + (token ? '; gora-dev=' + token : ''),
       },
       body: JSON.stringify(data),
     });
     assert.equal(res.status, status, await res.text());
   };
+  await emit({ browserId }, null, 403);
+  const allow = await fetch(base + '/legal/cookies', {
+    method: 'POST',
+    headers: {
+      origin: 'http://localhost:5173',
+      'X-Gora-Client': 'web',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ granted: true, version: 1 }),
+  });
+  assert.equal(allow.status, 201);
+  privacy = allow.headers.get('set-cookie').split(';')[0];
   await emit({ browserId }, null, 403, 'https://other.example');
   await emit({ browserId, userId: who.id }, null, 400);
   await emit({ browserId, launch: { ...launch, project: 'misc' } }, null, 400);
@@ -2266,4 +2310,233 @@ test('analytics baseline includes blocked accounts, never books old gems or a ro
   assert.deepEqual(await earned(), []);
   await player.request('/quiz', { mode: 'cinema', answers: [1, 0, 2] });
   assert.deepEqual(await earned(), [{ amount: 5 }]);
+});
+
+test('legal settings are opt-in, scoped to a confirmed account, revocable and versioned', async () => {
+  const ip = '192.0.2.245';
+  const call = (path, data, status, token) => api(path, data, status, token, ip);
+  const email = 'legal-user@example.org';
+  const info = await call('/legal', null, 200);
+  assert.equal(info.documents.length, 7);
+  const signup = { email, password, termsVersion: undefined };
+  await call('/auth/register', signup, 400);
+  await call('/auth/register', { ...signup, termsVersion: 4 }, 409);
+  await call('/auth/register', { ...signup, termsVersion: 1 }, 202);
+  const inserted = (await db.pool.query('SELECT id,public_id FROM users WHERE email=$1', [email]))
+    .rows[0];
+  assert.deepEqual(
+    (
+      await db.pool.query('SELECT key,granted FROM legal_receipts WHERE user_id=$1 ORDER BY id', [
+        inserted.id,
+      ])
+    ).rows,
+    [
+      { key: 'terms', granted: true },
+      { key: 'consent', granted: false },
+    ],
+  );
+  await call(
+    '/auth/verify-email',
+    { token: messages.find((m) => m.to === email).token, password },
+    200,
+  );
+  const { accessToken: token } = await call('/auth/login', { email, password }, 200);
+  const state = () => call('/legal/state', null, 200, token);
+  const hidden = { profile: false, ranking: false, stats: false, badges: false };
+  assert.deepEqual((await state()).visibility, hidden);
+  assert.equal((await state()).analytics, null);
+  assert.equal((await state()).transfer, false);
+  const url = '/progress/players/' + inserted.public_id;
+  await call(url, null, 404);
+  await call('/admin/legal', null, 403, token);
+  await call('/admin/legal/receipts', null, 401);
+  const adminUser = await playerForProgress('legal-moderator@example.org', '192.0.2.246');
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [adminUser.id]);
+  const admin = adminUser.accessToken;
+  const share = { ...hidden, version: 1, profile: true, granted: true };
+  await call('/legal/sharing', share, 400, token);
+  const signer = 'Тестовый Пользователь';
+  await call('/legal/sharing', { ...share, signer }, 201, token);
+  const page = await call(url, null, 200);
+  assert.equal(page.stats, null);
+  assert.deepEqual(page.progress.achievements, []);
+  assert.deepEqual(page.progress.sources, []);
+  for (const s of [email, signer, inserted.id]) assert.ok(!JSON.stringify(page).includes(s));
+  await call('/legal/sharing', { ...hidden, version: 1, granted: false }, 201, token);
+  await call(url, null, 404);
+  await call('/legal/sharing', { ...share, signer, stats: true }, 201, token);
+  assert.equal((await call(url, null, 200)).stats.votes, 0);
+  const logs = await call('/admin/legal/receipts?key=publication', null, 200, admin);
+  assert.equal(logs[0].options.stats, true);
+  assert.equal(logs[1].granted, false);
+  assert.ok(!JSON.stringify(logs).includes(signer));
+  await call('/legal/transfer', { granted: true, version: 1 }, 201, token);
+  assert.equal((await state()).transfer, true);
+  await call('/legal/transfer', { granted: false, version: 1 }, 201, token);
+  assert.equal((await state()).transfer, false);
+  const answers = { email: 'private', cookies: 'settings' };
+  await call('/legal/check', { ...answers, cookies: 'logout' }, 400, token);
+  assert.equal((await call('/progress', null, 200, token)).xp, 0);
+  const checks = await Promise.all([1, 2].map(() => call('/legal/check', answers, 201, token)));
+  assert.equal(checks.filter((c) => c.first).length, 1);
+  const score = await call('/progress', null, 200, token);
+  assert.equal(score.xp, 20);
+  assert.equal(score.wallet.balance, 1);
+  assert.deepEqual(earned(score), ['privacy']);
+  const vote = { browserId: randomUUID(), optionId: 'goose', questionId: 'ambush' };
+  await call('/choices/vote', vote, 200, token);
+  const receipts = await db.pool.query(
+    "SELECT user_id,option_id,created_at FROM choice_votes WHERE question_id='ambush'",
+  );
+  assert.ok(receipts.rowCount > 0);
+  assert.ok(receipts.rows.every((r) => !r.user_id && !r.option_id && !r.created_at));
+  assert.equal(
+    (await db.pool.query('SELECT votes FROM choice_credits WHERE user_id=$1', [inserted.id]))
+      .rows[0].votes,
+    1,
+  );
+  const contact = { version: 1, topic: 'rights', email, message: 'Проверка очереди обращений.' };
+  await call('/legal/requests', contact, 400);
+  const ticket = await call('/legal/requests', { ...contact, consent: true }, 201);
+  await call('/admin/legal/tickets', null, 403, token);
+  const queue = () => call('/admin/legal/tickets', null, 200, admin);
+  assert.equal((await queue())[0].id, ticket.id);
+  await call('/admin/legal/close', ticket, 201, admin);
+  assert.ok((await queue())[0].closedAt);
+  const original = info.documents.find((d) => d.key === 'publication');
+  const change = { key: original.key, base: 1, revision: 0, body: original.body + ' Дополнение.' };
+  await call('/admin/legal/draft', change, 201, admin);
+  await call('/admin/legal/draft', change, 409, admin);
+  assert.equal(
+    (await call('/legal', null, 200)).documents.find((d) => d.key === change.key).version,
+    1,
+  );
+  await call(
+    '/admin/legal/publish',
+    { key: change.key, base: 1, revision: 1, note: 'Изменились условия', repeat: true },
+    201,
+    admin,
+  );
+  assert.ok((await state()).expired.includes('publication'));
+  await call(url, null, 404);
+  await call('/legal/sharing', { ...share, signer }, 409, token);
+  await call('/legal/sharing', { ...share, version: 2, signer }, 201, token);
+  await call(url, null, 200);
+  await call('/legal/delete', { confirm: 'УДАЛИТЬ', password: 'incorrect' }, 403, token);
+  await call('/legal/delete', { confirm: 'УДАЛИТЬ', password }, 201, token);
+  await call('/auth/me', null, 401, token);
+  await call(url, null, 404);
+  assert.equal(
+    (await db.pool.query('SELECT * FROM legal_receipts WHERE user_id=$1', [inserted.id])).rowCount,
+    0,
+  );
+  assert.ok(
+    (
+      await db.pool.query(
+        "SELECT votes FROM anonymous_choices WHERE question_id='ambush' AND option_id='goose'",
+      )
+    ).rows[0].votes >= 1,
+  );
+});
+
+test('old accounts require terms for saving progress, but keep private access and can refuse analytics', async () => {
+  const ip = '192.0.2.247';
+  const addr = 'before-terms@example.org';
+  await db.pool.query('INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now())', [
+    addr,
+    await hashPassword(password),
+  ]);
+  const { accessToken: token } = await api('/auth/login', { email: addr, password }, 200, null, ip);
+  assert.equal((await api('/legal/state', null, 200, token, ip)).terms, false);
+  const quiz = { mode: 'raid', answers: [0, 0, 0] };
+  await api('/progress/quiz', quiz, 403, token, ip);
+  await api('/legal/terms', { version: 1 }, 201, token, ip);
+  await api('/progress/quiz', quiz, 200, token, ip);
+  let cookie = '';
+  const web = async (path, body, status) => {
+    const res = await fetch(base + path, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: 'http://localhost:5173',
+        'X-Gora-Client': 'web',
+        'content-type': 'application/json',
+        'X-Forwarded-For': ip,
+      },
+      body: JSON.stringify(body),
+    });
+    assert.equal(res.status, status);
+    if (path === '/legal/cookies') cookie = res.headers.get('set-cookie').split(';')[0];
+  };
+  const visit = { browserId: randomUUID() };
+  await web('/analytics/events', visit, 403);
+  await web('/legal/cookies', { version: 1, granted: true }, 201);
+  await web('/analytics/events', visit, 200);
+  await web('/legal/cookies', { version: 1, granted: false }, 201);
+  await web('/analytics/events', visit, 403);
+});
+
+test('019 migrates historical account and guest votes without changing side totals or credits', async () => {
+  const { readFileSync, readdirSync } = require('node:fs');
+  const { join } = require('node:path');
+  const folder = join(__dirname, '../migrations');
+  const { separateParticipants, participant, browserTag } = require('../dist/vote-privacy');
+  const isolated = schema + '_before019';
+  await db.tx(async (c) => {
+    await c.query('CREATE SCHEMA ' + isolated);
+    await c.query('SET LOCAL search_path=' + isolated);
+    for (const file of readdirSync(folder)
+      .filter((f) => /^0(0|1)\d_/.test(f) && f < '019')
+      .sort())
+      await c.query(readFileSync(join(folder, file), 'utf8'));
+    const id = (
+      await c.query(
+        "INSERT INTO users(email,password_hash,verified_at) VALUES('sample@example.org','-',now()) RETURNING id",
+      )
+    ).rows[0].id;
+    const guest = randomBytes(32);
+    await c.query(
+      `INSERT INTO choice_votes(question_id,option_id,user_id) VALUES('limbs','arms',$1),('limbs','legs',NULL),('lag','fps',$1)`,
+      [id],
+    );
+    await c.query(
+      'INSERT INTO choice_browsers SELECT question_id,$1,id FROM choice_votes WHERE user_id IS NULL',
+      [guest],
+    );
+    await c.query(readFileSync(join(folder, '019_legal.sql'), 'utf8'));
+    await separateParticipants(c);
+    await separateParticipants(c);
+    assert.equal(
+      (
+        await c.query(
+          "SELECT * FROM choice_votes WHERE user_id IS NOT NULL OR option_id<>'' OR created_at IS NOT NULL",
+        )
+      ).rowCount,
+      0,
+    );
+    assert.deepEqual(
+      (await c.query('SELECT option_id,votes::int FROM anonymous_choices ORDER BY 1')).rows,
+      ['arms', 'fps', 'legs'].map((option_id) => ({ option_id, votes: 1 })),
+    );
+    assert.equal(
+      (await c.query('SELECT votes FROM choice_credits WHERE user_id=$1', [id])).rows[0].votes,
+      2,
+    );
+    assert.equal(
+      (await c.query('SELECT * FROM choice_browsers WHERE browser_hash=$1', [browserTag(guest)]))
+        .rowCount,
+      1,
+    );
+    for (const q of ['limbs', 'lag'])
+      assert.equal(
+        (
+          await c.query('SELECT * FROM choice_votes WHERE question_id=$1 AND participant=$2', [
+            q,
+            participant(id, q),
+          ])
+        ).rowCount,
+        1,
+      );
+    await c.query('DROP SCHEMA ' + isolated + ' CASCADE');
+  });
 });

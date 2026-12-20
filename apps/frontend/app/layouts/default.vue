@@ -13,6 +13,7 @@ const accountLabel = computed(() => {
 })
 const { favorites } = useFavorites()
 const route = useRoute()
+const {state:legal,customize}=useLegal()
 const menuOpen = ref(false)
 const aboutOpen = ref(false)
 onBeforeUnmount(() => { notificationsOpen.value = false })
@@ -86,6 +87,9 @@ watch(() => route.fullPath, () => {
     </header>
 
     <main class="flex-1" :class="{ 'account-main': route.meta.layout === 'auth' }" @click="menuOpen = false">
+      <div v-if="account && legal && !legal.terms && !account.mustChangePassword && route.path!=='/privacy-settings'" class="bg-panel border-b border-line">
+        <p class="shell py-4 text-sm">Чтобы сохранять прогресс и пользоваться аккаунтом, <NuxtLink class="text-accent underline" to="/privacy-settings">ознакомься с условиями GORA</NuxtLink>. Играть без входа можно как гость.</p>
+      </div>
       <slot />
     </main>
 
@@ -102,6 +106,14 @@ watch(() => route.fullPath, () => {
           </a>
         </div>
       </div>
+      <nav class="shell flex flex-wrap gap-x-6 gap-y-3 pb-8 text-sm" aria-label="Правовая информация">
+        <NuxtLink to="/legal/terms">Соглашение</NuxtLink>
+        <NuxtLink to="/legal/privacy">Персональные данные</NuxtLink>
+        <NuxtLink to="/legal/cookies">Cookies</NuxtLink>
+        <button @click="customize=true">Настройки cookies</button>
+        <NuxtLink to="/legal/rights">Правообладателям</NuxtLink>
+        <NuxtLink to="/legal/contacts">Контакты</NuxtLink>
+      </nav>
     </footer>
 
     <ClientOnly>

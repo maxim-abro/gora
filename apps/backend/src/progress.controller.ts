@@ -226,7 +226,7 @@ export class ProgressController {
   async player(@Param('publicId') publicId: string) {
     if (!isUUID(publicId, '4')) throw new NotFoundException();
     const [row] = await playerStats(this.db.pool, { publicId });
-    if (!row) throw new NotFoundException();
+    if (!row?.profile) throw new NotFoundException();
     return publicPlayer(row);
   }
 }

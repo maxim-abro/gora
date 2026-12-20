@@ -113,11 +113,12 @@ export class MemoryService {
                 row_number() OVER (ORDER BY moves, ms, recorded_at, player_id) AS pos
          FROM best
        )
-       SELECT r.player_id AS player, u.nickname, u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", o.outfit,
+       SELECT r.player_id AS player, u.nickname, CASE WHEN sp.profile THEN u.public_id END AS "publicId",CASE WHEN sp.profile THEN u.avatar_seed END AS "avatarSeed", o.outfit,
               r.moves, r.ms::float8 AS ms, r.rank, r.players
        FROM ranked r JOIN memory_players p ON p.id=r.player_id
-       LEFT JOIN users u ON u.id=p.user_id AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL
-       LEFT JOIN player_outfits o ON o.owner_id=u.id
+       LEFT JOIN sharing_permissions sp ON sp.user_id=p.user_id
+       LEFT JOIN users u ON u.id=p.user_id AND sp.ranking AND u.verified_at IS NOT NULL AND u.blocked_at IS NULL
+       LEFT JOIN player_outfits o ON o.owner_id=u.id AND sp.profile
        WHERE r.pos<=10 OR r.player_id=$1 ORDER BY r.pos`,
       [id],
     );

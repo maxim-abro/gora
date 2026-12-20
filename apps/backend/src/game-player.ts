@@ -6,7 +6,7 @@ import { gameBrowser, credentials } from './browser';
 import { recordMilestones } from './notifications';
 import { digest } from './security';
 
-export type GamePlayer = { browser: Buffer; userId: string | null };
+export type GamePlayer = { browser: Buffer; userId: string | null; transfer?: boolean };
 
 export async function gamePlayer(
   auth: AuthService,
@@ -23,24 +23,32 @@ export async function gamePlayer(
       if (!(e instanceof UnauthorizedException)) throw e;
     }
   }
-  return { userId, browser: digest(gameBrowser(req, res, browserId).toLowerCase()) };
+  if (userId) await auth.checkTerms(userId);
+  return {
+    userId,
+    transfer: !!userId && (await auth.mayTransfer(userId)),
+    browser: digest(gameBrowser(req, res, browserId).toLowerCase()),
+  };
 }
 
 // Lock a browser first, then its account, including during concurrent logins on two devices.
 export async function resolvePlayer(
   c: PoolClient,
   game: 'reaction' | 'memory',
-  { browser, userId }: GamePlayer,
+  { browser, userId, transfer = true }: GamePlayer,
   create = false,
 ) {
   const table = game === 'memory' ? 'memory' : 'reaction';
   const lock = game === 'memory' ? 503 : 501;
   await c.query('SELECT pg_advisory_xact_lock($1::int, $2::int)', [lock, browser.readInt32BE()]);
-  const guest = (
-    await c.query<{ id: string }>(`SELECT id FROM ${table}_players WHERE browser_hash=$1`, [
-      browser,
-    ])
-  ).rows[0];
+  const guest =
+    userId && !transfer
+      ? undefined
+      : (
+          await c.query<{ id: string }>(`SELECT id FROM ${table}_players WHERE browser_hash=$1`, [
+            browser,
+          ])
+        ).rows[0];
   if (userId) {
     await c.query('SELECT pg_advisory_xact_lock($1::int, hashtext($2))', [lock + 1, userId]);
     const account = (

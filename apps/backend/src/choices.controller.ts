@@ -25,7 +25,7 @@ export class ChoicesController {
   @HttpCode(200)
   async vote(@Body() dto: VoteDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const { questionId, optionId } = dto;
-    const { browser, userId } = await gamePlayer(this.auth, req, res, dto.browserId);
-    return this.choices.vote(questionId, optionId, browser, userId, dto.version);
+    const { browser, userId, transfer } = await gamePlayer(this.auth, req, res, dto.browserId);
+    return this.choices.vote(questionId, optionId, browser, userId, dto.version, transfer);
   }
 }
