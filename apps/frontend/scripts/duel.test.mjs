@@ -62,9 +62,33 @@ test('identical links preserve the draw, including byes and the final outcome', 
   assert.deepEqual(draw(decode(encode(game))), a)
   assert.notDeepEqual(draw({ ...game, seed: game.seed + 1 }), a)
   const { history } = bracket(a, game.picks)
-  assert.equal(history.filter(match => match.round === 'Отборочный раунд').length, 7)
-  assert.equal(history.filter(match => match.round === 'Четвертьфинал').length, 4)
-  assert.equal(history.filter(match => match.round === 'Полуфинал').length, 2)
+  assert.equal(history.filter(match => match.round === '1/8 · Отбор').length, 7)
+  assert.equal(history.filter(match => match.round === '1/4 · Четвертьфинал').length, 4)
+  assert.equal(history.filter(match => match.round === '1/2 · Полуфинал').length, 2)
+})
+
+test('stage labels change at round boundaries, including byes, resume and undo', () => {
+  for (const [category, size, matches, labels] of [
+    ['all', 250, [122, 64, 32, 16, 8, 4, 2, 1], ['1/128', '1/64', '1/32', '1/16', '1/8', '1/4', '1/2', 'Финал']],
+    ['movies', 235, [107, 64, 32, 16, 8, 4, 2, 1], ['1/128', '1/64', '1/32', '1/16', '1/8', '1/4', '1/2', 'Финал']],
+    ['cartoons', 15, [7, 4, 2, 1], ['1/8', '1/4', '1/2', 'Финал']],
+    ['all', 64, [32, 16, 8, 4, 2, 1], ['1/32', '1/16', '1/8', '1/4', '1/2', 'Финал']],
+    ['movies', 4, [2, 1], ['1/2', 'Финал']],
+  ]) {
+    const game = { category, size, seed: 42, picks: '' }
+    const lineup = draw(game)
+    const active = picks => {
+      const { round, rounds } = bracket(lineup, picks)
+      return rounds.find(r => r.name === round)?.label
+    }
+    assert.deepEqual(bracket(lineup, '').rounds.map(r => r.label), labels)
+    for (const [i, count] of matches.entries()) {
+      assert.equal(active(game.picks), labels[i])
+      game.picks += '0'.repeat(count)
+      assert.equal(active(decode(encode(game)).picks), labels[i + 1])
+      assert.equal(active(game.picks.slice(0, -1)), labels[i])
+    }
+  }
 })
 
 test('invalid or stale saves cannot create an inconsistent bracket', () => {

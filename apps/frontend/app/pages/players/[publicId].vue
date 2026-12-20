@@ -19,9 +19,14 @@ const player = data.value
 const name = playerName(player)
 const { progress, stats } = player
 const title = name + ' — профиль игрока — GORA Labs'
-const description = 'Уровень ' + progress.level + ' · ' + progress.xp + ' XP. Достижения и рекорды игрока ' + name + ' в GORA Labs.'
-useSeoMeta({ title, description, robots: 'noindex, follow', ogTitle: title, ogDescription: description,
-  ogUrl: origin + playerPath(id), ogImage: origin + '/art/mountain.webp' })
+const description = 'Уровень ' + progress.level + ' · ' + progress.xp + ' XP. Профиль игрока ' + name + ' в GORA Labs.'
+const image = origin + '/art/mountain.webp'
+useSeoMeta({
+  title, description, robots: 'noindex, follow',
+  ogType: 'profile', ogTitle: title, ogDescription: description,
+  ogUrl: origin + playerPath(id), ogImage: image, ogImageAlt: 'GORA Labs',
+  twitterTitle: title, twitterDescription: description, twitterImage: image, twitterImageAlt: 'GORA Labs',
+})
 
 const accuracy = (v: number | null) => v === null ? '—' : v.toLocaleString('ru-RU') + '%'
 const results = !stats ? [] : [

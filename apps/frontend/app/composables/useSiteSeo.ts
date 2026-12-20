@@ -10,9 +10,10 @@ export function useSiteSeo() {
     ogTitle: () => page.value?.title, ogDescription: () => page.value?.description,
     ogType: 'website', ogSiteName: 'GORA Labs', ogLocale: 'ru_RU',
     ogUrl: () => page.value?.url, ogImage: () => page.value?.image,
-    ogImageAlt: () => page.value?.title,
+    ogImageType: 'image/webp', ogImageAlt: () => page.value?.title,
     twitterCard: 'summary_large_image', twitterTitle: () => page.value?.title,
     twitterDescription: () => page.value?.description, twitterImage: () => page.value?.image,
+    twitterImageAlt: () => page.value?.title,
   })
   useHead(() => ({
     link: [

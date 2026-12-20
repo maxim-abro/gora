@@ -195,9 +195,15 @@ test('admin must change temporary password, cannot demote self, can manage verif
 });
 test('account pages are available and login is throttled', async () => {
   for (const path of ['verify-email', 'change-password', 'forgot-password', 'reset-password']) {
-    const res = await fetch(base + '/auth/' + path);
+    const res = await fetch(base + '/auth/' + path + '?token=private-test-token');
     assert.match(res.headers.get('content-security-policy'), /script-src 'self'/);
-    assert.match(await res.text(), /account.js/);
+    const html = await res.text();
+    assert.match(html, /account.js/);
+    assert.doesNotMatch(html, /private-test-token|\{\{/);
+    assert.ok(html.includes('property="og:url" content="https://gora.digital/' + path + '"'));
+    for (const tag of ['title', 'description', 'type', 'image']) {
+      assert.match(html, new RegExp('property="og:' + tag + '" content="[^"]+"'));
+    }
   }
   for (let i = 0; i <= 10; i++)
     await api('/auth/login', {}, i === 10 ? 429 : 400, undefined, '192.0.2.52');

@@ -44,6 +44,26 @@ const descriptions = new Set()
 const images = new Set()
 const assets = new Set()
 const links = new Set()
+function checkOpenGraph(html, path) {
+  const head = html.split('</head>')[0]
+  function content(key) {
+    const values = [...head.matchAll(new RegExp('<meta property="og:' + key + '" content="([^"]+)"', 'g'))]
+    assert.equal(values.length, 1, path + ' og:' + key)
+    return values[0][1]
+  }
+  assert.equal(content('title'), head.match(/<title>([^<]+)<\/title>/)?.[1], path + ' og:title')
+  assert.equal(content('description'), head.match(/<meta name="description" content="([^"]+)"/)?.[1], path + ' og:description')
+  assert.equal(content('url'), origin + path)
+  assert.equal(content('type'), 'website')
+  assert.equal(content('locale'), 'ru_RU')
+  assert.equal(content('site_name'), 'GORA Labs')
+  assert.equal(content('image:type'), 'image/webp')
+  assert.ok(content('image:alt').trim())
+  const image = new URL(content('image'))
+  assert.equal(image.origin, origin)
+  assert.match(image.pathname, /^\/art\/[a-z0-9-]+\.webp$/)
+  images.add(image.pathname)
+}
 for (const path of [...paths, ...privatePages]) {
   const response = await get(path)
   const html = await response.text()
@@ -54,6 +74,7 @@ for (const path of [...paths, ...privatePages]) {
   assert.ok(description && !descriptions.has(description), path + ' description')
   titles.add(title)
   descriptions.add(description)
+  checkOpenGraph(html, path)
   assert.equal((html.match(/<h1\b/g) || []).length, 1, path + ' H1')
   if (privatePages.includes(path)) {
     assert.match(html, /<meta name="robots" content="noindex/)
@@ -79,16 +100,20 @@ for (const path of [...paths, ...privatePages]) {
     assert.match(html, /href="\/museum\/history"/)
   }
   assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'), path + ' canonical')
-  assert.ok(html.includes('<meta property="og:url" content="' + origin + path + '"'))
-  const image = new URL(html.match(/<meta property="og:image" content="([^"]+)"/)?.[1])
-  assert.equal(image.origin, origin)
-  images.add(image.pathname)
   // Check catalog covers, including multi-image artwork.
   for (const [, src] of html.matchAll(/<img\b[^>]* src="(\/art\/[^"]+)"/g)) images.add(src)
   const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)?.[1])
   assert.ok(schema['@graph'].some(item => item.url === origin + path && item.description))
   for (const [, href] of html.matchAll(/<a\b[^>]* href="(\/[^"?#]*)"/g)) links.add(href)
   for (const [, asset] of html.matchAll(/(?:src|href)="(\/_nuxt\/[^"]+\.(?:js|css))"/g)) assets.add(asset)
+}
+// Every saved project uses the public project's preview, without personal parameters.
+const projects = paths.filter(path => /^\/(?:games|tests)\//.test(path))
+for (const path of projects) {
+  const saved = await (await get('/favorites/' + path.split('/').at(-1))).text()
+  assert.match(saved, /<meta name="robots" content="noindex/)
+  assert.ok(saved.includes('<link rel="canonical" href="' + origin + path + '"'))
+  checkOpenGraph(saved, path)
 }
 for (const path of paths) assert.ok(links.has(path), 'No HTML link to ' + path)
 for (const image of images) {
@@ -102,10 +127,6 @@ for (const asset of assets) {
   assert.match(response.headers.get('content-type'), /javascript|css/, asset)
   await response.body.cancel()
 }
-// A saved project keeps its own URL, but points search engines at the public detail page.
-const saved = await (await get('/favorites/memory')).text()
-assert.match(saved, /<meta name="robots" content="noindex/)
-assert.ok(saved.includes('<link rel="canonical" href="' + origin + '/games/memory"'))
 const filtered = await (await get('/tests?topic=cinema')).text()
 assert.match(filtered, /href="\/tests\/cinema\?topic=cinema"/)
 assert.doesNotMatch(filtered, /href="\/tests\/raid/)
@@ -118,4 +139,4 @@ for (const [path, target] of [
 ]) {
   assert.equal(new URL((await get(path, 301)).headers.get('location'), base).pathname, target)
 }
-console.log('SSR OK', { publicPages: paths.length, noindex: privatePages.length, images: images.size, assets: assets.size })
+console.log('SSR OK', { publicPages: paths.length, noindex: privatePages.length + projects.length, images: images.size, assets: assets.size })

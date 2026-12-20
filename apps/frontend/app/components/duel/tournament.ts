@@ -46,16 +46,18 @@ export function draw({ category, size, seed }: Tournament) {
   return pool.slice(0, size)
 }
 
-function stage(size: number) {
-  if (size === 2) return 'Финал'
-  if (size === 4) return 'Полуфинал'
-  if (size === 8) return 'Четвертьфинал'
-  return '1/' + size / 2 + ' финала'
+function stage(places: number, qualifying: boolean) {
+  const label = places === 1 ? 'Финал' : '1/' + places
+  if (qualifying) return { label, name: label + ' · Отбор' }
+  if (places === 4) return { label, name: '1/4 · Четвертьфинал' }
+  if (places === 2) return { label, name: '1/2 · Полуфинал' }
+  return { label, name: places === 1 ? label : label + ' финала' }
 }
 
 type Slot = Film | undefined
 export type Round = {
   name: string
+  label: string
   matches: { index: number; pair: Slot[]; winner?: Film }[]
   byes: Film[]
 }
@@ -71,8 +73,9 @@ export function bracket(draw: Film[], picks: string) {
     // Only the excess over a power of two needs eliminating in qualification.
     const excess = entrants.length - 2 ** Math.floor(Math.log2(entrants.length))
     const count = excess || entrants.length / 2
-    const name = excess ? 'Отборочный раунд' : stage(entrants.length)
     const byes = excess ? draw.slice(count * 2) : []
+    // The fraction counts places in the next round, including automatic qualifiers.
+    const { name, label } = stage(count + byes.length, excess > 0)
     const matches: Round['matches'] = []
     const next: Slot[] = []
     for (let i = 0; i < count; i++, index++) {
@@ -92,7 +95,7 @@ export function bracket(draw: Film[], picks: string) {
       next.push(winner)
       if (byes[i]) next.push(byes[i])
     }
-    rounds.push({ name, matches, byes })
+    rounds.push({ name, label, matches, byes })
     entrants = next.concat(byes.slice(count))
   }
   return { champion: entrants[0], history, pair, round, rounds }

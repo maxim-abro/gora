@@ -74,7 +74,13 @@ function duels(n: number) {
         <span>Дуэль <b>{{ game.picks.length + 1 }}</b> из {{ game.size - 1 }}</span>
         <span class="sr-only">{{ table.pair[0].title }} или {{ table.pair[1].title }}</span>
       </div>
-      <div class="track"><span :style="{ width: (game.picks.length + 1) / (game.size - 1) * 100 + '%' }"></span></div>
+      <ol class="stages" aria-label="Этапы турнира">
+        <li v-for="stage in table.rounds" :key="stage.label" :title="stage.name"
+          :aria-current="stage.name === table.round ? 'step' : undefined"
+          :class="{ complete: stage.matches.at(-1)?.winner }">
+          {{ stage.label }}
+        </li>
+      </ol>
       <h3>{{ table.round === 'Финал' ? 'Кто победит?' : 'Кто пройдёт дальше?' }}</h3>
       <div class="pair" :key="game.picks.length">
         <div v-for="(film, index) in table.pair" :key="film.id" class="candidate">
@@ -128,10 +134,19 @@ fieldset button[aria-pressed=true], .resume { color: var(--color-accent); backgr
 .resume small { display: block; margin-top: .2rem; color: #ccd5cc; font-weight: 510; }
 .resume:hover { border-color: var(--color-accent); }
 .status, footer { display: flex; justify-content: space-between; gap: .5rem; align-items: center; font-size: .88rem; color: var(--color-muted); }
-.status strong { color: var(--color-accent); }
+.status strong { color: var(--color-accent); font-weight: 720; }
+.status > span { white-space: nowrap; }
 .status b { color: white; }
-.track { height: .32rem; margin-top: .65rem; border-radius: 1rem; overflow: hidden; background: #ffffff15; }
-.track span { display: block; height: 100%; border-radius: inherit; background: var(--color-accent); transition: width .22s; }
+.stages {
+  display: flex; gap: clamp(.18rem, .8vw, .45rem); margin-top: .6rem;
+  font-size: clamp(.65rem, 3vw, .82rem); font-variant-numeric: tabular-nums; font-weight: 650;
+}
+.stages li {
+  flex: 1 0 auto; padding: .38rem 0; border-radius: .45rem; text-align: center;
+  line-height: 1.25; background: #ffffff0a; color: var(--color-muted);
+}
+.stages .complete { color: var(--color-accent); background: #80ed4514; }
+.stages [aria-current] { color: #102107; background: var(--color-accent); font-weight: 800; }
 .match h3 { text-align: center; margin-block: clamp(.7rem, 1.6dvh, 1.2rem); }
 .pair { position: relative; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.8rem; }
 .candidate { display: grid; grid-template-rows: 1fr auto; min-width: 0; --side: #ff9276; }
@@ -142,7 +157,7 @@ fieldset button[aria-pressed=true], .resume { color: var(--color-accent); backgr
   overflow: hidden; border: 1px solid color-mix(in srgb, var(--side) 45%, #191d27);
   transition: transform .18s, opacity .2s, border-color .15s, box-shadow .15s;
 }
-.film .poster { width: 100%; height: clamp(10rem, min(47dvh, 95dvh - 24rem), 28rem); }
+.film .poster { width: 100%; height: clamp(10rem, min(47dvh, 95dvh - 25.5rem), 28rem); }
 .film kbd { position: absolute; display: grid; place-items: center; left: .72rem; top: .72rem; width: 1.9rem; height: 1.9rem; background: #090b10e6; border: 1px solid #ffffff70; border-radius: .5rem; font-weight: 750; }
 .copy { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: .85rem 1.1rem; min-height: 6.35rem; gap: .62rem; }
 .copy strong { font-size: clamp(1.1rem, 2.75vw, 1.42rem); line-height: 1.2; font-weight: 760; letter-spacing: -.028em; overflow-wrap: anywhere; text-wrap: balance; }
@@ -190,14 +205,20 @@ footer { border-top: 1px solid var(--color-line); padding-top: .7rem; margin-top
   footer :deep(svg) { display: none; }
   .duel footer .tool { font-size: clamp(.67rem, 3.2vw, .78rem); }
 }
-@media (max-height: 710px) and (min-width: 641px) {
+@media (max-height: 950px) and (min-width: 641px) {
   .duel:has(.match) { padding-block: .8rem; }
-  .match h3 { font-size: 1.35rem; }
+  .match h3 { font-size: 1.35rem; margin-block: .6rem; }
   .copy { min-height: 5.1rem; padding-block: .55rem; gap: .3rem; }
   .copy strong { font-size: 1.18rem; }
   footer { padding-top: .25rem; margin-top: .2rem; }
 }
+@media (max-height: 720px) and (max-width: 640px) {
+  .duel:has(.match) { padding-block: .65rem; }
+  .match h3 { margin-block: .55rem; font-size: 1.15rem; }
+  .copy { min-height: 5.8rem; padding-block: .85rem .55rem; gap: .3rem; }
+  footer { padding-top: .25rem; margin-top: .2rem; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .film, .track span { transition: none; }
+  .film { transition: none; }
 }
 </style>
