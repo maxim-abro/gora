@@ -1127,7 +1127,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-egDonWIS.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-CcgMwoSa.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -2025,11 +2025,13 @@ function useSiteSeo() {
 		ogLocale: "ru_RU",
 		ogUrl: () => page.value?.url,
 		ogImage: () => page.value?.image,
+		ogImageType: "image/webp",
 		ogImageAlt: () => page.value?.title,
 		twitterCard: "summary_large_image",
 		twitterTitle: () => page.value?.title,
 		twitterDescription: () => page.value?.description,
-		twitterImage: () => page.value?.image
+		twitterImage: () => page.value?.image,
+		twitterImageAlt: () => page.value?.title
 	});
 	useHead(() => ({
 		link: [...page.value ? [{
@@ -2170,7 +2172,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BtaA3mzw.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-Dfpk_OFC.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({

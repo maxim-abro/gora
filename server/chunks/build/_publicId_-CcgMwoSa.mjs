@@ -65,15 +65,22 @@ var _publicId__vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defin
 		const name = playerName(player);
 		const { progress, stats } = player;
 		const title = name + " — профиль игрока — GORA Labs";
-		const description = "Уровень " + progress.level + " · " + progress.xp + " XP. Достижения и рекорды игрока " + name + " в GORA Labs.";
+		const description = "Уровень " + progress.level + " · " + progress.xp + " XP. Профиль игрока " + name + " в GORA Labs.";
+		const image = origin + "/art/mountain.webp";
 		useSeoMeta({
 			title,
 			description,
 			robots: "noindex, follow",
+			ogType: "profile",
 			ogTitle: title,
 			ogDescription: description,
 			ogUrl: origin + playerPath(id),
-			ogImage: origin + "/art/mountain.webp"
+			ogImage: image,
+			ogImageAlt: "GORA Labs",
+			twitterTitle: title,
+			twitterDescription: description,
+			twitterImage: image,
+			twitterImageAlt: "GORA Labs"
 		});
 		const accuracy = (v) => v === null ? "—" : v.toLocaleString("ru-RU") + "%";
 		const results = !stats ? [] : [
@@ -123,7 +130,7 @@ var _publicId__vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defin
 		const copied = ref(false);
 		const copyFailed = ref(false);
 		return (_ctx, _push, _parent, _attrs) => {
-			_push(`<article${ssrRenderAttrs(mergeProps({ class: "shell catalog public-profile" }, _attrs))} data-v-762a9967>`);
+			_push(`<article${ssrRenderAttrs(mergeProps({ class: "shell catalog public-profile" }, _attrs))} data-v-b37c3f7f>`);
 			_push(ssrRenderNuxtLink(NuxtLink, {
 				class: "back",
 				to: "/leaderboard"
@@ -136,23 +143,23 @@ var _publicId__vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defin
 				}),
 				_: 1
 			}, _parent));
-			_push(`<div class="profile-banner" data-v-762a9967>`);
+			_push(`<div class="profile-banner" data-v-b37c3f7f>`);
 			if (unref(player).outfit?.background) _push(ssrRenderComponent(ShopScene_default, {
 				class: "outfit-cover",
 				art: unref(player).outfit.background
 			}, null, _parent));
 			else _push(`<!---->`);
-			_push(`<div class="min-w-0" data-v-762a9967><div class="identity-row" data-v-762a9967>`);
+			_push(`<div class="min-w-0" data-v-b37c3f7f><div class="identity-row" data-v-b37c3f7f>`);
 			_push(ssrRenderComponent(StyledAvatar_default, {
 				frame: unref(player).outfit?.frame,
 				class: "player-icon",
 				id: unref(player).avatarSeed ?? unref(player).publicId
 			}, null, _parent));
-			_push(`<div class="min-w-0" data-v-762a9967><p data-v-762a9967>Профиль игрока</p><h1${ssrRenderAttrs(unref(nickAttrs)(unref(player).outfit?.nickname))} data-v-762a9967>${ssrInterpolate(unref(name))}</h1></div></div><button class="share" data-v-762a9967>`);
+			_push(`<div class="min-w-0" data-v-b37c3f7f><p data-v-b37c3f7f>Профиль игрока</p><h1${ssrRenderAttrs(unref(nickAttrs)(unref(player).outfit?.nickname))} data-v-b37c3f7f>${ssrInterpolate(unref(name))}</h1></div></div><button class="share" data-v-b37c3f7f>`);
 			if (unref(copied)) _push(ssrRenderComponent(unref(Check), { size: 16 }, null, _parent));
 			else _push(ssrRenderComponent(unref(Copy), { size: 16 }, null, _parent));
 			_push(` ${ssrInterpolate(unref(copied) ? "Ссылка скопирована" : "Скопировать ссылку")}</button>`);
-			if (unref(copyFailed)) _push(`<p class="mt-2 break-all text-sm text-muted" role="status" data-v-762a9967>${ssrInterpolate(unref(origin) + unref(playerPath)(unref(id)))}</p>`);
+			if (unref(copyFailed)) _push(`<p class="mt-2 break-all text-sm text-muted" role="status" data-v-b37c3f7f>${ssrInterpolate(unref(origin) + unref(playerPath)(unref(id)))}</p>`);
 			else _push(`<!---->`);
 			_push(`</div>`);
 			_push(ssrRenderComponent(AccountLevel_default, {
@@ -161,17 +168,17 @@ var _publicId__vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defin
 			}, null, _parent));
 			_push(`</div>`);
 			if (unref(stats)) {
-				_push(`<section aria-labelledby="player-stats" class="stats" data-v-762a9967><h2 id="player-stats" data-v-762a9967>Статистика и рекорды</h2><ul data-v-762a9967><!--[-->`);
+				_push(`<section aria-labelledby="player-stats" class="stats" data-v-b37c3f7f><h2 id="player-stats" data-v-b37c3f7f>Статистика и рекорды</h2><ul data-v-b37c3f7f><!--[-->`);
 				ssrRenderList(unref(results), (item) => {
-					_push(`<li data-v-762a9967><h3 data-v-762a9967>`);
+					_push(`<li data-v-b37c3f7f><h3 data-v-b37c3f7f>`);
 					renderVNode(_push, createVNode(resolveDynamicComponent(item.icon), { size: 18 }, null), _parent);
-					_push(`${ssrInterpolate(item.label)}</h3><b data-v-762a9967>${ssrInterpolate(item.value)}</b><p data-v-762a9967>${ssrInterpolate(item.note)}</p></li>`);
+					_push(`${ssrInterpolate(item.label)}</h3><b data-v-b37c3f7f>${ssrInterpolate(item.value)}</b><p data-v-b37c3f7f>${ssrInterpolate(item.note)}</p></li>`);
 				});
 				_push(`<!--]--></ul></section>`);
 			} else _push(`<!---->`);
 			if (unref(progress).achievements.length) _push(ssrRenderComponent(Achievements_default, { progress: unref(progress) }, null, _parent));
 			else _push(`<!---->`);
-			_push(`<p class="mt-6 text-sm text-muted" data-v-762a9967>Только для просмотра на GORA. Дальнейшее распространение, сбор в сторонние базы и реклама запрещены. `);
+			_push(`<p class="mt-6 text-sm text-muted" data-v-b37c3f7f>Только для просмотра на GORA. Дальнейшее распространение, сбор в сторонние базы и реклама запрещены. `);
 			_push(ssrRenderNuxtLink(NuxtLink, {
 				class: "text-accent",
 				to: "/legal/publication"
@@ -193,7 +200,7 @@ _publicId__vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("pages/players/[publicId].vue");
 	return _sfc_setup ? _sfc_setup(props, ctx) : void 0;
 };
-var _publicId__default = /*#__PURE__*/ _plugin_vue_export_helper_default(_publicId__vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-762a9967"]]);
+var _publicId__default = /*#__PURE__*/ _plugin_vue_export_helper_default(_publicId__vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-b37c3f7f"]]);
 
 export { _publicId__default as default };
-//# sourceMappingURL=_publicId_-egDonWIS.mjs.map
+//# sourceMappingURL=_publicId_-CcgMwoSa.mjs.map
