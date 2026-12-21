@@ -64,9 +64,10 @@ test('missing configuration, denied access, timeouts and malformed responses are
   for (const [status, message] of [
     [401, 'AI_ACCESS'],
     [403, 'AI_ACCESS'],
-    [429, 'AI_LIMIT'],
+    [402, 'AI_BILLING'],
+    [429, 'AI_QUOTA'],
     [500, 'AI_UNAVAILABLE'],
-    [200, 'AI_INVALID_RESPONSE'],
+    [200, 'AI_PROVIDER_FORMAT'],
   ]) {
     mock.mock.mockImplementationOnce(
       async () => new Response('untrusted failure: test-secret', { status }),
@@ -78,7 +79,7 @@ test('missing configuration, denied access, timeouts and malformed responses are
     });
   }
   mock.mock.mockImplementationOnce(async () => Response.json({ choices: [] }));
-  await assert.rejects(run, { message: 'AI_INVALID_RESPONSE' });
+  await assert.rejects(run, { message: 'AI_EMPTY' });
   const timer = t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort());
   mock.mock.mockImplementationOnce(async (_, { signal }) => signal.throwIfAborted());
   await assert.rejects(run, { message: 'AI_TIMEOUT' });
@@ -111,11 +112,75 @@ test('hint validation filters spoilers, duplicate or invalid options and extra m
     hints.medium.toUpperCase(),
     '<b>Ответ</b>',
   ]) {
-    assert.throws(() => parseHints({ ...hints, easy }, game), { message: 'AI_INVALID_RESPONSE' });
+    assert.throws(() => parseHints({ ...hints, easy }, game), /^BadGatewayException: AI_HINT_/);
   }
-  assert.throws(() => parseHints({ easy: hints.easy }, game), { message: 'AI_INVALID_RESPONSE' });
+  assert.throws(() => parseHints({ easy: hints.easy }, game), { message: 'AI_HINT_FORMAT' });
   assert.deepEqual(
     parseHints({ ...hints, extra: true, hard: '  ' + hints.hard + '\n' }, game),
     hints,
   );
+});
+
+test('Minecraft 2011 keeps only the usable levels, matching short aliases at word boundaries', () => {
+  const minecraft = {
+    title: 'Minecraft',
+    year: 2011,
+    titleRu: null,
+    aliases: ['майнкрафт', 'майн', 'MC'],
+  };
+  const hard = 'Перед тем как майнить алмазы, приготовь железную кирку.';
+  const easy = 'Опасайся зелёного существа, которое шипит перед взрывом.';
+  const medium = 'Чтобы попасть в Нижний мир, построй рамку из обсидиана.';
+  const valid = { easy, medium, hard };
+  assert.deepEqual(parseHints(valid, minecraft), valid);
+  for (const spoiler of [
+    'Сыграем в Майн?',
+    'Кубы в Minecraft',
+    'В мире Майнкрафта',
+    'Вот это MC!',
+    'Игра Майн-Крафт',
+  ]) {
+    assert.deepEqual(parseHints({ ...valid, medium: spoiler }, minecraft, true), { easy, hard });
+    assert.throws(() => parseHints({ easy: spoiler }, minecraft, true), {
+      message: 'AI_HINT_SPOILER',
+    });
+  }
+  assert.deepEqual(
+    parseHints({ easy, medium: easy.toUpperCase(), hard: 'x'.repeat(221) }, minecraft, true),
+    { easy },
+  );
+  assert.deepEqual(parseHints({ medium }, minecraft, true), { medium });
+  assert.throws(() => parseHints({}, minecraft, true), { message: 'AI_HINT_FORMAT' });
+  assert.throws(
+    () => parseHints({ easy: 'Шутер КС 2' }, { ...game, aliases: ['CS2', 'КС2'] }, true),
+    { message: 'AI_HINT_SPOILER' },
+  );
+});
+
+test('fenced JSON is parsed, while incomplete, filtered or malformed messages fail distinctly', async (t) => {
+  const run = service(t);
+  const mock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      choices: [
+        {
+          finish_reason: 'stop',
+          message: { content: '\n```json\n' + JSON.stringify(hints) + '\n```\n' },
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(await run(), hints);
+  for (const [reason, content, message] of [
+    ['length', '{"easy":"', 'AI_TRUNCATED'],
+    ['content_filter', JSON.stringify(hints), 'AI_FILTERED'],
+    ['tool_calls', null, 'AI_INCOMPLETE'],
+    ['stop', '  ', 'AI_EMPTY'],
+    ['stop', 'мусор', 'AI_BAD_JSON'],
+  ]) {
+    mock.mock.mockImplementationOnce(async () =>
+      Response.json({ choices: [{ finish_reason: reason, message: { content } }] }),
+    );
+    await assert.rejects(run, { message });
+  }
+  assert.equal(mock.mock.callCount(), 6);
 });

@@ -17,6 +17,28 @@ type JsonTask = {
   schema: object;
 };
 
+type ChatResponse = {
+  choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: string } }[];
+};
+
+function readModelJson(payload: ChatResponse): unknown {
+  const choice = payload?.choices?.[0];
+  if (choice?.finish_reason === 'length') throw new BadGatewayException('AI_TRUNCATED');
+  if (choice?.finish_reason === 'content_filter' || choice?.message?.refusal)
+    throw new BadGatewayException('AI_FILTERED');
+  if (choice?.finish_reason != null && choice.finish_reason !== 'stop')
+    throw new BadGatewayException('AI_INCOMPLETE');
+  const content = choice?.message?.content;
+  if (typeof content !== 'string' || !content.trim()) throw new BadGatewayException('AI_EMPTY');
+  // Some OpenAI-compatible endpoints wrap even a structured result in a Markdown fence.
+  const text = content.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1');
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new BadGatewayException('AI_BAD_JSON');
+  }
+}
+
 @Injectable()
 export class AiService {
   private readonly pending = new Set<string>();
@@ -59,19 +81,16 @@ export class AiService {
         await response.body?.cancel();
         if ([401, 403, 404].includes(response.status))
           throw new ServiceUnavailableException('AI_ACCESS');
-        if ([402, 429].includes(response.status)) throw new ServiceUnavailableException('AI_LIMIT');
+        if (response.status === 402) throw new ServiceUnavailableException('AI_BILLING');
+        if (response.status === 429) throw new ServiceUnavailableException('AI_QUOTA');
         throw new BadGatewayException('AI_UNAVAILABLE');
       }
-      const payload = await response.json();
-      const choice = payload?.choices?.[0];
-      if (choice?.finish_reason !== 'stop' || typeof choice.message?.content !== 'string')
-        throw new BadGatewayException('AI_INVALID_RESPONSE');
-      return JSON.parse(choice.message.content);
+      return readModelJson(await response.json());
     } catch (e) {
       // Neither a provider error body nor the original exception belongs in a client response.
       if (e instanceof HttpException) throw e;
       if (signal.aborted) throw new GatewayTimeoutException('AI_TIMEOUT');
-      if (e instanceof SyntaxError) throw new BadGatewayException('AI_INVALID_RESPONSE');
+      if (e instanceof SyntaxError) throw new BadGatewayException('AI_PROVIDER_FORMAT');
       throw new BadGatewayException('AI_UNAVAILABLE');
     } finally {
       this.pending.delete(owner);

@@ -12,7 +12,7 @@ const levels = { easy: 'Лёгкая', medium: 'Средняя', hard: 'Слож
 const inputId = useId()
 const input = ref<InstanceType<typeof ElInput>>()
 const panel = ref<HTMLElement>()
-const options = shallowRef<InterfaceHints>()
+const options = shallowRef<Partial<InterfaceHints>>()
 const expanded = ref(false)
 const previous = ref<string>()
 const loading = ref(false)
@@ -28,6 +28,18 @@ function generationError(e: unknown) {
       case 'AI_NOT_CONFIGURED': return 'Для генерации настрой ключ и модель Cloud.ru на сервере.'
       case 'AI_ACCESS': return 'Нет доступа к модели. Проверь ключ и разрешённые модели в Cloud.ru.'
       case 'AI_BUSY': return 'Подсказки уже создаются. Дождись завершения запроса.'
+      case 'AI_BILLING': return 'Cloud.ru вернул код 402. Проверь условия доступа к модели и настройки оплаты.'
+      case 'AI_QUOTA': return 'Cloud.ru ограничил число запросов или токенов (429). Попробуй позже.'
+      case 'AI_TRUNCATED': return 'Модель исчерпала лимит длины ответа. Запроси новые варианты.'
+      case 'AI_FILTERED': return 'Модель отказалась отвечать или сработал фильтр Cloud.ru.'
+      case 'AI_INCOMPLETE': return 'Генерация прервалась. Попробуй ещё раз.'
+      case 'AI_EMPTY': return 'Cloud.ru не вернул текст подсказок. Попробуй позже.'
+      case 'AI_PROVIDER_FORMAT': return 'Cloud.ru ответил в неожиданном формате. Попробуй позже.'
+      case 'AI_BAD_JSON': return 'GigaChat вернул некорректный JSON. Запроси новые варианты.'
+      case 'AI_HINT_FORMAT': return 'В ответе GigaChat не нашлись подсказки по уровням сложности.'
+      case 'AI_HINT_INVALID': return 'Нужны подсказки на русском до 220 символов без ссылок и разметки. Запроси новые варианты.'
+      case 'AI_HINT_SPOILER': return 'GigaChat упомянул название игры. Запроси новые варианты.'
+      case 'AI_HINT_DUPLICATE': return 'Подсказки повторяются. Запроси новые варианты.'
       case 'AI_LIMIT': return 'Cloud.ru ограничил запросы. Проверь лимиты или попробуй позже.'
       case 'AI_INVALID_RESPONSE': return 'Не получилось собрать три разных подсказки без названия игры. Попробуй ещё раз.'
       case 'AI_UNAVAILABLE': return 'GigaChat временно недоступен. Попробуй позже.'
@@ -44,7 +56,7 @@ async function generate() {
   error.value = ''
   try {
     const signal = AbortSignal.any([lifetime.signal, AbortSignal.timeout(28000)])
-    const result = await api<InterfaceHints>('/admin/interface/hints', { gameId }, 'POST', signal)
+    const result = await api<Partial<InterfaceHints>>('/admin/interface/hints?partial=1', { gameId }, 'POST', signal)
     if (lifetime.signal.aborted) return
     options.value = result
     expanded.value = true
@@ -55,8 +67,8 @@ async function generate() {
   } finally { loading.value = false }
 }
 
-function apply(text: string) {
-  if (disabled) return
+function apply(text?: string) {
+  if (disabled || !text) return
   error.value = ''
   previous.value ??= hint.value
   hint.value = text
@@ -102,10 +114,11 @@ function undo() {
         </button>
       </div>
       <div v-show="expanded" class="options">
-        <button v-for="(label, level) in levels" :key="level" type="button" class="option"
-          :class="level" :disabled="disabled" @click="apply(options[level])">
-          <span class="difficulty">{{ label }}</span>
-          <span>{{ options[level] }}</span>
+        <small v-if="Object.keys(options).length < 3" role="status">Показаны только варианты, прошедшие проверку.</small>
+        <button v-for="(text, level) in options" :key="level" type="button" class="option"
+          :class="level" :disabled="disabled" @click="apply(text)">
+          <span class="difficulty">{{ levels[level] }}</span>
+          <span>{{ text }}</span>
           <ArrowUpLeft :size="17" aria-hidden="true" />
         </button>
       </div>

@@ -118,7 +118,11 @@ export class AdminInterfaceController {
   @Post('hints')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 6 } })
-  async hints(@Current() s: Session, @Body() dto: SelectedGame): Promise<InterfaceHints> {
+  async hints(
+    @Current() s: Session,
+    @Body() dto: SelectedGame,
+    @Query('partial') partial?: string,
+  ): Promise<Partial<InterfaceHints>> {
     const {
       rows: [game],
     } = await this.db.pool.query<HintGame>(
@@ -127,7 +131,8 @@ export class AdminInterfaceController {
       [dto.gameId],
     );
     if (!game) throw new BadRequestException('UNKNOWN_GAME');
-    return parseHints(await this.ai.generateJson(s.user.id, hintTask(game)), game);
+    const result = await this.ai.generateJson(s.user.id, hintTask(game));
+    return parseHints(result, game, partial === '1');
   }
 
   @Get()

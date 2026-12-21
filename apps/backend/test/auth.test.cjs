@@ -3150,8 +3150,13 @@ test('only admins generate interface hints for a visible catalog game, without c
   assert.deepEqual(await request(200), hints);
   assert.deepEqual(ai.mock.calls[0].arguments[1].input, { title, titleRu, year });
   ai.mock.mockImplementationOnce(async () => ({ ...hints, hard: 'Ответ — Mindustry' }));
-  assert.equal((await request(502)).message, 'AI_INVALID_RESPONSE');
-  for (let i = 0; i < 4; i++) await request(200);
+  assert.equal((await request(502)).message, 'AI_HINT_SPOILER');
+  ai.mock.mockImplementationOnce(async () => ({ ...hints, hard: 'Ответ — Mindustry' }));
+  assert.deepEqual(await api(path + '?partial=1', input, 200, admin, '192.0.2.164'), {
+    easy: hints.easy,
+    medium: hints.medium,
+  });
+  for (let i = 0; i < 3; i++) await request(200);
   await request(429);
   assert.equal(ai.mock.callCount(), 6);
   assert.deepEqual(await snapshot(), initial);
