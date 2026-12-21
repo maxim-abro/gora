@@ -20,6 +20,8 @@ export async function migrate(db: Db) {
       if ((await c.query('SELECT 1 FROM schema_migrations WHERE name=$1', [file])).rowCount)
         continue;
       await c.query(readFileSync(resolve(folder, file), 'utf8'));
+      // Later migrations publish revisions on top of the original editions.
+      if (file === '019_legal.sql') await seedLegal(c);
       applied.add(file);
       await c.query('INSERT INTO schema_migrations(name) VALUES ($1)', [file]);
       console.log('Applied', file);
@@ -33,7 +35,6 @@ export async function migrate(db: Db) {
     if (applied.has('010_achievement_notifications.sql')) await seedReadAchievements(c);
     if (applied.has('011_account_events.sql')) await seedLevels(c);
     if (applied.has('018_analytics.sql')) await seedEarnings(c);
-    if (applied.has('019_legal.sql')) await seedLegal(c);
   });
 }
 if (require.main === module) {

@@ -8,6 +8,7 @@ import {
   Req,
   Res,
   UnauthorizedException,
+  ConflictException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -16,7 +17,7 @@ import {
   IsEmail,
   IsIn,
   IsInt,
-  IsOptional,
+  ValidateIf,
   IsString,
   Length,
   Matches,
@@ -29,15 +30,7 @@ import { AuthService, Session } from './auth.service';
 import { browserRequest, clearCookie, credentials, options, cookieName } from './browser';
 import { deleteParticipation } from './vote-privacy';
 import { Db } from './db';
-import {
-  catalog,
-  decision,
-  decisionName,
-  recordChoice,
-  requireTerms,
-  status,
-  versionLock,
-} from './legal';
+import { catalog, decision, decisionName, recordChoice, status, versionLock } from './legal';
 import { digest, matches, newToken } from './security';
 
 class Version {
@@ -47,11 +40,11 @@ class Decision extends Version {
   @IsBoolean() granted!: boolean;
 }
 class Sharing extends Decision {
+  @ValidateIf((_, value) => value !== undefined) @Matches(/^\d{1,19}$/) revision?: string;
   @IsBoolean() profile!: boolean;
   @IsBoolean() ranking!: boolean;
   @IsBoolean() badges!: boolean;
   @IsBoolean() stats!: boolean;
-  @IsOptional() @IsString() @Length(3, 150) signer?: string;
 }
 class Ticket extends Version {
   @IsIn(['rights', 'privacy', 'support']) topic!: string;
@@ -135,47 +128,25 @@ export class LegalController {
   @Post('sharing')
   async sharing(@Body() dto: Sharing, @Current() s: Session) {
     const { profile, ranking, badges, stats, granted, version } = dto;
-    let signer = dto.signer?.trim();
-    if (granted !== (profile || ranking) || (!profile && (badges || stats)))
+    if (granted !== profile || (!profile && (ranking || badges || stats)))
       throw new BadRequestException('INVALID_VISIBILITY');
     await this.db.tx(async (c) => {
-      // Serialize changes so an old form cannot silently restore a revoked permission.
       await c.query("SELECT pg_advisory_xact_lock(hashtext('sharing'), hashtext($1))", [s.user.id]);
-      if (granted) {
-        await requireTerms(c, s.user.id);
-        if (!signer) {
-          // Reducing the current selection does not require another signature.
-          const previous = (
-            await c.query(
-              `SELECT r.signer, r.options, r.granted, r.version >= d.required AS valid
-             FROM legal_receipts r JOIN legal_current d USING(key)
-             WHERE r.user_id=$1 AND r.key='publication'
-             ORDER BY r.id DESC LIMIT 1`,
-              [s.user.id],
-            )
-          ).rows[0];
-          const allowed = previous?.valid && previous.granted && previous.options;
-          if (
-            allowed &&
-            (!profile || allowed.profile) &&
-            (!ranking || allowed.ranking) &&
-            (!badges || allowed.badges) &&
-            (!stats || allowed.stats)
-          )
-            signer = previous.signer;
-        }
-        if (!signer || !/^\p{L}[\p{L}'’.-]*(?: +[\p{L}'’.-]+)+$/u.test(signer))
-          throw new BadRequestException('SIGNATURE_REQUIRED');
+      // A stale tab must not undo a more recent closure. Hiding is always possible.
+      if (granted && dto.revision !== undefined) {
+        const { rows } = await c.query(
+          "SELECT r.id::text AS revision FROM legal_receipts r WHERE r.user_id=$1 AND r.key='publication' ORDER BY r.id DESC LIMIT 1",
+          [s.user.id],
+        );
+        if ((rows[0]?.revision ?? '0') !== dto.revision)
+          throw new ConflictException('VISIBILITY_CHANGED');
       }
-      await recordChoice(
-        c,
-        s.user.id,
-        'publication',
-        version,
-        granted,
-        { profile, ranking, badges, stats },
-        granted ? signer : undefined,
-      );
+      await recordChoice(c, s.user.id, 'publication', version, granted, {
+        profile,
+        ranking,
+        badges,
+        stats,
+      });
     });
     return { ok: true };
   }

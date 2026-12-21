@@ -8,9 +8,9 @@ export function errorText(e: unknown) {
   if (e.status >= 500) return 'Сервер временно недоступен. Попробуй ещё раз чуть позже.'
   switch (e.code) {
     case 'TERMS_REQUIRED': return 'Для продолжения прими соглашение в разделе «Приватность и данные».'
+    case 'VISIBILITY_CHANGED': return 'Настройки изменились в другой вкладке. Обнови страницу и проверь видимость.'
     case 'LEGAL_UPDATED': return 'Версия изменилась. Обнови страницу и проверь условия ещё раз.'
     case 'DOCUMENT_SIZE': return 'Проверь объём документа. Нужно от 60 символов до 11 000 байт.'
-    case 'SIGNATURE_REQUIRED': return 'Укажи фамилию, имя и отчество при наличии. Подтверди выбранные условия.'
     case 'INVALID_PASSWORD': return 'Проверь текущий пароль.'
     case 'LAST_ADMIN': return 'Сначала назначь другого администратора с постоянным паролем.'
     case 'NICKNAME_COOLDOWN': return 'Менять никнейм можно раз в месяц.'

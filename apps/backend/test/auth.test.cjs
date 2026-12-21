@@ -65,13 +65,13 @@ after(async () => {
 async function publicFixture(address) {
   await db.pool.query(
     `INSERT INTO legal_receipts(user_id,key,version,granted,options)
-    SELECT id,k,1,true,CASE WHEN k='publication' THEN '{"profile":true,"ranking":true,"badges":true,"stats":true}'::jsonb END
+    SELECT id,k,2,true,CASE WHEN k='publication' THEN '{"profile":true,"ranking":true,"badges":true,"stats":true}'::jsonb END
     FROM users CROSS JOIN unnest(ARRAY['terms','publication']) AS k WHERE email=$1`,
     [address],
   );
 }
 async function api(url, body, expected, token, ip = '192.0.2.21') {
-  if (url === '/auth/register' && body) body = { termsVersion: 1, ...body };
+  if (url === '/auth/register' && body) body = { termsVersion: 2, ...body };
   const res = await fetch(base + url, {
     method:
       body === null ? 'GET' : url.endsWith('/role') || url === '/auth/nickname' ? 'PATCH' : 'POST',
@@ -768,7 +768,7 @@ test('registration accepts optional nicknames, rejects invalid and duplicate nam
         method: 'POST',
         headers: { 'content-type': 'application/json', 'X-Forwarded-For': '192.0.2.143' },
         body: JSON.stringify({
-          termsVersion: 1,
+          termsVersion: 2,
           email: 'speed' + index + '@example.org',
           password,
           nickname,
@@ -2324,7 +2324,78 @@ test('analytics baseline includes blocked accounts, never books old gems or a ro
   assert.deepEqual(await earned(), [{ amount: 5 }]);
 });
 
-test('legal settings are opt-in, scoped to a confirmed account, revocable and versioned', async () => {
+test('private signup, old clients and agreement renewals never open a profile', async () => {
+  const hidden = { profile: false, ranking: false, stats: false, badges: false };
+  for (const [index, publicProfile] of [false, undefined].entries()) {
+    const ip = '192.0.2.' + (220 + index);
+    const email = 'private-mode-' + index + '@example.org';
+    const call = (path, data, status, token) => api(path, data, status, token, ip);
+    await call('/auth/register', { email, password, publicProfile: 'true' }, 400);
+    await call('/auth/register', { email, password, publicProfile, termsVersion: 1 }, 409);
+    await call('/auth/register', { email, password, publicProfile }, 202);
+    await call(
+      '/auth/verify-email',
+      { token: messages.find((m) => m.to === email).token, password },
+      200,
+    );
+    const { user, accessToken } = await call('/auth/login', { email, password }, 200);
+    const url = '/progress/players/' + user.publicId;
+    await call(url, null, 404);
+    await call('/auth/register', { email, password, publicProfile: true }, 202);
+    await call('/legal/terms', { version: 2 }, 201, accessToken);
+    assert.deepEqual((await call('/legal/state', null, 200, accessToken)).visibility, hidden);
+    await call(url, null, 404);
+  }
+});
+
+test('older players can keep their settings or close everything before accepting new terms', async () => {
+  const options = { profile: true, ranking: false, stats: false, badges: true };
+  for (const close of [false, true]) {
+    const email = 'previous-' + close + '@example.org';
+    const call = (path, data, status, token) =>
+      api(path, data, status, token, close ? '192.0.2.222' : '192.0.2.223');
+    const {
+      rows: [user],
+    } = await db.pool.query(
+      'INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now()) RETURNING id,public_id',
+      [email, await hashPassword(password)],
+    );
+    await db.pool.query(
+      `INSERT INTO legal_receipts(user_id,key,version,granted,options,signer)
+       VALUES ($1,'terms',1,true,NULL,NULL), ($1,'publication',1,true,$2,'Старая подпись')`,
+      [user.id, options],
+    );
+    const url = '/progress/players/' + user.public_id;
+    const { accessToken } = await call('/auth/login', { email, password }, 200);
+    const state = () => call('/legal/state', null, 200, accessToken);
+    await call(url, null, 404);
+    assert.deepEqual((await state()).pendingVisibility, options);
+    assert.ok(!JSON.stringify(await state()).includes('Старая подпись'));
+    await call('/legal/sharing', { ...options, version: 2, granted: true }, 403, accessToken);
+    if (close)
+      await call(
+        '/legal/sharing',
+        {
+          profile: false,
+          ranking: false,
+          badges: false,
+          stats: false,
+          granted: false,
+          version: 2,
+        },
+        201,
+        accessToken,
+      );
+    await call('/legal/terms', { version: 2 }, 201, accessToken);
+    const current = await state();
+    assert.equal(current.pendingVisibility, undefined);
+    assert.equal(current.visibility.profile, !close);
+    if (!close) assert.deepEqual(current.visibility, options);
+    await call(url, null, close ? 404 : 200);
+  }
+});
+
+test('open signup activates only on verification, visibility is scoped, reversible and versioned', async () => {
   const ip = '192.0.2.245';
   const call = (path, data, status, token) => api(path, data, status, token, ip);
   const email = 'legal-user@example.org';
@@ -2336,7 +2407,22 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
   const signup = { email, password, termsVersion: undefined };
   await call('/auth/register', signup, 400);
   await call('/auth/register', { ...signup, termsVersion: 4 }, 409);
-  await call('/auth/register', { ...signup, termsVersion: 1 }, 202);
+  const defaults = await call('/legal/state', null, 200);
+  assert.equal(defaults.defaultPublicProfile, true);
+  assert.equal(defaults.versions.terms, 2);
+  assert.equal(defaults.versions.publication, 2);
+  assert.match(info.documents.find((d) => d.key === 'terms').body, /По умолчанию выбран открытый/);
+  assert.ok(info.documents.every((d) => !d.body.includes('ФИО')));
+  await call(
+    '/auth/register',
+    {
+      ...signup,
+      nickname: 'NewPlayer',
+      termsVersion: 2,
+      publicProfile: defaults.defaultPublicProfile,
+    },
+    202,
+  );
   const inserted = (await db.pool.query('SELECT id,public_id FROM users WHERE email=$1', [email]))
     .rows[0];
   assert.deepEqual(
@@ -2345,8 +2431,13 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
         inserted.id,
       ])
     ).rows,
-    [{ key: 'terms', granted: true }],
+    [
+      { key: 'terms', granted: true },
+      { key: 'publication', granted: true },
+    ],
   );
+  const url = '/progress/players/' + inserted.public_id;
+  await call(url, null, 404);
   await call(
     '/auth/verify-email',
     { token: messages.find((m) => m.to === email).token, password },
@@ -2355,41 +2446,70 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
   const { accessToken: token } = await call('/auth/login', { email, password }, 200);
   const state = () => call('/legal/state', null, 200, token);
   const hidden = { profile: false, ranking: false, stats: false, badges: false };
-  assert.deepEqual((await state()).visibility, hidden);
+  assert.deepEqual((await state()).visibility, {
+    profile: true,
+    ranking: true,
+    stats: true,
+    badges: true,
+  });
+  const opened = await call(url, null, 200);
+  assert.equal(opened.nickname, 'NewPlayer');
+  assert.equal(opened.stats.votes, 0);
+  assert.ok(opened.progress.achievements.length > 0);
+  assert.ok(!JSON.stringify(opened).includes(email));
   assert.equal((await state()).analytics, null);
   assert.ok(!('transfer' in (await state())));
   assert.ok(!('checked' in (await state())));
   assert.ok(!('consent' in (await state()).versions));
-  const url = '/progress/players/' + inserted.public_id;
-  await call(url, null, 404);
   await call('/admin/legal', null, 403, token);
   await call('/admin/legal/receipts', null, 401);
   const adminUser = await playerForProgress('legal-moderator@example.org', '192.0.2.246');
   await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [adminUser.id]);
   const admin = adminUser.accessToken;
-  const share = { ...hidden, version: 1, profile: true, granted: true };
-  await call('/legal/sharing', share, 400, token);
-  const signer = 'Тестовый Пользователь';
-  await call('/legal/sharing', { ...share, signer }, 201, token);
+  const share = { ...hidden, version: 2, profile: true, granted: true };
+  const closed = { ...hidden, version: 2, granted: false };
+  await call('/legal/sharing', { ...closed, ranking: true }, 400, token);
+  await call('/legal/sharing', { ...closed, badges: true }, 400, token);
+  await call('/legal/sharing', { ...closed, stats: true }, 400, token);
+  await call('/legal/sharing', { ...share, signer: 'Тестовый Пользователь' }, 400, token);
+  await call('/legal/sharing', share, 201, token);
   const page = await call(url, null, 200);
   assert.equal(page.stats, null);
   assert.deepEqual(page.progress.achievements, []);
   assert.deepEqual(page.progress.sources, []);
-  for (const s of [email, signer, inserted.id]) assert.ok(!JSON.stringify(page).includes(s));
-  await call('/legal/sharing', { ...hidden, version: 1, granted: false }, 201, token);
+  for (const s of [email, inserted.id]) assert.ok(!JSON.stringify(page).includes(s));
+  // Receipt IDs are returned as strings. The newest record must win across digit boundaries.
+  await db.pool.query(
+    `SELECT setval(pg_get_serial_sequence('legal_receipts','id'),
+      ('1' || repeat('0', length(max(id)::text)))::bigint, false) FROM legal_receipts`,
+  );
+  const revision = (await state()).visibilityRevision;
+  assert.ok(revision);
+  await call('/legal/sharing', closed, 201, token);
+  const stale = await call('/legal/sharing', { ...share, revision }, 409, token);
+  assert.equal(stale.message, 'VISIBILITY_CHANGED');
   await call(url, null, 404);
-  await call('/legal/sharing', { ...share, signer, stats: true }, 201, token);
+  await call(
+    '/legal/sharing',
+    { ...share, stats: true, revision: (await state()).visibilityRevision },
+    201,
+    token,
+  );
   assert.equal((await call(url, null, 200)).stats.votes, 0);
   const logs = await call('/admin/legal/receipts?key=publication', null, 200, admin);
   assert.equal(logs[0].options.stats, true);
   assert.equal(logs[1].granted, false);
-  assert.ok(!JSON.stringify(logs).includes(signer));
+  assert.ok(logs.every((entry) => !('signer' in entry)));
+  assert.equal(
+    (
+      await db.pool.query('SELECT 1 FROM legal_receipts WHERE user_id=$1 AND signer IS NOT NULL', [
+        inserted.id,
+      ])
+    ).rowCount,
+    0,
+  );
   await call('/legal/sharing', share, 201, token);
   assert.equal((await state()).visibility.stats, false);
-  await call('/legal/sharing', { ...share, stats: true }, 400, token);
-  await call('/legal/sharing', { ...hidden, granted: false, version: 1 }, 201, token);
-  await call('/legal/sharing', share, 400, token);
-  await call('/legal/sharing', { ...share, signer }, 201, token);
   await call('/legal/transfer', { granted: true, version: 1 }, 404, token);
   await call('/legal/check', { email: 'private', cookies: 'settings' }, 404, token);
   const score = await call('/progress', null, 200, token);
@@ -2423,23 +2543,34 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
   await call('/admin/legal/close', ticket, 201, admin);
   assert.ok((await queue())[0].closedAt);
   const original = info.documents.find((d) => d.key === 'publication');
-  const change = { key: original.key, base: 1, revision: 0, body: original.body + ' Дополнение.' };
+  const change = {
+    key: original.key,
+    base: original.version,
+    revision: 0,
+    body: original.body + ' Дополнение.',
+  };
   await call('/admin/legal/draft', change, 201, admin);
   await call('/admin/legal/draft', change, 409, admin);
   assert.equal(
     (await call('/legal', null, 200)).documents.find((d) => d.key === change.key).version,
-    1,
+    original.version,
   );
   await call(
     '/admin/legal/publish',
-    { key: change.key, base: 1, revision: 1, note: 'Изменились условия', repeat: true },
+    {
+      key: change.key,
+      base: original.version,
+      revision: 1,
+      note: 'Изменились условия',
+      repeat: true,
+    },
     201,
     admin,
   );
   assert.ok((await state()).expired.includes('publication'));
   await call(url, null, 404);
-  await call('/legal/sharing', { ...share, signer }, 409, token);
-  await call('/legal/sharing', { ...share, version: 2, signer }, 201, token);
+  await call('/legal/sharing', share, 409, token);
+  await call('/legal/sharing', { ...share, version: original.version + 1 }, 201, token);
   await call(url, null, 200);
   await call('/legal/delete', { confirm: 'УДАЛИТЬ', password: 'incorrect' }, 403, token);
   await call('/legal/delete', { confirm: 'УДАЛИТЬ', password }, 201, token);
@@ -2469,7 +2600,7 @@ test('old accounts require terms for saving progress, but keep private access an
   assert.equal((await api('/legal/state', null, 200, token, ip)).terms, false);
   const quiz = { mode: 'raid', answers: [0, 0, 0] };
   await api('/progress/quiz', quiz, 403, token, ip);
-  await api('/legal/terms', { version: 1 }, 201, token, ip);
+  await api('/legal/terms', { version: 2 }, 201, token, ip);
   await api('/progress/quiz', quiz, 200, token, ip);
   let cookie = '';
   const web = async (path, body, status) => {
@@ -2560,6 +2691,25 @@ test('019 migrates historical account and guest votes without changing side tota
   });
 });
 
+test('profile modes preserve archived texts and require the new agreement, not new settings', async () => {
+  const { rows } = await db.pool.query(
+    `SELECT key, version, required, body FROM legal_versions
+      WHERE key IN ('terms','publication','privacy') AND version<=2 ORDER BY key,version`,
+  );
+  for (const key of ['terms', 'privacy', 'publication']) {
+    const [original, next] = rows.filter((r) => r.key === key);
+    assert.equal(original.version, 1);
+    assert.equal(next.version, 2);
+    assert.equal(next.required, key === 'terms' ? 2 : 1);
+    assert.notEqual(next.body, original.body);
+    assert.ok(Buffer.byteLength(next.body) < 11000);
+    assert.doesNotMatch(
+      next.body,
+      /ФИО|требует отдельного разрешения|нужно отдельно настроить видимость/,
+    );
+  }
+});
+
 test('policy update is additive, repeatable and retains the previous edition', async () => {
   const { readFileSync } = require('node:fs');
   const sql = readFileSync(require.resolve('../migrations/020_guest_policy.sql'), 'utf8');
@@ -2568,17 +2718,17 @@ test('policy update is additive, repeatable and retains the previous edition', a
     await client.query('BEGIN');
     const custom = 'Согласие на перенос касается гостевого прогресса. Собственный текст редактора.';
     await client.query(
-      "INSERT INTO legal_versions(key,version,required,title,body,note) VALUES('privacy',2,1,'Правила',$1,'Изменения')",
+      "INSERT INTO legal_versions(key,version,required,title,body,note) VALUES('privacy',3,1,'Правила',$1,'Изменения')",
       [custom],
     );
     await client.query(sql);
     await client.query(sql);
     const { rows } = await client.query(
-      "SELECT body,version,required FROM legal_versions WHERE key='privacy' AND version>=2 ORDER BY version",
+      "SELECT body,version,required FROM legal_versions WHERE key='privacy' AND version>=3 ORDER BY version",
     );
     assert.deepEqual(rows, [
-      { body: custom, version: 2, required: 1 },
-      { body: 'Собственный текст редактора.', version: 3, required: 1 },
+      { body: custom, version: 3, required: 1 },
+      { body: 'Собственный текст редактора.', version: 4, required: 1 },
     ]);
   } finally {
     await client.query('ROLLBACK');

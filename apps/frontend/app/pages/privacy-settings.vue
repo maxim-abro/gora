@@ -8,9 +8,7 @@ const { api, ready, account, setAccount } = useSession()
 const { state, error, customize, save, refresh } = useLegal()
 const hidden = (): Visibility => ({ profile: false, ranking: false, badges: false, stats: false })
 const fields = ref(hidden())
-const signed = ref(false),
-  signer = ref(''),
-  terms = ref(false)
+const terms = ref(false)
 const busy = ref(false),
   result = ref(''),
   failure = ref(''),
@@ -19,28 +17,28 @@ const password = ref(''),
   confirm = ref(''),
   removing = ref(false)
 const controls = [
-  { id: 'profile', title: 'Публичный профиль', note: 'Никнейм, аватар, оформление, уровень и XP' },
-  { id: 'badges', title: 'Показывать достижения' },
-  { id: 'stats', title: 'Показывать статистику и рекорды' },
+  { id: 'profile', title: 'Публичный профиль', note: 'Никнейм, аватар, оформление, уровень и XP видны всем, включая гостей' },
+  { id: 'badges', title: 'Достижения' },
+  { id: 'stats', title: 'Статистика и рекорды', note: 'На странице игрока. Для рейтингов есть отдельная настройка.' },
   { id: 'ranking', title: 'Никнейм в рейтингах', note: 'Участие в топе XP и подпись к результатам Ф1 и памяти' },
 ] as const
 const changed = computed(() => controls.some(({ id }) => fields.value[id] !== state.value?.visibility[id]))
-const needsSignature = computed(() => controls.some(({ id }) => fields.value[id] && !state.value?.visibility[id]))
-const publishing = computed(() => fields.value.profile || fields.value.ranking)
-const visible = computed(() => state.value?.visibility.profile || state.value?.visibility.ranking)
+const pendingItems = computed(() =>
+  controls.filter(({ id }) => state.value?.pendingVisibility?.[id]).map(({ title }) => title.toLowerCase()),
+)
 watch(
   () =>
     [
       account.value?.id,
       state.value?.versions.terms,
       state.value?.versions.publication,
+      state.value?.visibilityRevision,
       state.value?.terms,
       JSON.stringify(state.value?.visibility),
     ].join('|'),
   () => {
     fields.value = { ...(state.value?.visibility ?? hidden()) }
-    signed.value = terms.value = false
-    signer.value = ''
+    terms.value = false
   },
   { immediate: true },
 )
@@ -52,16 +50,19 @@ watch(
   },
 )
 function toggle(id: keyof Visibility) {
-  fields.value[id] = !fields.value[id]
-  if (!fields.value.profile) fields.value.badges = fields.value.stats = false
-  signed.value = false
-  if (!needsSignature.value) signer.value = ''
+  if (id === 'profile') {
+    const saved = state.value?.visibility
+    if (fields.value.profile) fields.value = hidden()
+    else if (saved?.profile) fields.value = { ...saved }
+    else fields.value = { profile: true, ranking: true, badges: true, stats: true }
+  } else {
+    fields.value[id] = !fields.value[id]
+  }
   result.value = failure.value = ''
 }
 function cancelChanges() {
   fields.value = { ...(state.value?.visibility ?? hidden()) }
-  signer.value = result.value = failure.value = ''
-  signed.value = false
+  result.value = failure.value = ''
 }
 async function run(id: string, fn: () => Promise<unknown>, message: string) {
   if (busy.value) return
@@ -83,22 +84,18 @@ function accept() {
   void run('terms', () => save('terms', { version }), 'Соглашение принято.')
 }
 function share(hideAll = false) {
-  if (!state.value || (!hideAll && (!changed.value || (needsSignature.value && !signed.value)))) return
-  const granted = !hideAll && publishing.value
+  if (!state.value || (!hideAll && !changed.value)) return
+  const options = hideAll ? hidden() : fields.value
   const body = {
     version: state.value.versions.publication,
-    granted,
-    ...(granted ? fields.value : hidden()),
-    signer: granted && needsSignature.value ? signer.value.trim() : undefined,
+    revision: state.value.visibilityRevision,
+    granted: options.profile,
+    ...options,
   }
   void run(
     'sharing',
-    async () => {
-      await save('sharing', body)
-      signer.value = ''
-      signed.value = false
-    },
-    granted ? 'Настройки сохранены.' : 'Публикация отключена.',
+    () => save('sharing', body),
+    options.profile ? 'Настройки сохранены.' : 'Профиль закрыт.',
   )
 }
 function cancelRemoval() {
@@ -147,7 +144,12 @@ function remove() {
     <template v-else>
       <section v-if="!state.terms">
         <h2><ShieldCheck />Условия использования</h2>
-        <p>Чтобы сохранять новые результаты, прими условия GORA. Ранее выбранные настройки публикации снова вступят в силу.</p>
+        <p>Чтобы сохранять новые результаты, прими условия GORA.</p>
+        <p v-if="pendingItems.length">
+          После принятия соглашения вернутся прежние настройки видимости.
+          <span v-for="name in pendingItems" :key="name" class="block">· {{ name }}</span>
+        </p>
+        <p v-else>После принятия соглашения профиль останется закрытым.</p>
         <form @submit.prevent="accept">
           <label>
             <input type="checkbox" required v-model="terms" />
@@ -155,7 +157,9 @@ function remove() {
           </label>
           <button class="btn primary" :disabled="busy || !terms">Принять условия</button>
         </form>
-        <button class="btn secondary" :disabled="busy" @click="share(true)">Отозвать разрешение на публикацию</button>
+        <button v-if="pendingItems.length" class="btn secondary" :disabled="busy" @click="share(true)">
+          Оставить профиль закрытым
+        </button>
         <p v-if="section === 'terms' || section === 'sharing'" role="status">{{ failure || result }}</p>
       </section>
       <section v-else>
@@ -164,14 +168,17 @@ function remove() {
           <NuxtLink v-if="state.visibility.profile" class="inline-flex items-center gap-1" :to="playerPath(account.publicId)">Мой профиль <ArrowUpRight :size="16" /></NuxtLink>
         </div>
         <p v-if="state.expired.includes('publication')">
-          Условия публикации обновились. Чтобы открыть данные, подтверди выбор заново.
+          Условия показа обновились. Чтобы открыть профиль, выбери настройки заново.
+        </p>
+        <p v-else-if="!fields.profile && fields.ranking">
+          По прежним настройкам твой никнейм виден в рейтингах. Нажми «Закрыть профиль», чтобы скрыть его.
         </p>
         <form @submit.prevent="share()">
           <div class="switches">
             <button v-for="item in controls" :key="item.id"
               type="button" class="setting" role="switch" :aria-checked="fields[item.id]"
               :aria-label="item.title"
-              :disabled="busy || ((item.id === 'badges' || item.id === 'stats') && !fields.profile)"
+              :disabled="busy || (item.id !== 'profile' && !fields.profile)"
               @click="toggle(item.id)">
               <span>{{ item.title }}
                 <small v-if="'note' in item">{{ item.note }}</small>
@@ -179,26 +186,21 @@ function remove() {
               <span class="switch" aria-hidden="true"><span><Check v-if="fields[item.id]" :size="13" /></span></span>
             </button>
           </div>
-          <div v-if="needsSignature" class="permission">
-            <label class="stack">Фамилия, имя и отчество при наличии
-              <input v-model="signer" autocomplete="name" maxlength="150" required :disabled="busy" @input="signed = false" />
-            </label>
-            <p>ФИО и почта останутся скрытыми.</p>
-            <label>
-              <input type="checkbox" required v-model="signed" :disabled="busy" />
-              <span>Даю <NuxtLink to="/legal/publication" target="_blank">согласие на распространение</NuxtLink> выбранных данных на GORA.</span>
-            </label>
-          </div>
+          <p v-if="!fields.ranking">
+            В Ф1 и памяти видны только игровой номер, место и результат. В топе XP тебя нет.
+          </p>
           <div v-if="changed" class="actions">
-            <button class="btn primary" :disabled="busy || (needsSignature && !signed)">
-              {{ needsSignature ? 'Опубликовать' : 'Сохранить' }}
+            <button class="btn primary" :disabled="busy">
+              {{ fields.profile ? 'Сохранить' : 'Закрыть профиль' }}
             </button>
             <button class="btn secondary" type="button" :disabled="busy" @click="cancelChanges">Отмена</button>
           </div>
-          <p v-else-if="!fields.ranking">В Ф1 и памяти видны только игровой номер и результат. В топе XP тебя нет.</p>
         </form>
-        <button v-if="visible || state.expired.includes('publication')" class="text-link"
-          :disabled="busy" @click="share(true)">Скрыть всё и отозвать согласие</button>
+        <div class="actions">
+          <button v-if="!changed && (state.visibility.profile || state.visibility.ranking)"
+            class="btn secondary" :disabled="busy" @click="share(true)">Закрыть профиль</button>
+          <NuxtLink class="text-sm" to="/legal/publication">Что видят другие игроки</NuxtLink>
+        </div>
         <p v-if="section === 'sharing'" role="status">{{ failure || result }}</p>
       </section>
       <section>
@@ -360,12 +362,4 @@ input[type='checkbox'] {
 .setting:disabled .switch { opacity: .48; }
 .setting[aria-checked='true'] .switch { background: var(--color-accent); }
 .setting[aria-checked='true'] .switch span { transform: translateX(1.25rem); background: #172211; }
-.permission {
-  display: grid;
-  gap: .8rem;
-  padding: 1rem;
-  background: #0c1119;
-  border-radius: .8rem;
-}
-.text-link { justify-self: start; color: var(--color-muted); font-size: .9rem; text-decoration: underline; }
 </style>

@@ -48,7 +48,7 @@ const more = ref(false)
 const active = computed(() => overview.value?.documents.find((d) => d.key === key.value))
 const draft = computed(() => overview.value?.drafts.find((d) => d.key === key.value))
 const dirty = computed(() => body.value !== (draft.value?.body ?? active.value?.body ?? ''))
-const publishable = computed(() => draft.value && !dirty.value && body.value !== active.value?.body)
+const publishable = computed(() => draft.value && draft.value.base === active.value?.version && !dirty.value && body.value !== active.value?.body)
 const repeatable = computed(() => ['terms', 'publication', 'cookies'].includes(key.value))
 const open = computed(() => tickets.value.filter((t) => !t.closedAt).length)
 const subject = { privacy: 'Персональные данные', support: 'Другой вопрос', rights: 'Авторские права' }
@@ -188,6 +188,9 @@ function mark(id: string) {
               На сайте № {{ active.version }} от {{ moscowTime(active.publishedAt) }}
               <ElTag v-if="draft">Черновик {{ draft.revision }}</ElTag>
             </p>
+            <p v-if="draft && draft.base !== active.version">
+              Этот черновик основан на прежней редакции. Сверь изменения с сайтом и сохрани обновлённый текст.
+            </p>
             <p>
               Реквизиты берутся из настроек сервера. Пустая строка разделяет разделы. Заголовки начинаются с
               номера и точки.
@@ -220,12 +223,12 @@ function mark(id: string) {
           </details>
         </template>
       </ElTabPane>
-      <ElTabPane label="Журнал согласий" name="log">
+      <ElTabPane label="Журнал решений" name="log">
         <ElSelect
           v-model="filter"
           :disabled="busy"
           @change="run(() => receipts())"
-          aria-label="Тип согласия"
+          aria-label="Тип решения"
           placeholder="Все решения"
         >
           <ElOption label="Все решения" value="" />
@@ -249,7 +252,9 @@ function mark(id: string) {
             <p v-if="options(r)">{{ options(r) }}</p>
           </div>
           <ElTag :type="r.granted ? 'success' : 'info'">{{
-            r.granted ? 'Подтверждено' : 'Нет согласия'
+            r.key === 'publication'
+              ? r.granted ? 'Открыто' : 'Скрыто'
+              : r.granted ? 'Подтверждено' : 'Нет согласия'
           }}</ElTag>
         </div>
         <ElButton v-if="more" :loading="busy" @click="run(() => receipts(true))">Показать ещё</ElButton>
@@ -326,7 +331,7 @@ function mark(id: string) {
           >Запросить повторное подтверждение</ElCheckbox
         >
         <p v-if="repeat">
-          Предыдущее решение перестанет действовать. Функции, требующие этого согласия, будут приостановлены.
+          Предыдущее решение перестанет действовать. Связанные функции будут приостановлены до нового подтверждения.
         </p>
       </template>
       <p v-else>Для публикации сначала сохрани изменённый текст как черновик.</p>

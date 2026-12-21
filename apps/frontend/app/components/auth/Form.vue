@@ -124,7 +124,7 @@ async function submit() {
           <PasswordInput id="new" v-model="password" :label="newLabel" fresh />
           <PasswordInput id="repeat" v-model="repeat" label="Повтори пароль" fresh :match="password" />
         </template>
-        <slot name="legal" />
+        <slot name="legal" :pending="pending" />
         <button class="btn primary mt-1 w-full" :disabled="pending || disabled" type="submit">
           {{ submitTitle }}<LoaderCircle v-if="pending" class="animate-spin" :size="19"/><ArrowRight v-else :size="19"/>
         </button>

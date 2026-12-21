@@ -69,7 +69,7 @@ async function lock(c: PoolClient, s: Session, dto: Edit) {
     throw new ForbiddenException();
   const current = (
     await c.query(
-      `SELECT v.*,d.revision,d.body AS draft FROM legal_current v
+      `SELECT v.*,d.revision,d.base AS draft_base,d.body AS draft FROM legal_current v
     LEFT JOIN legal_drafts d USING(key) WHERE key=$1`,
       [dto.key],
     )
@@ -91,7 +91,8 @@ export class AdminLegalController {
           .rows,
         reviews: (
           await c.query(`SELECT r.key,r.reviewed_at AS at,coalesce(u.nickname,u.email) AS reviewer
-         FROM legal_reviews r LEFT JOIN users u ON u.id=r.reviewer`)
+         FROM legal_reviews r LEFT JOIN users u ON u.id=r.reviewer
+         WHERE r.key<>'documents' OR r.reviewed_at >= (SELECT max(published_at) FROM legal_current)`)
         ).rows,
         history: (
           await c.query(`SELECT v.key,v.title,v.body,v.version,v.required,v.published_at AS "publishedAt",
@@ -139,6 +140,7 @@ export class AdminLegalController {
   async publish(@Body() dto: Publication, @Current() s: Session) {
     return this.db.tx(async (c) => {
       const v = await lock(c, s, dto);
+      if (v.draft && v.draft_base !== v.version) stale();
       if (!v.draft || v.draft === v.body || dto.note.trim().length < 3)
         throw new BadRequestException();
       if (dto.repeat && !['terms', 'publication', 'cookies'].includes(dto.key))

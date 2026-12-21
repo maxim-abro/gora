@@ -29,6 +29,7 @@ export class NicknameDto {
 }
 export class RegisterDto extends EmailDto {
   @IsInt() @Min(1) termsVersion!: number;
+  @ValidateIf((_, value) => value !== undefined) @IsBoolean() publicProfile?: boolean;
   @ValidateIf((_, value) => value !== undefined) @IsString() @MaxLength(64) nickname?: string;
   @IsString() @Length(8, 128) password!: string;
 }

@@ -5,7 +5,7 @@ export const origin = 'https://gora.digital'
 export const sections = { tests: 'Тесты', games: 'Мини-игры', favorites: 'Избранное' }
 export const legalTitles = {
   terms:'Пользовательское соглашение',privacy:'Политика обработки персональных данных',
-  publication:'Согласие на распространение',cookies:'Политика cookies',rights:'Правообладателям',contacts:'Контакты',
+  publication:'Профиль и рейтинги',cookies:'Политика cookies',rights:'Правообладателям',contacts:'Контакты',
 }
 export const authPages = {
   'privacy-settings':'Приватность и данные',

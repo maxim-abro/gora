@@ -166,6 +166,9 @@ export type LegalState = {
   analytics: boolean | null
   terms: boolean
   visibility: Visibility
+  defaultPublicProfile?: boolean
+  visibilityRevision?: string
+  pendingVisibility?: Visibility
   expired: LegalKey[]
   configured: boolean
 }

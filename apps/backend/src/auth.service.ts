@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PoolClient } from 'pg';
-import { recordChoice, versionLock, requireTerms } from './legal';
+import { recordChoice, registerProfile, versionLock, requireTerms } from './legal';
 import { Db } from './db';
 import { Mailer, Purpose } from './mail';
 import {
@@ -96,6 +96,8 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       hash,
       nickname,
       terms: dto.termsVersion,
+      // Older clients never displayed the mode selector.
+      publicProfile: dto.publicProfile ?? false,
     }).catch(handleNicknameConflict);
   }
   async setNickname({ user, key }: Session, raw: string) {
@@ -133,7 +135,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   async requestMail(
     email: string,
     purpose: Purpose,
-    registration?: { hash: string; nickname: string | null; terms: number },
+    registration?: { hash: string; nickname: string | null; terms: number; publicProfile: boolean },
   ) {
     const token = newToken();
     const send = await this.db.tx(async (c) => {
@@ -170,6 +172,7 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       if (!issued.rowCount) return false;
       if (registration) {
         await recordChoice(c, user.id, 'terms', registration.terms, true);
+        await registerProfile(c, user.id, registration.publicProfile);
         await c.query(
           'UPDATE users SET password_hash=$2,nickname=$3,password_changed_at=now() WHERE id=$1',
           [user.id, registration.hash, registration.nickname],

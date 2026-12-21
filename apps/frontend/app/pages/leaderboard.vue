@@ -74,7 +74,7 @@ const mine = computed(() => legal.value?.visibility.profile?account.value?.publi
         </li>
       </ol>
     </div>
-    <p v-if="game === 'xp' && data?.top.length" class="mt-4 text-muted text-sm">В топе XP участвуют игроки, разрешившие публикацию. При равном XP игроки делят место. <NuxtLink to="/legal/publication" class="text-accent">Ограничения на распространение</NuxtLink></p>
+    <p v-if="game === 'xp' && data?.top.length" class="mt-4 text-muted text-sm">В топе XP участвуют игроки, у которых включён показ в рейтингах. При равном XP игроки делят место. <NuxtLink to="/legal/publication" class="text-accent">Как работает рейтинг</NuxtLink></p>
     <div class="links">
       <NuxtLink v-if="mine" :to="playerPath(mine)">Мой публичный профиль <ArrowUpRight :size="17" /></NuxtLink>
       <NuxtLink v-else-if="account" to="/privacy-settings">Настроить видимость</NuxtLink>

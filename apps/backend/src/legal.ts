@@ -68,14 +68,25 @@ export async function recordChoice(
   version: number,
   grant: boolean,
   options?: Visibility,
-  signer?: string,
 ) {
   await versionLock(c, key, version);
+  if (key === 'publication' && grant) await requireTerms(c, user);
   await c.query(
-    `INSERT INTO legal_receipts(user_id,key,version,granted,options,signer) VALUES($1,$2,$3,$4,$5,$6)`,
-    [user, key, version, grant, options, signer],
+    `INSERT INTO legal_receipts(user_id,key,version,granted,options) VALUES($1,$2,$3,$4,$5)`,
+    [user, key, version, grant, options],
   );
   await c.query("SELECT pg_notify('gora_inbox_changed',$1::text)", [user]);
+}
+// Called only for a newly issued signup link, under the terms version lock.
+// Resending a link and renewing the agreement never change visibility.
+export async function registerProfile(c: PoolClient, user: string, open: boolean) {
+  const { rows } = await c.query("SELECT version FROM legal_current WHERE key='publication'");
+  await recordChoice(c, user, 'publication', rows[0].version, open, {
+    profile: open,
+    ranking: open,
+    badges: open,
+    stats: open,
+  });
 }
 export async function hasGrant(db: Db, user: string, key: LegalKey) {
   return !!(
@@ -101,7 +112,7 @@ export async function analyticsAllowed(db: Db, token?: string) {
 }
 export async function status(db: Db, user?: string, token?: string): Promise<LegalState> {
   const { rows } = await db.query(
-    `SELECT d.key,d.version,r.options,r.granted,
+    `SELECT d.key,d.version,r.id::text AS revision,r.options,r.granted,
       r.version>=d.required AND (d.key<>'cookies' OR r.created_at>now()-interval '180 days') AS current
     FROM legal_current d LEFT JOIN LATERAL (
      SELECT * FROM legal_receipts l WHERE l.key=d.key AND (l.user_id=$1 OR l.browser=$2)
@@ -111,7 +122,7 @@ export async function status(db: Db, user?: string, token?: string): Promise<Leg
   );
   const active = (key: LegalKey) => rows.find((r) => r.key === key && r.current);
   const terms = !!active('terms')?.granted;
-  const sharing = terms && active('publication');
+  const sharing = active('publication');
   const {
     rows: [info],
   } = await db.query('SELECT EXISTS(SELECT FROM legal_operator) AS configured');
@@ -120,9 +131,13 @@ export async function status(db: Db, user?: string, token?: string): Promise<Leg
     versions: Object.fromEntries(rows.map((r) => [r.key, r.version])),
     terms,
     analytics: active('cookies')?.granted ?? null,
-    visibility: sharing?.granted
-      ? sharing.options
-      : { profile: false, ranking: false, badges: false, stats: false },
+    defaultPublicProfile: true,
+    ...(user && { visibilityRevision: rows.find((r) => r.key === 'publication')?.revision ?? '0' }),
+    ...(!terms && sharing?.granted && { pendingVisibility: sharing.options }),
+    visibility:
+      terms && sharing?.granted
+        ? sharing.options
+        : { profile: false, ranking: false, badges: false, stats: false },
     expired: rows.filter((r) => !r.current && r.granted).map((r) => r.key),
   };
 }
