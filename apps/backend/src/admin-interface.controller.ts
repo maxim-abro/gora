@@ -4,6 +4,7 @@ import {
   ConflictException,
   Controller,
   Get,
+  HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
@@ -25,12 +26,14 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import type { InterfaceList, InterfaceRound } from '@gora/shared';
+import type { InterfaceHints, InterfaceList, InterfaceRound } from '@gora/shared';
 import type { PoolClient } from 'pg';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
 import { picture } from './interface.controller';
+import { AiService } from './ai.service';
+import { type HintGame, hintTask, parseHints } from './interface-hints';
 
 class RoundQuery {
   @IsIn(['all', 'published', 'draft']) state: 'all' | 'published' | 'draft' = 'all';
@@ -41,8 +44,10 @@ class Upload {
   @IsInt() @Min(0) @Max(23) part!: number;
   @IsBase64() @MaxLength(10924) data!: string;
 }
-class Fields {
+class SelectedGame {
   @IsInt() @Min(1) @Max(2147483647) gameId!: number;
+}
+class Fields extends SelectedGame {
   @IsBoolean() published!: boolean;
   @IsString() @MaxLength(320) note!: string;
   @ValidateIf((_, v) => v !== undefined) @IsString() @MaxLength(220) hint?: string;
@@ -105,7 +110,25 @@ async function imageFor(c: PoolClient, owner: string, d: Fields) {
 @Controller('admin/interface')
 @AccessLevel('admin')
 export class AdminInterfaceController {
-  constructor(private readonly db: Db) {}
+  constructor(
+    private readonly db: Db,
+    private readonly ai: AiService,
+  ) {}
+
+  @Post('hints')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 6 } })
+  async hints(@Current() s: Session, @Body() dto: SelectedGame): Promise<InterfaceHints> {
+    const {
+      rows: [game],
+    } = await this.db.pool.query<HintGame>(
+      `SELECT title, title_ru AS "titleRu", release_year AS year, aliases
+       FROM game_catalog WHERE id=$1 AND visible`,
+      [dto.gameId],
+    );
+    if (!game) throw new BadRequestException('UNKNOWN_GAME');
+    return parseHints(await this.ai.generateJson(s.user.id, hintTask(game)), game);
+  }
 
   @Get()
   async list(@Query() q: RoundQuery): Promise<InterfaceList> {

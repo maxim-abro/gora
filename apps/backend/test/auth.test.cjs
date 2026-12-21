@@ -3114,3 +3114,45 @@ test('an empty hint falls back to release year and never includes the title', as
     await db.pool.query('UPDATE interface_rounds SET hint=$2 WHERE id=$1', [row.id, first.hint]);
   }
 });
+
+test('only admins generate interface hints for a visible catalog game, without changing the round', async (t) => {
+  const { AiService } = require('../dist/ai.service');
+  const admin = await hudAdmin('hint-admin', '192.0.2.162');
+  const user = await playerForProgress('hint-player@example.org', '192.0.2.163');
+  const path = '/admin/interface/hints';
+  const hints = {
+    easy: 'Завод должен пережить волны противников.',
+    medium: 'Направляй руду по конвейерам в ядро.',
+    hard: 'Графит можно получать в многократном прессе.',
+  };
+  const ai = t.mock.method(app.get(AiService), 'generateJson', async () => hints);
+  const snapshot = async () =>
+    (
+      await db.pool.query(
+        `SELECT r.game_id AS id, r.hint, r.revision, g.title, g.title_ru AS "titleRu", g.release_year AS year
+       FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id WHERE g.title='Mindustry'`,
+      )
+    ).rows[0];
+  const initial = await snapshot();
+  const { id, title, titleRu, year } = initial;
+  const input = { gameId: id };
+  await api(path, input, 401);
+  await api(path, input, 403, user.accessToken);
+  await api(path, { ...input, prompt: 'custom' }, 400, admin);
+  await api(path, { gameId: 2147483647 }, 400, admin);
+  const hidden = await db.pool.query(
+    "INSERT INTO game_catalog(title,visible) VALUES('Hidden hint fixture',false) RETURNING id",
+  );
+  await api(path, { gameId: hidden.rows[0].id }, 400, admin);
+  assert.equal(ai.mock.callCount(), 0);
+
+  const request = (status) => api(path, input, status, admin, '192.0.2.164');
+  assert.deepEqual(await request(200), hints);
+  assert.deepEqual(ai.mock.calls[0].arguments[1].input, { title, titleRu, year });
+  ai.mock.mockImplementationOnce(async () => ({ ...hints, hard: 'Ответ — Mindustry' }));
+  assert.equal((await request(502)).message, 'AI_INVALID_RESPONSE');
+  for (let i = 0; i < 4; i++) await request(200);
+  await request(429);
+  assert.equal(ai.mock.callCount(), 6);
+  assert.deepEqual(await snapshot(), initial);
+});

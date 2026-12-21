@@ -229,6 +229,8 @@ export interface AdminTaskList {
   limit: number
 }
 
+export type InterfaceHints = Record<'easy' | 'medium' | 'hard', string>
+
 export interface InterfaceRound {
   id: string
   game: GameSuggestion

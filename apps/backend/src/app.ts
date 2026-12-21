@@ -24,6 +24,7 @@ import { MemoryController } from './memory.controller';
 import { TasksController } from './tasks.controller';
 import { InterfaceController } from './interface.controller';
 import { AdminInterfaceController } from './admin-interface.controller';
+import { AiService } from './ai.service';
 import { MemoryService } from './memory.service';
 import { ReactionService } from './reaction.service';
 import { ReactionController } from './reaction.controller';
@@ -85,6 +86,7 @@ class HealthController {
   ],
   providers: [
     Db,
+    AiService,
     NotificationSocket,
     AuthService,
     ChoicesService,

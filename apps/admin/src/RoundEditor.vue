@@ -7,6 +7,7 @@ import { ApiError, errorText } from '@gora/web/client'
 import GameAutocomplete from '@gora/web/GameAutocomplete.vue'
 import { api } from './session'
 import FragmentPicker from './FragmentPicker.vue'
+import HintEditor from './HintEditor.vue'
 
 const { round } = defineProps<{ round?: InterfaceRound }>()
 const emit = defineEmits<{ close: []; saved: [published: boolean] }>()
@@ -81,10 +82,7 @@ async function save() {
         <p v-if="round?.needsScreenshot && !ready" class="hint">В этом черновике была схема. Загрузи скриншот и проверь пояснение перед публикацией.</p>
         <FragmentPicker ref="picker" :disabled="saving" :original="preview" @ready="ready = $event" />
       </div>
-      <label>Подсказка до ответа
-        <ElInput v-model="hint" :disabled="saving" type="textarea" :rows="2" maxlength="220" show-word-limit placeholder="Дай зацепку, не называя игру" />
-        <small>Если оставить пустым, покажем год выпуска или длину названия.</small>
-      </label>
+      <HintEditor :key="selected?.id" v-model="hint" :game-id="selected?.id" :disabled="saving" />
       <label>Пояснение после ответа
         <ElInput v-model="note" :disabled="saving" type="textarea" :rows="3" maxlength="320" show-word-limit placeholder="Какие детали выдают игру? Можно оставить пустым." />
       </label>
@@ -106,7 +104,6 @@ async function save() {
 </template>
 
 <style scoped>
-label small { display: block; color: var(--muted); font-weight: 450; margin-top: 6px; line-height: 1.4 }
 .hint { font-size: 13px; color: #ffd385; margin-bottom: 12px; line-height: 1.5 }
 .editor { display: grid; grid-template-columns: minmax(0,1fr); gap: 22px; font-size: 14px; color: #eef4fa }
 .line, a { display: flex; align-items: center; justify-content: space-between; gap: 10px }
