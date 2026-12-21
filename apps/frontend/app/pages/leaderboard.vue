@@ -6,6 +6,13 @@ import { useSession } from '~/account'
 import { playerName, playerPath, type XpBoard } from '~/players'
 
 const { account } = useSession()
+const route = useRoute()
+const categories = [
+  { id: 'xp', title: 'Опыт', path: '/leaderboard' },
+  { id: 'start', title: 'Формула-1', path: '/leaderboard?game=start' },
+  { id: 'memory', title: 'Память', path: '/leaderboard?game=memory' },
+] as const
+const game = computed(() => categories.find(item => item.id === route.query.game)?.id ?? 'xp')
 const { data, error, status, refresh } = await useFetch<XpBoard>('/progress/leaderboard', {
   baseURL: useRuntimeConfig().public.apiOrigin,
   credentials: 'omit', retry: 0, timeout: 6000,
@@ -19,14 +26,19 @@ const mine = computed(() => legal.value?.visibility.profile?account.value?.publi
     <div class="ranking-header">
       <div>
         <h1 id="ranking-title" class="page-title"><Trophy />Рейтинг игроков</h1>
-        <p>Топ-10 по опыту за всё время. При равном XP игроки делят место.</p>
+        <p>Лучшие результаты за всё время. Смотреть можно без регистрации.</p>
       </div>
-      <button class="icon-btn" title="Обновить рейтинг" aria-label="Обновить рейтинг"
+      <button v-if="game === 'xp'" class="icon-btn" title="Обновить рейтинг" aria-label="Обновить рейтинг"
         :disabled="status === 'pending'" @click="refresh()">
         <RefreshCw :size="19" :class="{ 'animate-spin': status === 'pending' }" />
       </button>
     </div>
-    <div v-if="error" class="placeholder" role="alert">
+    <nav class="boards" aria-label="Выбери рейтинг">
+      <NuxtLink v-for="item in categories" :key="item.id" :to="item.path"
+        :aria-current-value="game === item.id ? 'page' : 'false'">{{ item.title }}</NuxtLink>
+    </nav>
+    <PublicGameBoard v-if="game !== 'xp'" :key="game" :game="game" />
+    <div v-else-if="error" class="placeholder" role="alert">
       Рейтинг временно недоступен.
       <button class="btn secondary" @click="refresh()">Повторить</button>
     </div>
@@ -34,7 +46,7 @@ const mine = computed(() => legal.value?.visibility.profile?account.value?.publi
     <div v-else-if="!data.top.length" class="placeholder">
       <Trophy :size="36" class="text-accent" />
       <h2>Первое место пока свободно</h2>
-      <p>Сыграй в мини-игру или пройди тест, чтобы получить XP.</p>
+      <p>Здесь появятся игроки, которые заработали XP и открыли свой результат.</p>
       <NuxtLink class="btn primary" to="/games">Выбрать игру</NuxtLink>
     </div>
     <div v-else class="table-wrap">
@@ -62,7 +74,7 @@ const mine = computed(() => legal.value?.visibility.profile?account.value?.publi
         </li>
       </ol>
     </div>
-    <p class="mt-4 text-muted text-sm">В топе XP участвуют игроки, разрешившие публикацию. <NuxtLink to="/legal/publication" class="text-accent">Ограничения на распространение</NuxtLink></p>
+    <p v-if="game === 'xp' && data?.top.length" class="mt-4 text-muted text-sm">В топе XP участвуют игроки, разрешившие публикацию. При равном XP игроки делят место. <NuxtLink to="/legal/publication" class="text-accent">Ограничения на распространение</NuxtLink></p>
     <div class="links">
       <NuxtLink v-if="mine" :to="playerPath(mine)">Мой публичный профиль <ArrowUpRight :size="17" /></NuxtLink>
       <NuxtLink v-else-if="account" to="/privacy-settings">Настроить видимость</NuxtLink>
@@ -74,6 +86,9 @@ const mine = computed(() => legal.value?.visibility.profile?account.value?.publi
 
 <style scoped>
 .ranking { max-width: 65rem; font-variant-numeric: tabular-nums; }
+.boards { display: flex; gap: .3rem; padding: .3rem; width: fit-content; max-width: 100%; margin-bottom: 1.25rem; border-radius: 1rem; background: #151a22; }
+.boards a { font-size: clamp(.8rem, 3vw, .93rem); padding: .65rem clamp(.58rem, 2.5vw, 1.3rem); color: #b7c1ce; border-radius: .72rem; font-weight: 650; }
+.boards a[aria-current="page"] { color: #101706; background: var(--color-accent); }
 .ranking-header { display: flex; align-items: center; justify-content: space-between; gap: .7rem; margin-bottom: 2rem; }
 .ranking-header p, .placeholder p { color: #acb4c1; margin-top: .6rem; font-size: .94rem; line-height: 1.6; }
 .ranking-header button { border: 1px solid #ffffff25; background: var(--color-panel); }

@@ -42,7 +42,8 @@ export async function seedLegal(c: PoolClient) {
 }
 export async function catalog(db: Db): Promise<LegalCatalog> {
   const { rows } = await db.query(
-    'SELECT key,title,body,version,required,published_at AS "publishedAt",note FROM legal_current ORDER BY key',
+    'SELECT key,title,body,version,required,published_at AS "publishedAt",note FROM legal_current WHERE key=ANY($1::text[]) ORDER BY key',
+    [keys],
   );
   return {
     documents: rows,
@@ -105,23 +106,19 @@ export async function status(db: Db, user?: string, token?: string): Promise<Leg
     FROM legal_current d LEFT JOIN LATERAL (
      SELECT * FROM legal_receipts l WHERE l.key=d.key AND (l.user_id=$1 OR l.browser=$2)
      ORDER BY id DESC LIMIT 1
-    ) r ON true`,
-    [user, token && digest(token)],
+    ) r ON true WHERE d.key=ANY($3::text[])`,
+    [user, token && digest(token), keys],
   );
   const active = (key: LegalKey) => rows.find((r) => r.key === key && r.current);
   const terms = !!active('terms')?.granted;
   const sharing = terms && active('publication');
   const {
     rows: [info],
-  } = await db.query(
-    'SELECT EXISTS(SELECT FROM legal_operator) AS configured, EXISTS(SELECT FROM privacy_checks WHERE user_id=$1) AS checked',
-    [user],
-  );
+  } = await db.query('SELECT EXISTS(SELECT FROM legal_operator) AS configured');
   return {
     ...info,
     versions: Object.fromEntries(rows.map((r) => [r.key, r.version])),
     terms,
-    transfer: terms && !!active('consent')?.granted,
     analytics: active('cookies')?.granted ?? null,
     visibility: sharing?.granted
       ? sharing.options

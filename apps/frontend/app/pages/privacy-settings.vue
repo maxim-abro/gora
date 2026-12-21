@@ -1,17 +1,16 @@
 <script setup lang="ts">
 import type { Visibility } from '@gora/shared'
-import { ShieldCheck, Eye, ArrowLeft, Trash2, Cookie, Gamepad2 } from '@lucide/vue'
+import { ShieldCheck, Eye, ArrowLeft, ArrowUpRight, Trash2, Cookie, Check } from '@lucide/vue'
 import { useSession, errorText } from '~/account'
 import { playerPath } from '~/players'
 
-const { api, ready, account, setAccount, syncProgress } = useSession()
+const { api, ready, account, setAccount } = useSession()
 const { state, error, customize, save, refresh } = useLegal()
 const hidden = (): Visibility => ({ profile: false, ranking: false, badges: false, stats: false })
 const fields = ref(hidden())
 const signed = ref(false),
   signer = ref(''),
-  terms = ref(false),
-  transfer = ref(false)
+  terms = ref(false)
 const busy = ref(false),
   result = ref(''),
   failure = ref(''),
@@ -19,8 +18,14 @@ const busy = ref(false),
 const password = ref(''),
   confirm = ref(''),
   removing = ref(false)
-const emailAnswer = ref(''),
-  cookieAnswer = ref('')
+const controls = [
+  { id: 'profile', title: 'Публичный профиль', note: 'Никнейм, аватар, оформление, уровень и XP' },
+  { id: 'badges', title: 'Показывать достижения' },
+  { id: 'stats', title: 'Показывать статистику и рекорды' },
+  { id: 'ranking', title: 'Никнейм в рейтингах', note: 'Участие в топе XP и подпись к результатам Ф1 и памяти' },
+] as const
+const changed = computed(() => controls.some(({ id }) => fields.value[id] !== state.value?.visibility[id]))
+const needsSignature = computed(() => controls.some(({ id }) => fields.value[id] && !state.value?.visibility[id]))
 const publishing = computed(() => fields.value.profile || fields.value.ranking)
 const visible = computed(() => state.value?.visibility.profile || state.value?.visibility.ranking)
 watch(
@@ -28,15 +33,13 @@ watch(
     [
       account.value?.id,
       state.value?.versions.terms,
-      state.value?.versions.consent,
       state.value?.versions.publication,
       state.value?.terms,
-      state.value?.transfer,
       JSON.stringify(state.value?.visibility),
     ].join('|'),
   () => {
     fields.value = { ...(state.value?.visibility ?? hidden()) }
-    signed.value = terms.value = transfer.value = false
+    signed.value = terms.value = false
     signer.value = ''
   },
   { immediate: true },
@@ -48,14 +51,18 @@ watch(
     removing.value = false
   },
 )
-watch(
-  fields,
-  () => {
-    if (!fields.value.profile) fields.value.badges = fields.value.stats = false
-    signed.value = false
-  },
-  { deep: true },
-)
+function toggle(id: keyof Visibility) {
+  fields.value[id] = !fields.value[id]
+  if (!fields.value.profile) fields.value.badges = fields.value.stats = false
+  signed.value = false
+  if (!needsSignature.value) signer.value = ''
+  result.value = failure.value = ''
+}
+function cancelChanges() {
+  fields.value = { ...(state.value?.visibility ?? hidden()) }
+  signer.value = result.value = failure.value = ''
+  signed.value = false
+}
 async function run(id: string, fn: () => Promise<unknown>, message: string) {
   if (busy.value) return
   busy.value = true
@@ -75,22 +82,14 @@ function accept() {
   const version = state.value.versions.terms
   void run('terms', () => save('terms', { version }), 'Соглашение принято.')
 }
-function move(granted: boolean) {
-  if (!state.value || (granted && !transfer.value)) return
-  const version = state.value.versions.consent
-  void run(
-    'transfer',
-    () => save('transfer', { version, granted }),
-    granted ? 'Перенос разрешён.' : 'Перенос отключён.',
-  )
-}
-function share(revoke = false) {
-  if (!state.value || (!revoke && (!publishing.value || !signed.value))) return
+function share(hideAll = false) {
+  if (!state.value || (!hideAll && (!changed.value || (needsSignature.value && !signed.value)))) return
+  const granted = !hideAll && publishing.value
   const body = {
     version: state.value.versions.publication,
-    granted: !revoke,
-    ...(revoke ? hidden() : fields.value),
-    signer: revoke ? undefined : signer.value.trim(),
+    granted,
+    ...(granted ? fields.value : hidden()),
+    signer: granted && needsSignature.value ? signer.value.trim() : undefined,
   }
   void run(
     'sharing',
@@ -99,22 +98,7 @@ function share(revoke = false) {
       signer.value = ''
       signed.value = false
     },
-    revoke ? 'Публикация отключена.' : 'Выбранные данные опубликованы.',
-  )
-}
-function check() {
-  if (emailAnswer.value !== 'private' || cookieAnswer.value !== 'settings') {
-    section.value = 'check'
-    failure.value = 'Проверь ответы. Подсказки есть в разделах о видимости и cookies.'
-    return
-  }
-  void run(
-    'check',
-    async () => {
-      await save('check', { email: emailAnswer.value, cookies: cookieAnswer.value })
-      await syncProgress()
-    },
-    'Оба ответа верны!',
+    granted ? 'Настройки сохранены.' : 'Публикация отключена.',
   )
 }
 function cancelRemoval() {
@@ -130,9 +114,10 @@ function remove() {
       const id = account.value?.publicId
       setAccount(null)
       try {
-        for (const key of ['gora.choices.browser.v1', 'gora.choices.completed.v1', 'gora.duel.v1.' + id])
+        for (const key of ['gora.choices.browser.v1', 'gora.choices.completed.v1', 'gora.choices.completed.v2.' + id, 'gora.duel.v1.' + id])
           localStorage.removeItem(key)
         sessionStorage.removeItem('gora.choices.v2')
+        sessionStorage.removeItem('gora.choices.v3.' + id)
       } catch {
         /* storage blocked */
       }
@@ -160,150 +145,65 @@ function remove() {
       <NuxtLink to="/change-password">Смени временный пароль</NuxtLink> для доступа к настройкам.
     </p>
     <template v-else>
-      <section>
+      <section v-if="!state.terms">
         <h2><ShieldCheck />Условия использования</h2>
-        <p>
-          <NuxtLink to="/legal/terms" target="_blank"
-            >Пользовательское соглашение № {{ state.versions.terms }}</NuxtLink
-          >
-          · <NuxtLink target="_blank" to="/legal/privacy">Политика обработки данных</NuxtLink>
-        </p>
-        <p v-if="state.terms">
-          Условия приняты. Аккаунт можно использовать с закрытым профилем и без аналитики.
-        </p>
-        <form v-else @submit.prevent="accept">
-          <p>
-            Для сохранения прогресса требуется принять условия. Действующие разрешения на перенос и публикацию
-            возобновятся после принятия. Их можно отозвать ниже в любой момент.
-          </p>
-          <label
-            ><input type="checkbox" required v-model="terms" />Принимаю пользовательское соглашение</label
-          >
+        <p>Чтобы сохранять новые результаты, прими условия GORA. Ранее выбранные настройки публикации снова вступят в силу.</p>
+        <form @submit.prevent="accept">
+          <label>
+            <input type="checkbox" required v-model="terms" />
+            <span>Принимаю <NuxtLink to="/legal/terms" target="_blank">пользовательское соглашение</NuxtLink></span>
+          </label>
           <button class="btn primary" :disabled="busy || !terms">Принять условия</button>
         </form>
-        <p v-if="section === 'terms'" role="status">{{ failure || result }}</p>
+        <button class="btn secondary" :disabled="busy" @click="share(true)">Отозвать разрешение на публикацию</button>
+        <p v-if="section === 'terms' || section === 'sharing'" role="status">{{ failure || result }}</p>
       </section>
-      <section>
-        <h2><Eye />Видимость профиля</h2>
-        <p>
-          {{ visible ? 'Открыто для других игроков' : 'Данные закрыты'
-          }}<template v-if="state.visibility.profile">
-            · <NuxtLink :to="playerPath(account.publicId)">Посмотреть профиль ↗</NuxtLink></template
-          >
-        </p>
+      <section v-else>
+        <div class="visibility-head">
+          <h2><Eye />Видимость</h2>
+          <NuxtLink v-if="state.visibility.profile" class="inline-flex items-center gap-1" :to="playerPath(account.publicId)">Мой профиль <ArrowUpRight :size="16" /></NuxtLink>
+        </div>
         <p v-if="state.expired.includes('publication')">
-          Условия публикации обновились. Чтобы снова открыть данные, выбери их и дай новое согласие.
+          Условия публикации обновились. Чтобы открыть данные, подтверди выбор заново.
         </p>
-        <form v-if="state.terms" @submit.prevent="share()">
-          <label
-            ><input v-model="fields.profile" type="checkbox" />Публичный профиль с никнеймом, идентификатором,
-            оформлением, аватаркой, XP и уровнем</label
-          >
-          <div class="pl-7 grid gap-3" v-if="fields.profile">
-            <label><input type="checkbox" v-model="fields.badges" />Достижения</label>
-            <label><input type="checkbox" v-model="fields.stats" />Игровая статистика и рекорды</label>
+        <form @submit.prevent="share()">
+          <div class="switches">
+            <button v-for="item in controls" :key="item.id"
+              type="button" class="setting" role="switch" :aria-checked="fields[item.id]"
+              :aria-label="item.title"
+              :disabled="busy || ((item.id === 'badges' || item.id === 'stats') && !fields.profile)"
+              @click="toggle(item.id)">
+              <span>{{ item.title }}
+                <small v-if="'note' in item">{{ item.note }}</small>
+              </span>
+              <span class="switch" aria-hidden="true"><span><Check v-if="fields[item.id]" :size="13" /></span></span>
+            </button>
           </div>
-          <label
-            ><input type="checkbox" v-model="fields.ranking" />Никнейм и результат в рейтингах XP, Ф1 и
-            памяти</label
-          >
-          <p>
-            Без разрешения в рейтингах Ф1 и памяти виден только игровой номер и результат. В общем топе XP
-            закрытые участники не отображаются.
-          </p>
-          <template v-if="publishing">
-            <label class="stack"
-              >Фамилия, имя и отчество при наличии<input
-                v-model="signer"
-                autocomplete="name"
-                maxlength="150"
-                required
-            /></label>
-            <p>ФИО и почта {{ account.email }} нужны только для оформления согласия и останутся скрытыми.</p>
-            <label
-              ><input type="checkbox" required v-model="signed" /><span
-                >Даю
-                <NuxtLink to="/legal/publication" target="_blank"
-                  >согласие на распространение № {{ state.versions.publication }}</NuxtLink
-                >
-                выбранных выше данных на GORA с запретом дальнейшего распространения.</span
-              ></label
-            >
-            <button class="btn primary" :disabled="busy || !signed">Опубликовать выбранное</button>
-          </template>
+          <div v-if="needsSignature" class="permission">
+            <label class="stack">Фамилия, имя и отчество при наличии
+              <input v-model="signer" autocomplete="name" maxlength="150" required :disabled="busy" @input="signed = false" />
+            </label>
+            <p>ФИО и почта останутся скрытыми.</p>
+            <label>
+              <input type="checkbox" required v-model="signed" :disabled="busy" />
+              <span>Даю <NuxtLink to="/legal/publication" target="_blank">согласие на распространение</NuxtLink> выбранных данных на GORA.</span>
+            </label>
+          </div>
+          <div v-if="changed" class="actions">
+            <button class="btn primary" :disabled="busy || (needsSignature && !signed)">
+              {{ needsSignature ? 'Опубликовать' : 'Сохранить' }}
+            </button>
+            <button class="btn secondary" type="button" :disabled="busy" @click="cancelChanges">Отмена</button>
+          </div>
+          <p v-else-if="!fields.ranking">В Ф1 и памяти видны только игровой номер и результат. В топе XP тебя нет.</p>
         </form>
-        <button
-          v-if="visible || !state.terms || state.expired.includes('publication')"
-          class="btn secondary"
-          :disabled="busy"
-          @click="share(true)"
-        >
-          Отозвать согласие и скрыть всё
-        </button>
+        <button v-if="visible || state.expired.includes('publication')" class="text-link"
+          :disabled="busy" @click="share(true)">Скрыть всё и отозвать согласие</button>
         <p v-if="section === 'sharing'" role="status">{{ failure || result }}</p>
       </section>
       <section>
-        <h2><Gamepad2 />Гостевой прогресс</h2>
-        <p>
-          При входе и игре можно переносить в аккаунт гостевые результаты Ф1, памяти и участие в голосованиях.
-          На общем устройстве сюда могут попасть и чужие игры. Отзыв остановит будущий перенос.
-        </p>
-        <p v-if="state.expired.includes('consent')">Для возобновления переноса требуется новое согласие.</p>
-        <button
-          v-if="state.transfer || !state.terms"
-          class="btn secondary"
-          :disabled="busy"
-          @click="move(false)"
-        >
-          Отозвать согласие на перенос
-        </button>
-        <template v-else>
-          <label
-            ><input type="checkbox" v-model="transfer" /><span
-              >Даю
-              <NuxtLink target="_blank" to="/legal/consent"
-                >согласие на обработку данных № {{ state.versions.consent }}</NuxtLink
-              >
-              для переноса прогресса</span
-            ></label
-          >
-          <button class="btn secondary" :disabled="busy || !transfer" @click="move(true)">
-            Разрешить перенос
-          </button>
-        </template>
-        <p v-if="section === 'transfer'" role="status">{{ failure || result }}</p>
-      </section>
-      <section v-if="state.terms">
-        <h2>Проверка знаний о приватности</h2>
-        <p v-if="state.checked">
-          Пройдено · 5 XP за тест и достижение «Цифровая гигиена» за оба верных ответа.
-        </p>
-        <form v-else @submit.prevent="check">
-          <p>
-            Первое прохождение даёт 5 XP и 1 гем, достижение «Цифровая гигиена» добавляет 15 XP. Настройки на
-            награды не влияют.
-          </p>
-          <label class="stack"
-            >Увидят ли игроки почту в открытом профиле?<select v-model="emailAnswer" required>
-              <option disabled value="">Выбери ответ</option>
-              <option value="yes">Да</option>
-              <option value="private">Нет</option>
-            </select></label
-          >
-          <label class="stack"
-            >Где отключается аналитика?<select v-model="cookieAnswer" required>
-              <option disabled value="">Выбери ответ</option>
-              <option value="settings">В настройках cookies</option>
-              <option value="logout">Только при выходе</option>
-            </select></label
-          >
-          <button class="btn secondary" :disabled="busy">Проверить ответы</button>
-        </form>
-        <p v-if="section === 'check'" role="status">{{ failure || result }}</p>
-      </section>
-      <section>
         <h2><Trash2 />Удаление аккаунта</h2>
-        <p>
+        <p v-if="removing">
           Все сеансы завершатся. Профиль, результаты аккаунта, гемы и инвентарь будут удалены без возможности
           восстановления. Опубликованные вопросы без авторства и общие итоги голосований останутся. Для
           обращений и резервных копий действуют отдельные сроки.
@@ -335,8 +235,12 @@ function remove() {
         входа.
       </p>
       <button class="btn secondary" @click="customize = true">Настройки cookies</button>
-      <NuxtLink to="/legal/contacts">Запросить копию данных или написать оператору →</NuxtLink>
     </section>
+    <div class="actions links">
+      <NuxtLink to="/legal/privacy">Политика обработки данных</NuxtLink>
+      <NuxtLink to="/legal/terms">Соглашение</NuxtLink>
+      <NuxtLink to="/legal/contacts">Связаться с владельцем</NuxtLink>
+    </div>
   </article>
 </template>
 
@@ -398,8 +302,7 @@ input[type='checkbox'] {
 .stack {
   display: grid;
 }
-.stack input,
-select {
+.stack input {
   min-width: 0;
   width: 100%;
   border: 1px solid #ffffff28;
@@ -415,4 +318,54 @@ select {
 [role='alert'] {
   color: #ffb1a9;
 }
+.visibility-head, .actions, .setting {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+}
+.visibility-head, .setting { justify-content: space-between; }
+.actions, .visibility-head { flex-wrap: wrap; }
+.links { margin-top: 1.5rem; font-size: .88rem; }
+.setting {
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--color-line);
+  padding-block: .95rem;
+  font-weight: 600;
+}
+.setting:disabled { color: #929cad; cursor: default; }
+.setting small {
+  display: block;
+  color: var(--color-muted);
+  font-weight: 500;
+  margin-top: .25rem;
+  line-height: 1.45;
+}
+.switch {
+  flex: none;
+  width: 2.85rem;
+  padding: .2rem;
+  border-radius: 2rem;
+  background: #414958;
+}
+.switch span {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: #e8ebf2;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+}
+.setting:disabled .switch { opacity: .48; }
+.setting[aria-checked='true'] .switch { background: var(--color-accent); }
+.setting[aria-checked='true'] .switch span { transform: translateX(1.25rem); background: #172211; }
+.permission {
+  display: grid;
+  gap: .8rem;
+  padding: 1rem;
+  background: #0c1119;
+  border-radius: .8rem;
+}
+.text-link { justify-self: start; color: var(--color-muted); font-size: .9rem; text-decoration: underline; }
 </style>

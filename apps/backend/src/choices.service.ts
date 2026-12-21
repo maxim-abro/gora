@@ -6,12 +6,11 @@ import { browserTag, participant, separateParticipants } from './vote-privacy';
 
 type Vote = { id: string; participant: Buffer | null };
 
-async function credit(c: PoolClient, id: string, count: number) {
-  if (!count) return;
+async function credit(c: PoolClient, id: string) {
   await c.query(
-    `INSERT INTO choice_credits(user_id,votes) VALUES($1,$2)
+    `INSERT INTO choice_credits(user_id,votes) VALUES($1,1)
     ON CONFLICT(user_id) DO UPDATE SET votes=choice_credits.votes+excluded.votes`,
-    [id, count],
+    [id],
   );
   await recordMilestones(c, id);
 }
@@ -46,38 +45,12 @@ export class ChoicesService {
   async onModuleInit() {
     await this.db.tx(separateParticipants);
   }
-  async claimGuestVotes(browser: Buffer, userId: string) {
-    const b = browserTag(browser);
-    await this.db.tx(async (c) => {
-      const { rows } = await c.query(
-        `SELECT b.question_id FROM choice_browsers b JOIN choice_votes v ON v.id=b.vote_id
-        WHERE b.browser_hash=$1 AND v.participant IS NULL ORDER BY b.question_id`,
-        [b],
-      );
-      let count = 0;
-      for (const { question_id: q } of rows) {
-        await lock(c, q);
-        const person = participant(userId, q);
-        const { local, account } = await participation(c, q, b, person);
-        if (!local || local.participant) continue;
-        if (account) {
-          await point(c, q, b, account.id);
-          await c.query('DELETE FROM choice_votes WHERE id=$1', [local.id]);
-        } else {
-          await c.query('UPDATE choice_votes SET participant=$1 WHERE id=$2', [person, local.id]);
-          count++;
-        }
-      }
-      await credit(c, userId, count);
-    });
-  }
   async vote(
     questionId: string,
     optionId: string,
     browser: Buffer,
     userId: string | null,
     version?: number,
-    transfer = false,
   ) {
     const b = browserTag(browser);
     const person = userId ? participant(userId, questionId) : null;
@@ -107,14 +80,11 @@ export class ChoicesService {
             [questionId, optionId, person],
           )
         ).rows[0];
-      } else if (person && transfer && !vote.participant) {
-        await c.query('UPDATE choice_votes SET participant=$1 WHERE id=$2', [person, vote.id]);
-      } else if (transfer && account && local && !local.participant) {
-        // No way to subtract the guest's choice after anonymisation. Merge participation only.
-        await c.query('DELETE FROM choice_votes WHERE id=$1', [local.id]);
+        if (userId) await credit(c, userId);
       }
-      if (local?.id !== vote.id) await point(c, questionId, b, vote.id);
-      if (userId && (!repeated || (transfer && !vote.participant))) await credit(c, userId, 1);
+      // A repeated guest vote never earns XP or changes ownership.
+      if (local?.id !== vote.id && (!local || local.participant))
+        await point(c, questionId, b, vote.id);
       const counts = await c.query(
         'SELECT option_id,votes::int AS count FROM anonymous_choices WHERE question_id=$1',
         [questionId],

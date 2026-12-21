@@ -61,12 +61,12 @@ after(async () => {
     await db.onModuleDestroy();
   }
 });
-// Players in the existing game scenarios have opted into transfer and both public views.
+// Players in the existing game scenarios have opted into both public views.
 async function publicFixture(address) {
   await db.pool.query(
     `INSERT INTO legal_receipts(user_id,key,version,granted,options)
     SELECT id,k,1,true,CASE WHEN k='publication' THEN '{"profile":true,"ranking":true,"badges":true,"stats":true}'::jsonb END
-    FROM users CROSS JOIN unnest(ARRAY['terms','consent','publication']) AS k WHERE email=$1`,
+    FROM users CROSS JOIN unnest(ARRAY['terms','publication']) AS k WHERE email=$1`,
     [address],
   );
 }
@@ -376,7 +376,7 @@ test('choice voting validates the pair and counts simultaneous guest requests on
   });
 });
 
-test('first guest vote survives sign-in, repeat on another browser and sign-out', async () => {
+test('a guest vote stays anonymous and cannot earn XP on a repeat after sign-in', async () => {
   const { accessToken } = await api('/auth/login', { email, password }, 200, null, '192.0.2.62');
   const a = randomUUID(),
     b = randomUUID(),
@@ -387,11 +387,15 @@ test('first guest vote survives sign-in, repeat on another browser and sign-out'
   const expected = { optionId: 'teleport', repeated: true, votes: { teleport: 1, flight: 0 } };
   assert.deepEqual(first, { ...expected, repeated: false });
   expected.optionId = 'flight';
+  const before = (await api('/progress', null, 200, accessToken)).xp;
   assert.deepEqual(await vote(a, accessToken), expected);
-  assert.deepEqual(await vote(b, accessToken), expected);
+  assert.equal((await api('/progress', null, 200, accessToken)).xp, before);
+  expected.votes.flight = 1;
+  assert.deepEqual(await vote(b, accessToken), { ...expected, repeated: false });
   assert.deepEqual(await vote(b), expected);
-  assert.equal((await vote(c)).votes.flight, 1);
-  expected.votes.flight = 1; // Anonymous totals can no longer be traced back to the overlapping visitor.
+  assert.deepEqual(await vote(b, accessToken), expected);
+  expected.votes.flight = 2;
+  assert.deepEqual(await vote(c), { ...expected, repeated: false });
   assert.deepEqual(await vote(c, accessToken), expected);
   assert.deepEqual(await vote(c), expected);
 });
@@ -421,7 +425,7 @@ test('the guest cookie keeps the vote if local storage is reset', async () => {
   });
 });
 
-test('web login links old guest answers before another device can vote, resolving overlaps', async () => {
+test('web login leaves guest participation separate even with an archived opt-in', async () => {
   const { accessToken } = await api('/auth/login', { email, password }, 200, null, '192.0.2.70');
   const remote = randomUUID(),
     browserId = randomUUID();
@@ -447,11 +451,22 @@ test('web login links old guest answers before another device can vote, resolvin
   };
   await web('/choices/vote', { browserId, questionId: 'office', optionId: 'call' });
   await web('/choices/vote', { browserId, questionId: 'perks', optionId: 'sleep' });
+  await db.pool.query(
+    "INSERT INTO legal_versions(key,version,required,title,body,note) VALUES('consent',1,1,'Archived','Archived','Archived') ON CONFLICT DO NOTHING",
+  );
+  await db.pool.query(
+    "INSERT INTO legal_receipts(user_id,key,version,granted) SELECT id,'consent',1,true FROM users WHERE email=$1",
+    [email],
+  );
+  const before = await api('/progress', null, 200, accessToken);
   await web('/auth/login', { email, password });
+  const after = await api('/progress', null, 200, accessToken);
+  assert.equal(after.xp, before.xp);
+  assert.equal(after.wallet.balance, before.wallet.balance);
   assert.deepEqual(await onRemote('perks', 'food'), {
     optionId: 'food',
-    repeated: true,
-    votes: { sleep: 1, food: 0 },
+    repeated: false,
+    votes: { sleep: 1, food: 1 },
   });
   assert.deepEqual(await onRemote('office', 'call'), {
     optionId: 'call',
@@ -687,16 +702,17 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   };
   assert.equal((await web('/reaction/stats', { browserId: randomUUID() })).me.best, 200);
   await web('/auth/login', { email: addr, password });
-  const merged = await stats(other, accessToken);
-  assert.equal(merged.players, 12);
-  assert.equal(merged.me.pilot, remote.me.pilot);
-  assert.equal(merged.me.best, 200);
-  assert.deepEqual(merged.me.recent, [380, 290, 250, 206, 210]);
-  assert.equal((await stats(first)).me, null);
+  const accountBoard = await stats(first, accessToken);
+  assert.equal(accountBoard.players, 13);
+  assert.equal(accountBoard.me.pilot, remote.me.pilot);
+  assert.equal(accountBoard.me.best, 210);
+  assert.deepEqual(accountBoard.me.recent, [210]);
+  assert.deepEqual((await stats(first)).me, { ...board.me, rank: 12 });
   const better = await finish(await signal(first, 105, user.id), 200, accessToken);
   assert.equal(better.me.rank, 1);
   assert.equal(better.top[0].pilot, remote.me.pilot);
-  assert.equal(better.players, 12);
+  assert.equal(better.players, 13);
+  assert.equal((await stats(first)).me.best, 200);
   assert.equal((await stats(randomUUID(), accessToken)).me.best, 105);
   assert.equal(better.top[0].nickname, null);
   const rename = (nickname, code, key = accessToken) =>
@@ -858,7 +874,7 @@ test('memory reveals one card at a time and only records a solved board once', a
   await reveal(1, 409);
 });
 
-test('memory ranks by moves then time, handles ties and merges guest results on login', async () => {
+test('memory ranks by moves then time and keeps guest wins separate on login and play', async () => {
   const { digest } = require('../dist/security');
   const add = async (browser, id = null) => {
     const { rows } = await db.pool.query(
@@ -930,44 +946,34 @@ test('memory ranks by moves then time, handles ties and merges guest results on 
     body: JSON.stringify({ email: addr, password }),
   });
   assert.equal(loginWeb.status, 200);
-  const merged = await api('/progress', null, 200, accessToken);
-  assert.equal(merged.xp, 4 * 30 + 15 + 15 + 40);
-  assert.equal(merged.achievements.find((a) => a.id === 'sharp').unlocked, true);
-  const joined = await stats(randomUUID(), accessToken);
-  assert.equal(joined.players, 12);
-  assert.deepEqual(joined.me, {
+  const personal = await api('/progress', null, 200, accessToken);
+  assert.equal(personal.xp, 30 + 15 + 15);
+  assert.equal(personal.achievements.find((a) => a.id === 'sharp').unlocked, false);
+  const own = await stats(guest, accessToken);
+  assert.equal(own.players, 13);
+  assert.deepEqual(own.me, {
     player: member,
     nickname: 'MemoryWinner',
-    rank: 2,
-    best: { moves: 8, ms: 76000 },
+    rank: 13,
+    best: { moves: 25, ms: 5000 },
   });
-  assert.equal((await stats(guest)).me, null);
+  assert.deepEqual((await stats(guest)).me, current.me);
+  await api('/memory/start', { browserId: guest, index: 0 }, 200, accessToken);
+  assert.deepEqual((await stats(guest)).me, current.me);
   const leaderboard = await api('/memory/leaderboard', null, 200);
   assert.equal(leaderboard.me, null);
-  assert.deepEqual(
-    leaderboard.top.find((item) => item.player === member),
-    {
-      player: member,
-      rank: 2,
-      nickname: 'MemoryWinner',
-      publicId: user.public_id,
-      moves: 8,
-      ms: 76000,
-    },
-  );
+  assert.deepEqual(leaderboard.top, current.top);
+  assert.ok(!leaderboard.top.some((entry) => entry.player === member));
   const visible = await api('/progress/players/' + user.public_id, null, 200);
-  const { notifications, wallet, ...publicProgress } = merged;
-  assert.equal(wallet.balance, 24);
+  const { notifications, wallet, ...publicProgress } = personal;
+  assert.equal(wallet.balance, 6);
   assert.equal(visible.progress.wallet, undefined);
-  assert.equal(notifications.length, 4);
-  assert.deepEqual(
-    notifications.filter((n) => n.kind === 'level').map((n) => n.level),
-    [2],
-  );
+  assert.equal(notifications.length, 2);
+  assert.deepEqual(notifications.map((item) => item.id).sort(), ['first', 'memory']);
   assert.deepEqual(visible.progress, publicProgress);
-  assert.equal(visible.stats.wins, 4);
-  assert.equal(visible.stats.bestMoves, 8);
-  assert.equal(visible.stats.bestTime, 76000);
+  assert.equal(visible.stats.wins, 1);
+  assert.equal(visible.stats.bestMoves, 25);
+  assert.equal(visible.stats.bestTime, 5000);
   assert.equal(leaderboard.top[0].nickname, null);
   assert.equal(leaderboard.top[0].publicId, undefined);
   assert.ok(!JSON.stringify(leaderboard).includes(addr));
@@ -2323,7 +2329,10 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
   const call = (path, data, status, token) => api(path, data, status, token, ip);
   const email = 'legal-user@example.org';
   const info = await call('/legal', null, 200);
-  assert.equal(info.documents.length, 7);
+  assert.equal(info.documents.length, 6);
+  assert.ok(!info.documents.some((d) => d.key === 'consent'));
+  assert.ok(!info.documents.some((d) => d.body.includes('переносе гостевого')));
+  await call('/auth/register', { email, password, transferVersion: 1 }, 400);
   const signup = { email, password, termsVersion: undefined };
   await call('/auth/register', signup, 400);
   await call('/auth/register', { ...signup, termsVersion: 4 }, 409);
@@ -2336,10 +2345,7 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
         inserted.id,
       ])
     ).rows,
-    [
-      { key: 'terms', granted: true },
-      { key: 'consent', granted: false },
-    ],
+    [{ key: 'terms', granted: true }],
   );
   await call(
     '/auth/verify-email',
@@ -2351,7 +2357,9 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
   const hidden = { profile: false, ranking: false, stats: false, badges: false };
   assert.deepEqual((await state()).visibility, hidden);
   assert.equal((await state()).analytics, null);
-  assert.equal((await state()).transfer, false);
+  assert.ok(!('transfer' in (await state())));
+  assert.ok(!('checked' in (await state())));
+  assert.ok(!('consent' in (await state()).versions));
   const url = '/progress/players/' + inserted.public_id;
   await call(url, null, 404);
   await call('/admin/legal', null, 403, token);
@@ -2376,19 +2384,24 @@ test('legal settings are opt-in, scoped to a confirmed account, revocable and ve
   assert.equal(logs[0].options.stats, true);
   assert.equal(logs[1].granted, false);
   assert.ok(!JSON.stringify(logs).includes(signer));
-  await call('/legal/transfer', { granted: true, version: 1 }, 201, token);
-  assert.equal((await state()).transfer, true);
-  await call('/legal/transfer', { granted: false, version: 1 }, 201, token);
-  assert.equal((await state()).transfer, false);
-  const answers = { email: 'private', cookies: 'settings' };
-  await call('/legal/check', { ...answers, cookies: 'logout' }, 400, token);
-  assert.equal((await call('/progress', null, 200, token)).xp, 0);
-  const checks = await Promise.all([1, 2].map(() => call('/legal/check', answers, 201, token)));
-  assert.equal(checks.filter((c) => c.first).length, 1);
+  await call('/legal/sharing', share, 201, token);
+  assert.equal((await state()).visibility.stats, false);
+  await call('/legal/sharing', { ...share, stats: true }, 400, token);
+  await call('/legal/sharing', { ...hidden, granted: false, version: 1 }, 201, token);
+  await call('/legal/sharing', share, 400, token);
+  await call('/legal/sharing', { ...share, signer }, 201, token);
+  await call('/legal/transfer', { granted: true, version: 1 }, 404, token);
+  await call('/legal/check', { email: 'private', cookies: 'settings' }, 404, token);
   const score = await call('/progress', null, 200, token);
-  assert.equal(score.xp, 20);
-  assert.equal(score.wallet.balance, 1);
-  assert.deepEqual(earned(score), ['privacy']);
+  assert.equal(score.xp, 0);
+  assert.equal(score.wallet.balance, 0);
+  assert.ok(!score.achievements.some((a) => a.id === 'privacy'));
+  // Retiring the quiz does not take past rewards out of existing wallets.
+  await db.pool.query('INSERT INTO privacy_checks(user_id) VALUES($1)', [inserted.id]);
+  const legacy = await call('/progress', null, 200, token);
+  assert.equal(legacy.xp, 20);
+  assert.equal(legacy.wallet.balance, 1);
+  assert.deepEqual(earned(legacy), ['privacy']);
   const vote = { browserId: randomUUID(), optionId: 'goose', questionId: 'ambush' };
   await call('/choices/vote', vote, 200, token);
   const receipts = await db.pool.query(
@@ -2545,4 +2558,30 @@ test('019 migrates historical account and guest votes without changing side tota
       );
     await c.query('DROP SCHEMA ' + isolated + ' CASCADE');
   });
+});
+
+test('policy update is additive, repeatable and retains the previous edition', async () => {
+  const { readFileSync } = require('node:fs');
+  const sql = readFileSync(require.resolve('../migrations/020_guest_policy.sql'), 'utf8');
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const custom = 'Согласие на перенос касается гостевого прогресса. Собственный текст редактора.';
+    await client.query(
+      "INSERT INTO legal_versions(key,version,required,title,body,note) VALUES('privacy',2,1,'Правила',$1,'Изменения')",
+      [custom],
+    );
+    await client.query(sql);
+    await client.query(sql);
+    const { rows } = await client.query(
+      "SELECT body,version,required FROM legal_versions WHERE key='privacy' AND version>=2 ORDER BY version",
+    );
+    assert.deepEqual(rows, [
+      { body: custom, version: 2, required: 1 },
+      { body: 'Собственный текст редактора.', version: 3, required: 1 },
+    ]);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
 });

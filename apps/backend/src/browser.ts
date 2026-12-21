@@ -38,7 +38,7 @@ export function readCookie(req: IncomingMessage, key: string) {
   return raw?.slice(name.length);
 }
 
-export function existingGameBrowser(req: Request) {
+function existingGameBrowser(req: Request) {
   const id = readCookie(req, cookieName() + '-choices');
   return id && isUUID(id, '4') ? id.toLowerCase() : undefined;
 }

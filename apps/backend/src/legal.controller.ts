@@ -39,7 +39,6 @@ import {
   versionLock,
 } from './legal';
 import { digest, matches, newToken } from './security';
-import { recordMilestones } from './notifications';
 
 class Version {
   @IsInt() @Min(1) version!: number;
@@ -63,10 +62,6 @@ class Ticket extends Version {
 class Remove {
   @Equals('УДАЛИТЬ') confirm!: string;
   @IsString() @Length(1, 128) password!: string;
-}
-class Check {
-  @Equals('private') email!: string;
-  @Equals('settings') cookies!: string;
 }
 const limited = () => Throttle({ default: { ttl: 60000, limit: 4 } });
 
@@ -137,26 +132,41 @@ export class LegalController {
     await this.db.tx((c) => recordChoice(c, s.user.id, 'terms', dto.version, true));
     return { ok: true };
   }
-  @Post('transfer')
-  async transfer(@Body() dto: Decision, @Current() s: Session) {
-    await this.db.tx(async (c) => {
-      if (dto.granted) await requireTerms(c, s.user.id);
-      await recordChoice(c, s.user.id, 'consent', dto.version, dto.granted);
-    });
-    return { ok: true };
-  }
   @Post('sharing')
   async sharing(@Body() dto: Sharing, @Current() s: Session) {
     const { profile, ranking, badges, stats, granted, version } = dto;
-    const signer = dto.signer?.trim();
-    if (
-      granted !== (profile || ranking) ||
-      (!profile && (badges || stats)) ||
-      (granted && (!signer || !/^\p{L}[\p{L}'’.-]*(?: +[\p{L}'’.-]+)+$/u.test(signer)))
-    )
-      throw new BadRequestException('SIGNATURE_REQUIRED');
+    let signer = dto.signer?.trim();
+    if (granted !== (profile || ranking) || (!profile && (badges || stats)))
+      throw new BadRequestException('INVALID_VISIBILITY');
     await this.db.tx(async (c) => {
-      if (granted) await requireTerms(c, s.user.id);
+      // Serialize changes so an old form cannot silently restore a revoked permission.
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('sharing'), hashtext($1))", [s.user.id]);
+      if (granted) {
+        await requireTerms(c, s.user.id);
+        if (!signer) {
+          // Reducing the current selection does not require another signature.
+          const previous = (
+            await c.query(
+              `SELECT r.signer, r.options, r.granted, r.version >= d.required AS valid
+             FROM legal_receipts r JOIN legal_current d USING(key)
+             WHERE r.user_id=$1 AND r.key='publication'
+             ORDER BY r.id DESC LIMIT 1`,
+              [s.user.id],
+            )
+          ).rows[0];
+          const allowed = previous?.valid && previous.granted && previous.options;
+          if (
+            allowed &&
+            (!profile || allowed.profile) &&
+            (!ranking || allowed.ranking) &&
+            (!badges || allowed.badges) &&
+            (!stats || allowed.stats)
+          )
+            signer = previous.signer;
+        }
+        if (!signer || !/^\p{L}[\p{L}'’.-]*(?: +[\p{L}'’.-]+)+$/u.test(signer))
+          throw new BadRequestException('SIGNATURE_REQUIRED');
+      }
       await recordChoice(
         c,
         s.user.id,
@@ -168,18 +178,6 @@ export class LegalController {
       );
     });
     return { ok: true };
-  }
-  @Post('check')
-  async check(@Body() _dto: Check, @Current() s: Session) {
-    return this.db.tx(async (c) => {
-      await requireTerms(c, s.user.id);
-      const result = await c.query(
-        'INSERT INTO privacy_checks(user_id) VALUES($1) ON CONFLICT DO NOTHING',
-        [s.user.id],
-      );
-      if (result.rowCount) await recordMilestones(c, s.user.id);
-      return { first: !!result.rowCount };
-    });
   }
   @Post('delete')
   @limited()

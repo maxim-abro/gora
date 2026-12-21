@@ -8,7 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PoolClient } from 'pg';
-import { recordChoice, versionLock, hasGrant, requireTerms } from './legal';
+import { recordChoice, versionLock, requireTerms } from './legal';
 import { Db } from './db';
 import { Mailer, Purpose } from './mail';
 import {
@@ -86,9 +86,6 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       "DELETE FROM users WHERE verified_at IS NULL AND password_changed_at < now()-interval '7 days'",
     );
   }
-  async mayTransfer(id: string) {
-    return (await hasGrant(this.db.pool, id, 'terms')) && hasGrant(this.db.pool, id, 'consent');
-  }
   checkTerms(id: string) {
     return requireTerms(this.db.pool, id);
   }
@@ -99,7 +96,6 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       hash,
       nickname,
       terms: dto.termsVersion,
-      transfer: dto.transferVersion,
     }).catch(handleNicknameConflict);
   }
   async setNickname({ user, key }: Session, raw: string) {
@@ -137,13 +133,12 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
   async requestMail(
     email: string,
     purpose: Purpose,
-    registration?: { hash: string; nickname: string | null; terms: number; transfer?: number },
+    registration?: { hash: string; nickname: string | null; terms: number },
   ) {
     const token = newToken();
     const send = await this.db.tx(async (c) => {
       if (registration) {
         await versionLock(c, 'terms', registration.terms);
-        if (registration.transfer) await versionLock(c, 'consent', registration.transfer);
         // Report reserved names independently of whether the email already has an account.
         // The unique index also covers concurrent registrations and profile changes.
         if (registration.nickname) {
@@ -175,10 +170,6 @@ export class AuthService implements OnModuleInit, OnModuleDestroy {
       if (!issued.rowCount) return false;
       if (registration) {
         await recordChoice(c, user.id, 'terms', registration.terms, true);
-        const v =
-          registration.transfer ??
-          (await c.query("SELECT version FROM legal_current WHERE key='consent'")).rows[0].version;
-        await recordChoice(c, user.id, 'consent', v, !!registration.transfer);
         await c.query(
           'UPDATE users SET password_hash=$2,nickname=$3,password_changed_at=now() WHERE id=$1',
           [user.id, registration.hash, registration.nickname],

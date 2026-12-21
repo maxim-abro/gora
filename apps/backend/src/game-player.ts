@@ -3,10 +3,9 @@ import { UnauthorizedException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { gameBrowser, credentials } from './browser';
-import { recordMilestones } from './notifications';
 import { digest } from './security';
 
-export type GamePlayer = { browser: Buffer; userId: string | null; transfer?: boolean };
+export type GamePlayer = { browser: Buffer; userId: string | null };
 
 export async function gamePlayer(
   auth: AuthService,
@@ -26,49 +25,31 @@ export async function gamePlayer(
   if (userId) await auth.checkTerms(userId);
   return {
     userId,
-    transfer: !!userId && (await auth.mayTransfer(userId)),
     browser: digest(gameBrowser(req, res, browserId).toLowerCase()),
   };
 }
 
-// Lock a browser first, then its account, including during concurrent logins on two devices.
+// Guests and accounts never share a player row, even on the same device.
 export async function resolvePlayer(
   c: PoolClient,
   game: 'reaction' | 'memory',
-  { browser, userId, transfer = true }: GamePlayer,
+  { browser, userId }: GamePlayer,
   create = false,
 ) {
   const table = game === 'memory' ? 'memory' : 'reaction';
   const lock = game === 'memory' ? 503 : 501;
-  await c.query('SELECT pg_advisory_xact_lock($1::int, $2::int)', [lock, browser.readInt32BE()]);
-  const guest =
-    userId && !transfer
-      ? undefined
-      : (
-          await c.query<{ id: string }>(`SELECT id FROM ${table}_players WHERE browser_hash=$1`, [
-            browser,
-          ])
-        ).rows[0];
+  const owner = userId ?? browser;
+  const column = userId ? 'user_id' : 'browser_hash';
   if (userId) {
     await c.query('SELECT pg_advisory_xact_lock($1::int, hashtext($2))', [lock + 1, userId]);
-    const account = (
-      await c.query<{ id: string }>(`SELECT id FROM ${table}_players WHERE user_id=$1`, [userId])
-    ).rows[0];
-    if (guest && account) {
-      await c.query(`UPDATE ${table}_results SET player_id=$1 WHERE player_id=$2`, [
-        account.id,
-        guest.id,
-      ]);
-      await c.query(`DELETE FROM ${table}_players WHERE id=$1`, [guest.id]);
-    } else if (guest) {
-      await c.query(`UPDATE ${table}_players SET user_id=$1, browser_hash=NULL WHERE id=$2`, [
-        userId,
-        guest.id,
-      ]);
-    }
-    if (guest) await recordMilestones(c, userId);
-    if (account || guest) return (account ?? guest).id;
-  } else if (guest) return guest.id;
+  } else {
+    await c.query('SELECT pg_advisory_xact_lock($1::int, $2::int)', [lock, browser.readInt32BE()]);
+  }
+  const { rows } = await c.query<{ id: string }>(
+    `SELECT id FROM ${table}_players WHERE ${column}=$1`,
+    [owner],
+  );
+  if (rows.length) return rows[0].id;
   if (!create) return null;
   return (
     await c.query<{ id: string }>(

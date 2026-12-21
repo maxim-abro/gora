@@ -32,10 +32,6 @@ function shuffle() {
 export class MemoryService {
   constructor(private readonly db: Db) {}
 
-  claimGuestResults(browser: Buffer, userId: string) {
-    return this.db.tx((c) => resolvePlayer(c, 'memory', { browser, userId }));
-  }
-
   start(player: GamePlayer, index: number) {
     return this.db.tx(async (c) => {
       const id = await resolvePlayer(c, 'memory', player, true);

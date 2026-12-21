@@ -52,8 +52,7 @@ export function levelAt(xp: number) {
   return { level, xp, floor, next: floor + 50 * (level + 1) };
 }
 
-// Derive bonuses once per milestone from permanent scores. This also covers old
-// results and guest histories joined to an account, without a second reward ledger.
+// Keep previously earned XP and gems when an activity is retired.
 export function progress(s: Stats) {
   const sources = [
     { label: 'Ответ на новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
@@ -68,8 +67,8 @@ export function progress(s: Stats) {
       xp: 25,
     },
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
-    { label: 'Первая успешная проверка знаний о приватности', count: s.privacyCheck ?? 0, xp: 5 },
   ];
+  if (s.privacyCheck) sources.push({ label: 'Архивная награда', count: 1, xp: 5 });
   const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
   const games = [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels].filter(Boolean).length;
   // Keep the bonus earned under the original five-game requirement.
@@ -243,14 +242,18 @@ export function progress(s: Stats) {
       legacyExplorer ? 7 : 8,
       75,
     ),
-    badge(
-      'privacy',
-      'Цифровая гигиена',
-      'Ответь на оба вопроса о приватности в настройках аккаунта.',
-      'privacy-settings',
-      s.privacyCheck ?? 0,
-    ),
   ];
+  if (s.privacyCheck || s.granted?.includes('privacy')) {
+    achievements.push(
+      badge(
+        'privacy',
+        'Цифровая гигиена',
+        'Архивное достижение за знания о приватности.',
+        'privacy-settings',
+        s.privacyCheck ?? 0,
+      ),
+    );
+  }
   for (const badge of achievements) {
     if (s.granted?.includes(badge.id)) badge.unlocked = true;
     if (s.revoked?.includes(badge.id)) badge.unlocked = false;

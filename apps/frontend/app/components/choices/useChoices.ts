@@ -3,9 +3,6 @@ import { useSession, ApiError, errorText } from '~/account'
 import { getBrowserId } from '~/gameBrowser'
 import { percentages, type Dilemma } from './questions'
 
-const sessionKey = 'gora.choices.v2'
-const progressKey = 'gora.choices.completed.v1'
-
 type Vote = { optionId: string; repeated: boolean; votes: Record<string, number> }
 type Result = {
   percentages: number[]
@@ -27,7 +24,7 @@ function nextOrder(byId: Map<string, Dilemma>): string[] {
   return shuffled
 }
 
-function openSession(byId: Map<string, Dilemma>): Session {
+function openSession(byId: Map<string, Dilemma>, sessionKey: string): Session {
   try {
     const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null')
     if (Array.isArray(saved?.order) && saved.order.length === byId.size
@@ -41,7 +38,7 @@ function openSession(byId: Map<string, Dilemma>): Session {
   return { order: nextOrder(byId), votes: {} }
 }
 
-function readCompleted(session: Session, byId: Map<string, Dilemma>) {
+function readCompleted(session: Session, byId: Map<string, Dilemma>, progressKey: string) {
   try {
     const ids = JSON.parse(localStorage.getItem(progressKey) ?? 'null')
     if (Array.isArray(ids)) return new Set<string>(ids.filter(id => byId.has(id)))
@@ -53,7 +50,11 @@ function readCompleted(session: Session, byId: Map<string, Dilemma>) {
 
 export function useChoices() {
   const launch = useLaunch('choices')
-  const { api } = useSession()
+  const { api, account } = useSession()
+  // ProjectDetails remounts this game when the session owner changes.
+  const owner = account.value?.publicId ?? 'guest'
+  const sessionKey = 'gora.choices.v3.' + owner
+  const progressKey = 'gora.choices.completed.v2.' + owner
   const { reward, record } = useGameReward()
   let byId = new Map<string, Dilemma>()
   let session: Session = { order: [], votes: {} }
@@ -82,8 +83,8 @@ export function useChoices() {
       const data = await api<{ items: Dilemma[] }>('/choices/questions')
       byId = new Map(data.items.map(q => [q.id, q]))
       empty.value = !byId.size
-      session = reset ? { order: nextOrder(byId), votes: {} } : openSession(byId)
-      completed = reset ? new Set() : readCompleted(session, byId)
+      session = reset ? { order: nextOrder(byId), votes: {} } : openSession(byId, sessionKey)
+      completed = reset ? new Set() : readCompleted(session, byId, progressKey)
       current.value = nextQuestion()
       persist()
     } catch (e) {
@@ -147,7 +148,7 @@ export function useChoices() {
 
   function syncProgress(event: StorageEvent) {
     if (loading.value || event.key !== progressKey) return
-    completed = readCompleted(session, byId)
+    completed = readCompleted(session, byId, progressKey)
     if (selected.value === null) current.value = nextQuestion()
   }
 

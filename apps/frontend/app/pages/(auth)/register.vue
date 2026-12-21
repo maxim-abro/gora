@@ -6,10 +6,9 @@ definePageMeta({ layout: 'auth' })
 const { api, emailHint } = useSession()
 
 const { state, error, refresh } = useLegal()
-const accepted = ref(false),
-  transfer = ref(false)
-watch([() => state.value?.versions.terms, () => state.value?.versions.consent], () => {
-  accepted.value = transfer.value = false
+const accepted = ref(false)
+watch(() => state.value?.versions.terms, () => {
+  accepted.value = false
 })
 async function register({
   email,
@@ -26,7 +25,6 @@ async function register({
     nickname: nickname || undefined,
     password,
     termsVersion: state.value.versions.terms,
-    transferVersion: transfer.value ? state.value.versions.consent : undefined,
   })
   return 'verify' as const
 }
@@ -44,40 +42,12 @@ async function register({
   >
     <template #legal>
       <div class="grid gap-3 text-sm leading-relaxed">
-        <p>
-          Профиль закрыт по умолчанию.
-          <NuxtLink class="auth-link" target="_blank" to="/legal/privacy">Как обрабатываются данные</NuxtLink>
-        </p>
-        <label class="flex items-start gap-3"
-          ><input
-            type="checkbox"
-            required
-            class="mt-1 accent-accent size-4 shrink-0"
-            v-model="accepted"
-            :disabled="!state"
-          />
-          <span
-            >Принимаю
-            <NuxtLink class="auth-link" target="_blank" to="/legal/terms"
-              >пользовательское соглашение</NuxtLink
-            ><template v-if="state"> № {{ state.versions.terms }}</template></span
-          ></label
-        >
-        <label class="flex items-start gap-3"
-          ><input
-            type="checkbox"
-            class="mt-1 accent-accent size-4 shrink-0"
-            v-model="transfer"
-            :disabled="!state"
-          />
-          <span
-            >Даю
-            <NuxtLink class="auth-link" target="_blank" to="/legal/consent"
-              >согласие на обработку данных</NuxtLink
-            >
-            для переноса гостевого прогресса. Необязательно.</span
-          ></label
-        >
+        <label class="flex items-start gap-3">
+          <input v-model="accepted" type="checkbox" required :disabled="!state"
+            class="mt-1 accent-accent size-4 shrink-0" />
+          <span>Принимаю <NuxtLink class="auth-link" target="_blank" to="/legal/terms">пользовательское соглашение</NuxtLink></span>
+        </label>
+        <NuxtLink class="auth-link justify-self-start" target="_blank" to="/legal/privacy">Политика обработки персональных данных</NuxtLink>
         <p v-if="error" role="alert">
           {{ error }} <button type="button" class="auth-link" @click="refresh()">Обновить</button>
         </p>

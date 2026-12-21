@@ -12,7 +12,7 @@ type Signal = { attemptId: string; browserId: string }
 type Phase = 'ready' | 'waiting' | 'go' | 'early' | 'timeout' | 'result'
 type Stats = { best: number | null; results: number[] }
 
-const statsKey = 'roxy-racing.starts.v1'
+const statsKey = 'roxy-racing.starts.guest.v2'
 const limit = 10_000
 export const formatTime = (ms?: number | null) => ms ? `${ms} мс` : '—'
 
@@ -20,7 +20,7 @@ function validTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= limit
 }
 
-function readLocal(): Stats {
+function readGuest(): Stats {
   try {
     const saved = JSON.parse(localStorage.getItem(statsKey) ?? 'null')
     if (validTime(saved?.best) && Array.isArray(saved.results)) {
@@ -41,7 +41,10 @@ export function useReaction() {
   const loading = ref(false)
   const saving = ref(false)
   const unavailable = ref(false)
-  const local = shallowRef(readLocal())
+  const local = shallowRef<Stats>({ best: null, results: [] })
+  watch([ready, () => account.value?.id], ([loaded, id]) => {
+    local.value = loaded && !id ? readGuest() : { best: null, results: [] }
+  }, { immediate: true, flush: 'sync' })
   const result = ref<number>()
   const record = ref(false)
   const warning = ref('')
@@ -185,9 +188,11 @@ export function useReaction() {
       best: Math.min(local.value.best ?? ms, ms),
       results: [...local.value.results.slice(-4), ms],
     }
-    try { localStorage.setItem(statsKey, JSON.stringify(local.value)) } catch { /* In-memory only. */ }
+    if (ready.value && !account.value) {
+      try { localStorage.setItem(statsKey, JSON.stringify(local.value)) } catch { /* In-memory only. */ }
+    }
     if (attempt) void submit(attempt, ms)
-    else warning.value = 'Тренировка без рейтинга. Результат остался на устройстве.'
+    else warning.value = 'Тренировка без рейтинга. Результат не отправлен на сервер.'
   }
 
   function reset() {

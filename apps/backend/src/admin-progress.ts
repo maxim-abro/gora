@@ -39,7 +39,7 @@ export async function inspectProgress(c: PoolClient, userId: string) {
       description,
       bonus,
       unlocked,
-      earned: earned[i].unlocked,
+      earned: earned[i]?.unlocked ?? false,
     })),
   };
   return { player, view };

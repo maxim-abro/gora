@@ -1,13 +1,4 @@
-import { MemoryService } from './memory.service';
-import { ReactionService } from './reaction.service';
-import { ChoicesService } from './choices.service';
-import {
-  browserRequest,
-  existingGameBrowser,
-  credentials,
-  issueCookie,
-  clearCookie,
-} from './browser';
+import { browserRequest, credentials, issueCookie, clearCookie } from './browser';
 import type { Request, Response } from 'express';
 import {
   Controller,
@@ -32,17 +23,12 @@ import {
   ChangeDto,
   ResetDto,
 } from './dto';
-import { digest, profile } from './security';
+import { profile } from './security';
 
 const Limit = (limit: number) => Throttle({ default: { ttl: 60000, limit } });
 @Controller('auth')
 export class AuthController {
-  constructor(
-    private readonly auth: AuthService,
-    private readonly choices: ChoicesService,
-    private readonly reaction: ReactionService,
-    private readonly memory: MemoryService,
-  ) {}
+  constructor(private readonly auth: AuthService) {}
   @Post('register')
   @HttpCode(202)
   @AccessLevel('public')
@@ -90,19 +76,6 @@ export class AuthController {
     const web = browserRequest(req);
     const result = await this.auth.login(dto);
     if (!web) return result;
-    const browser = existingGameBrowser(req);
-    if (browser && (await this.auth.mayTransfer(result.user.id))) {
-      // Game reconciliation can be retried on the next visit and should not block login.
-      await this.choices.claimGuestVotes(digest(browser), result.user.id).catch(() => {
-        console.error('Could not reconcile guest votes');
-      });
-      await this.reaction.claimGuestResults(digest(browser), result.user.id).catch(() => {
-        console.error('Could not reconcile reaction results');
-      });
-      await this.memory.claimGuestResults(digest(browser), result.user.id).catch(() => {
-        console.error('Could not reconcile memory results');
-      });
-    }
     issueCookie(res, result.accessToken, result.expiresAt);
     return { user: result.user, expiresAt: result.expiresAt };
   }

@@ -49,7 +49,7 @@ const active = computed(() => overview.value?.documents.find((d) => d.key === ke
 const draft = computed(() => overview.value?.drafts.find((d) => d.key === key.value))
 const dirty = computed(() => body.value !== (draft.value?.body ?? active.value?.body ?? ''))
 const publishable = computed(() => draft.value && !dirty.value && body.value !== active.value?.body)
-const repeatable = computed(() => ['terms', 'publication', 'consent', 'cookies'].includes(key.value))
+const repeatable = computed(() => ['terms', 'publication', 'cookies'].includes(key.value))
 const open = computed(() => tickets.value.filter((t) => !t.closedAt).length)
 const subject = { privacy: 'Персональные данные', support: 'Другой вопрос', rights: 'Авторские права' }
 const checklist = [
@@ -81,7 +81,7 @@ const checklist = [
   },
 ]
 const reviewFor = (id: string) => overview.value?.reviews.find((r) => r.key === id)
-const title = (id: string) => overview.value?.documents.find((d) => d.key === id)?.title ?? id
+const title = (id: string) => id === 'consent' ? 'Гостевой прогресс (архив)' : overview.value?.documents.find((d) => d.key === id)?.title ?? id
 const options = (r: LegalRecord) =>
   r.options
     ? [
@@ -231,7 +231,7 @@ function mark(id: string) {
           <ElOption label="Все решения" value="" />
           <ElOption
             v-for="d in overview.documents.filter((d) =>
-              ['terms', 'publication', 'cookies', 'consent'].includes(d.key),
+              ['terms', 'publication', 'cookies'].includes(d.key),
             )"
             :key="d.key"
             :label="d.title"

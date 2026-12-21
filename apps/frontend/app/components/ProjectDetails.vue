@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { useSession } from '~/account'
 import { isAdult, projects } from '#shared/projects'
 import { details } from '#shared/seo'
 import { sections } from '#shared/site'
 
 const { section } = defineProps<{ section: keyof typeof sections }>()
 const adultConfirmed=ref(false)
+const { account, ready } = useSession()
 const route = useRoute()
 const router = useRouter()
 const project = projects.find(item => item.id === route.params.project)
@@ -38,7 +40,9 @@ function closeDialog() {
         <div class="flex flex-wrap gap-3"><button class="btn primary" @click="adultConfirmed=true">Мне есть 18 лет</button>
         <button class="btn secondary" @click="closeDialog">Вернуться</button></div>
       </section>
-      <LazyChoicesGame v-else-if="project.id === 'choices'" @close="closeDialog" />
+      <template v-else-if="project.id === 'choices'">
+        <LazyChoicesGame v-if="ready" :key="account?.publicId ?? 'guest'" @close="closeDialog" />
+      </template>
       <LazyLabDialog v-else :project="project" @close="closeDialog" />
     </ClientOnly>
   </article>

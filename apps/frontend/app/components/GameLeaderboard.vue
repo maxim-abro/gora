@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nickAttrs } from '~/cosmetics'
-import { Flag, RefreshCw, Trophy } from '@lucide/vue'
+import { ArrowUpRight, Flag, RefreshCw, Trophy } from '@lucide/vue'
 import { playerPath } from '~/players'
 import { formatTime as format, type Standings } from '~/composables/useReaction'
 import { memoryTime, moveUnit, type MemoryBoard } from '~/composables/useMemory'
@@ -69,7 +69,9 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
         <p>{{ memory ? 'Собери все пары, чтобы попасть в рейтинг.' : 'Дождись, пока погаснут огни, и займи первое место.' }}</p>
       </template>
     </div>
-    <NuxtLink v-if="board?.top.some(p=>p.nickname||p.publicId)" class="text-xs text-muted mt-2" to="/legal/publication" target="_blank">Данные игроков только для просмотра ↗</NuxtLink>
+    <NuxtLink v-if="board?.top.some(p=>p.nickname||p.publicId)" class="mt-2 inline-flex items-center gap-1 text-xs text-muted" to="/legal/publication" target="_blank">
+      Данные игроков только для просмотра <ArrowUpRight :size="14" aria-hidden="true" />
+    </NuxtLink>
   </aside>
 </template>
 

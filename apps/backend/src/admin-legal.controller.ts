@@ -87,7 +87,8 @@ export class AdminLegalController {
       await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
       return {
         ...(await catalog(c)),
-        drafts: (await c.query('SELECT * FROM legal_drafts')).rows,
+        drafts: (await c.query('SELECT * FROM legal_drafts WHERE key=ANY($1::text[])', [keys]))
+          .rows,
         reviews: (
           await c.query(`SELECT r.key,r.reviewed_at AS at,coalesce(u.nickname,u.email) AS reviewer
          FROM legal_reviews r LEFT JOIN users u ON u.id=r.reviewer`)
@@ -140,7 +141,7 @@ export class AdminLegalController {
       const v = await lock(c, s, dto);
       if (!v.draft || v.draft === v.body || dto.note.trim().length < 3)
         throw new BadRequestException();
-      if (dto.repeat && !['terms', 'consent', 'publication', 'cookies'].includes(dto.key))
+      if (dto.repeat && !['terms', 'publication', 'cookies'].includes(dto.key))
         throw new BadRequestException();
       await c.query(
         `INSERT INTO legal_versions(key,version,required,title,body,note,editor)

@@ -20,10 +20,6 @@ type Entry = {
 export class ReactionService {
   constructor(private readonly db: Db) {}
 
-  claimGuestResults(browser: Buffer, userId: string) {
-    return this.db.tx((c) => resolvePlayer(c, 'reaction', { browser, userId }));
-  }
-
   signal(player: GamePlayer) {
     return this.db.tx(async (c) => {
       const id = await resolvePlayer(c, 'reaction', player, true);
