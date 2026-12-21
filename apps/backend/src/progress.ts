@@ -17,6 +17,8 @@ export const colorLimit = 10;
 export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
+  interfaceWins?: number;
+  interfacePlayed?: number;
   xpAdjustment?: number;
   granted?: string[];
   revoked?: string[];
@@ -57,6 +59,7 @@ export function progress(s: Stats) {
   const sources = [
     { label: 'Ответ на новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
     { label: 'Персонаж в игре «Угадай цвет»', count: s.portraits, xp: 10 },
+    { label: 'Угаданный с первой попытки интерфейс', count: s.interfaceWins ?? 0, xp: 10 },
     { label: 'Пройденный тест', count: s.quizzes, xp: 25 },
     { label: 'Оттенок в «Колбе RGB»', count: s.colors, xp: 5 },
     { label: 'Успешный старт Ф1', count: s.starts, xp: 5 },
@@ -70,7 +73,11 @@ export function progress(s: Stats) {
   ];
   if (s.privacyCheck) sources.push({ label: 'Архивная награда', count: 1, xp: 5 });
   const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
-  const games = [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels].filter(Boolean).length;
+  const games = Math.min(
+    6,
+    [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels, s.interfaceWins].filter(Boolean)
+      .length,
+  );
   // Keep the bonus earned under the original five-game requirement.
   const legacyExplorer = s.earnedExplorer && !s.duels;
   const badge = (
@@ -212,6 +219,13 @@ export function progress(s: Stats) {
       10,
       30,
     ),
+    badge(
+      'interface',
+      'С полувзгляда',
+      'Угадай игру по интерфейсу с первой попытки.',
+      'interface',
+      s.interfaceWins ?? 0,
+    ),
     badge('memory', 'Пара за парой', 'Найди все пары в «Пиксельной памяти».', 'memory', s.wins),
     badge(
       'sharp',
@@ -236,7 +250,7 @@ export function progress(s: Stats) {
       'Вся лаборатория',
       legacyExplorer
         ? 'Достижение открыто по прежним правилам за пять мини-игр и оба теста.'
-        : 'Сыграй во все шесть мини-игр и пройди оба теста.',
+        : 'Сыграй в шесть разных мини-игр и пройди оба теста.',
       'games',
       games + s.tests,
       legacyExplorer ? 7 : 8,

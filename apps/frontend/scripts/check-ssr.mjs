@@ -25,7 +25,7 @@ const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => {
   return pathname
 })
 assert.equal(new Set(paths).size, paths.length)
-for (const path of ['/', '/games', '/tests', '/leaderboard', '/shop', '/legal/privacy','/legal/terms','/games/choices', '/games/duel', '/tests/cinema', '/museum', '/museum/history', '/museum/1990', '/museum/2010']) {
+for (const path of ['/', '/games', '/tests', '/leaderboard', '/shop', '/legal/privacy','/legal/terms','/games/choices', '/games/duel', '/games/interface', '/tests/cinema', '/museum', '/museum/history', '/museum/1990', '/museum/2010']) {
   assert.ok(paths.includes(path), path + ' missing from sitemap')
 }
 

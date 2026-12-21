@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nickAttrs } from '~/cosmetics'
-import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, MessagesSquare, Palette } from '@lucide/vue'
+import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, ScanEye, MessagesSquare, Palette } from '@lucide/vue'
 import { playerName, playerPath, type PlayerProfile } from '~/players'
 import { origin } from '#shared/site'
 import { memoryTime, moveUnit } from '~/composables/useMemory'
@@ -34,6 +34,8 @@ const results = !stats ? [] : [
   { label: 'Пиксельная память', icon: Layers,
     value: stats.bestMoves && stats.bestTime ? stats.bestMoves + ' ' + moveUnit(stats.bestMoves) + ' · ' + memoryTime(stats.bestTime) : '—',
     note: 'Побед — ' + stats.wins },
+  { label: 'Угадай игру по интерфейсу', icon: ScanEye, value: 'Угадано — ' + (stats.interfaceWins ?? 0),
+    note: 'Первых попыток — ' + (stats.interfacePlayed ?? 0) },
   { label: 'Сложные выборы', icon: MessagesSquare, value: 'Ответов — ' + stats.votes, note: 'Одобренных вопросов — ' + stats.published },
   { label: 'Угадай цвет', icon: Palette, value: accuracy(stats.heroAccuracy), note: 'Разных персонажей — ' + stats.heroes },
   { label: 'Колба RGB', icon: FlaskConical, value: accuracy(stats.colorAccuracy), note: 'Зачтённых оттенков — ' + stats.colors },

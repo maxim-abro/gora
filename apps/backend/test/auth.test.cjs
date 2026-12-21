@@ -2823,3 +2823,200 @@ test('catalog editing is admin-only, consistent across imports and safe against 
   assert.equal((await api('/games/search?q=orchestra42', null, 200)).items[0].id, id);
   assert.ok(!(await api('/games/search?q=wow', null, 200)).items.some((r) => r.id === id));
 });
+
+async function hudAdmin(name, ip) {
+  const email = name + '@example.org';
+  await db.pool.query(
+    "INSERT INTO users(email,password_hash,verified_at,role) VALUES($1,$2,now(),'admin')",
+    [email, await hashPassword(password)],
+  );
+  return (await api('/auth/login', { email, password }, 200, null, ip)).accessToken;
+}
+
+async function hudPatch(url, body, token, status = 200) {
+  const res = await fetch(base + url, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+  });
+  const result = await res.json();
+  assert.equal(res.status, status, url + ' ' + JSON.stringify(result));
+  return result;
+}
+
+test('tasks belong to one administrator and close, reopen and filter without lost edits', async () => {
+  const a = await hudAdmin('task-one', '192.0.2.151');
+  const b = await hudAdmin('task-two', '192.0.2.152');
+  const { accessToken } = await playerForProgress('tasks@example.org', '192.0.2.153');
+  const path = '/admin/tasks';
+  const task = { id: randomUUID(), title: 'План', notes: 'Личные заметки' };
+  await api(path, null, 401);
+  await api(path, null, 403, accessToken);
+  await api(path, task, 403, accessToken);
+  await api(path, { ...task, title: '   ' }, 400, a);
+  await api(path, task, 201, a);
+  await api(path, task, 201, a);
+  assert.equal((await api(path, null, 200, a)).open, 1);
+  assert.equal((await api(path + '?state=all', null, 200, b)).items.length, 0);
+  const edit = { title: 'Сделано', notes: 'OK', closed: true, revision: 1 };
+  const url = path + '/' + task.id;
+  await hudPatch(url, edit, b, 404);
+  const closed = await hudPatch(url, edit, a);
+  assert.ok(closed.closedAt);
+  await hudPatch(url, edit, a, 409);
+  assert.equal((await api(path, null, 200, a)).items.length, 0);
+  assert.deepEqual((await api(path + '?state=closed', null, 200, a)).items, [closed]);
+  await hudPatch(url, { ...edit, closed: false, revision: closed.revision }, a);
+  assert.equal((await api(path + '?state=all', null, 200, a)).items[0].closedAt, null);
+});
+
+test('interface editor verifies ownership, publication, revisions and WebP uploads', async () => {
+  const admin = await hudAdmin('hud-one', '192.0.2.154');
+  const other = await hudAdmin('hud-two', '192.0.2.155');
+  const { accessToken } = await playerForProgress('editor@example.org', '192.0.2.156');
+  const path = '/admin/interface';
+  await api(path, null, 401);
+  await api(path, null, 403, accessToken);
+  const { items } = await api(path, null, 200, admin);
+  assert.equal(items.length, 10);
+  const round = {
+    id: randomUUID(),
+    gameId: items[0].game.id,
+    note: 'Clue',
+    published: false,
+    uploadId: randomUUID(),
+    parts: 1,
+  };
+  const upload = {
+    uploadId: round.uploadId,
+    part: 0,
+    data: Buffer.from('<svg></svg>').toString('base64'),
+  };
+  await api(path + '/upload', upload, 403, accessToken);
+  await api(path + '/upload', upload, 201, admin);
+  await api(path, round, 400, admin);
+  upload.data =
+    'UklGRjgAAABXRUJQVlA4ICwAAADQAQCdASoMAAwAAgA0JaACdLoB+AADsAD+8Oj3/yC5YXXI1/5sCua5+agAAA==';
+  await api(path + '/upload', upload, 201, admin);
+  await api(path, round, 409, other);
+  await api(path, { ...round, parts: 2 }, 409, admin);
+  await api(path, round, 201, admin);
+  const url = path + '/' + round.id;
+  await api(url, null, 403, accessToken);
+  assert.equal((await api(url, null, 200, admin)).image, 'data:image/webp;base64,' + upload.data);
+  assert.equal((await api(path + '?state=draft', null, 200, admin)).total, 1);
+  const edit = {
+    gameId: round.gameId,
+    note: 'Edited',
+    uploadId: null,
+    parts: 0,
+    published: true,
+    revision: 1,
+  };
+  await hudPatch(url, edit, admin);
+  await hudPatch(url, edit, other, 409);
+  assert.equal((await api(path + '?state=published', null, 200, admin)).total, 11);
+  // Canvas exports from Chromium have a VP8X prefix and an sRGB profile.
+  const plain = Buffer.from(upload.data, 'base64');
+  const prefixed = Buffer.concat([
+    plain.subarray(0, 12),
+    Buffer.from('VP8X'),
+    Buffer.from([10, 0, 0, 0, 32, 0, 0, 0, 11, 0, 0, 11, 0, 0]),
+    Buffer.from('ICCP'),
+    Buffer.from([1, 0, 0, 0, 1, 0]),
+    plain.subarray(12),
+  ]);
+  prefixed.writeUInt32LE(prefixed.length - 8, 4);
+  const uploadId = randomUUID();
+  await api(
+    path + '/upload',
+    { uploadId, part: 0, data: prefixed.subarray(0, 30).toString('base64') },
+    201,
+    admin,
+  );
+  await api(
+    path + '/upload',
+    { uploadId, part: 1, data: prefixed.subarray(30).toString('base64') },
+    201,
+    admin,
+  );
+  await hudPatch(url, { ...edit, published: false, revision: 2, uploadId, parts: 2 }, admin);
+  assert.equal((await api(url, null, 200, admin)).image, 'data:image/webp;base64,' + upload.data);
+  assert.equal(
+    (await db.pool.query('SELECT 1 FROM interface_uploads WHERE upload_id=$1', [uploadId]))
+      .rowCount,
+    0,
+  );
+});
+
+test('interface game keeps answers private, rejects stale submissions and awards once across retries and replays', async () => {
+  const ip = '192.0.2.157';
+  const { id, accessToken, request } = await playerForProgress('hud@example.org', ip);
+  const player = { browserId: randomUUID() };
+  const next = (restart = false) =>
+    api('/interface/next', { ...player, restart }, 200, accessToken, ip);
+  const answer = (q, gameId, status = 200) =>
+    api(
+      '/interface/answer',
+      { ...player, attemptId: q.attemptId, gameId },
+      status,
+      accessToken,
+      ip,
+    );
+  const solution = async () =>
+    (
+      await db.pool.query(
+        'SELECT r.id,game_id FROM interface_players p JOIN interface_rounds r ON p.current_id=r.id WHERE p.user_id=$1',
+        [id],
+      )
+    ).rows[0];
+  const guest = await api('/interface/next', player, 200, null, ip);
+  const q = await next();
+  assert.equal(q.state, 'play');
+  assert.match(q.image, /^data:image\/svg\+xml;base64,/);
+  assert.ok(!('gameId' in q || 'note' in q || 'correctAnswer' in q));
+  assert.deepEqual(await next(true), q);
+  await answer(guest, 1, 409);
+  const first = await solution();
+  await db.pool.query('UPDATE interface_rounds SET revision=revision+1 WHERE id=$1', [first.id]);
+  await answer(q, first.game_id, 409);
+  const fresh = await next();
+  assert.notEqual(fresh.attemptId, q.attemptId);
+  await answer(fresh, 2147483647, 400);
+  const results = await Promise.all([answer(fresh, first.game_id), answer(fresh, first.game_id)]);
+  assert.deepEqual(results[0], results[1]);
+  assert.equal(results[0].credited, true);
+  const progress = await request();
+  assert.equal(progress.xp, 40);
+  assert.ok(earned(progress).includes('interface'));
+  const seen = new Set([first.id]);
+  for (let n = 1; n < 10; n++) {
+    const current = await next();
+    const solutionRow = await solution();
+    assert.ok(!seen.has(solutionRow.id));
+    seen.add(solutionRow.id);
+    const wrong = n === 1;
+    const result = await answer(current, wrong ? first.game_id : null);
+    assert.equal(result.outcome, wrong ? 'wrong' : 'skipped');
+    assert.equal(result.correctAnswer.id, solutionRow.game_id);
+  }
+  assert.deepEqual(await next(), { state: 'finished', played: 10, correct: 1 });
+  const repeat = await next(true);
+  assert.equal(repeat.replay, true);
+  const replay = await answer(repeat, (await solution()).game_id);
+  assert.equal(replay.credited, false);
+  assert.equal((await request()).xp, 40);
+  assert.equal(
+    (await db.pool.query('SELECT 1 FROM interface_answers WHERE user_id=$1', [id])).rowCount,
+    10,
+  );
+  assert.equal(
+    (
+      await db.pool.query(
+        "SELECT 1 FROM achievement_notifications WHERE user_id=$1 AND achievement_id='interface'",
+        [id],
+      )
+    ).rowCount,
+    1,
+  );
+});

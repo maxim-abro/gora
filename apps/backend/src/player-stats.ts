@@ -59,6 +59,9 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        SELECT DISTINCT ON (user_id) user_id, (count(*) OVER (PARTITION BY user_id))::int AS wins, moves, ms
        FROM memory_players p JOIN eligible u ON u.id=p.user_id JOIN memory_results r ON r.player_id=p.id
        ORDER BY user_id, moves, ms
+     ), interfaces AS (
+       SELECT user_id,count(*)::int AS played,count(*) FILTER (WHERE correct)::int AS wins
+       FROM interface_answers a JOIN eligible u ON u.id=a.user_id GROUP BY user_id
      ), rounds AS (
        SELECT user_id,activity,item,played_on,best FROM activity_results r JOIN eligible u ON u.id=r.user_id
      ), played AS (
@@ -93,6 +96,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(edit.crystal_adjustment,0)::float8 AS "crystalAdjustment",
        coalesce(v.votes,0) AS votes, coalesce(a.published,0) AS published,
        coalesce(r.starts,0) AS starts, coalesce(r.best<=250,false)::int AS fast, r.best AS "bestStart",
+       coalesce(i.played,0) AS "interfacePlayed",coalesce(i.wins,0) AS "interfaceWins",
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
        m.moves AS "bestMoves", m.ms::float8 AS "bestTime",
        coalesce(p.quizzes,0) AS quizzes, coalesce(p.tests,0) AS tests,
@@ -113,6 +117,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        FROM progress_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1
      ) edit ON true
      LEFT JOIN votes v ON v.user_id=u.id LEFT JOIN authored a ON a.author_id=u.id
+     LEFT JOIN interfaces i ON i.user_id=u.id
      LEFT JOIN race r ON r.user_id=u.id LEFT JOIN memory m ON m.user_id=u.id
      LEFT JOIN played p ON p.user_id=u.id LEFT JOIN colors c ON c.user_id=u.id`,
     params,
@@ -159,6 +164,8 @@ export function publicPlayer(s: PlayerRow) {
     progress: summary,
     stats: s.stats
       ? {
+          interfaceWins: s.interfaceWins,
+          interfacePlayed: s.interfacePlayed,
           votes,
           published,
           starts,

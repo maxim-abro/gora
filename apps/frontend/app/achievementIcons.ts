@@ -8,7 +8,7 @@ const icons: Record<string, typeof Trophy> = {
   privacy: ShieldCheck, collector: ShoppingBag, stylist: Backpack, first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
   cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
   portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
-  memory: Layers, sharp: Sparkles, explorer: Gamepad2,
+  interface: ScanEye, memory: Layers, sharp: Sparkles, explorer: Gamepad2,
   duel: Popcorn, festival: Tickets, marathon: Film, miner: Pickaxe,
 }
 export const achievementIcon = (id: string) => icons[id] ?? Trophy

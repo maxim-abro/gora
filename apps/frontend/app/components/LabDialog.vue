@@ -14,12 +14,13 @@ import SiteVersion from './SiteVersion.vue'
 
 const props = defineProps<{ project: Project | 'about' }>()
 const isDuel = computed(() => props.project !== 'about' && props.project.id === 'duel')
+const isInterface = computed(() => props.project !== 'about' && props.project.id === 'interface')
 const isMemory = computed(() => props.project !== 'about' && props.project.id === 'memory')
 const isStart = computed(() => props.project !== 'about' && props.project.id === 'start')
 const isHero = computed(() => props.project !== 'about' && props.project.id === 'hero-rgb')
 defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement>()
-const { toastHost } = useSession()
+const { toastHost, ready, account } = useSession()
 const category = ref<Category>()
 // A drag from a range input onto the backdrop can emit a click on the dialog.
 let backdropPointer: number | null = null
@@ -41,7 +42,7 @@ onMounted(() => dialog.value?.showModal())
     ref="dialog"
     aria-labelledby="dialog-title"
     class="m-auto max-h-[90dvh] w-[min(34rem,92vw)] overscroll-contain rounded-2xl border border-white/15 bg-panel text-white shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
-    :class="{ 'duel-dialog': isDuel, 'memory-dialog': isMemory, 'race-dialog': isStart, 'hero-dialog': isHero, 'category-dialog': isHero && !category }"
+    :class="{ 'interface-dialog': isInterface, 'duel-dialog': isDuel, 'memory-dialog': isMemory, 'race-dialog': isStart, 'hero-dialog': isHero, 'category-dialog': isHero && !category }"
     @close="$emit('close')"
     @pointerdown.capture="trackBackdrop"
     @pointerup.capture="trackBackdrop"
@@ -68,6 +69,9 @@ onMounted(() => dialog.value?.showModal())
       <Reaction v-if="isStart" />
       <LazyDuelGame v-else-if="isDuel" />
       <Memory v-else-if="isMemory" />
+      <template v-else-if="isInterface">
+        <LazyInterfaceGame v-if="ready" :key="account?.publicId ?? 'guest'" />
+      </template>
       <template v-else-if="isHero">
         <HeroRgb v-if="category" :key="category" :category="category" />
         <CategoryPicker v-else @select="category = $event" />
@@ -88,6 +92,9 @@ onMounted(() => dialog.value?.showModal())
 </template>
 
 <style scoped>
+.interface-dialog { width: min(96vw, 48rem); max-width: none; max-height: 95dvh; }
+.interface-dialog header { padding-block: .7rem; }
+.interface-dialog h2 { font-size: clamp(1rem, 4vw, 1.3rem); }
 .duel-dialog { width: min(95vw, 49rem); max-width: none; max-height: 95dvh; }
 .duel-dialog header { padding-block: .55rem; }
 @media (max-width: 550px) {

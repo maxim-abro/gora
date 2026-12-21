@@ -21,6 +21,9 @@ import { NotificationSocket } from './notification-socket';
 import { ShopController } from './shop.controller';
 import { ProgressController } from './progress.controller';
 import { MemoryController } from './memory.controller';
+import { TasksController } from './tasks.controller';
+import { InterfaceController } from './interface.controller';
+import { AdminInterfaceController } from './admin-interface.controller';
 import { MemoryService } from './memory.service';
 import { ReactionService } from './reaction.service';
 import { ReactionController } from './reaction.controller';
@@ -66,6 +69,9 @@ class HealthController {
     ChoicesController,
     ReactionController,
     MemoryController,
+    TasksController,
+    AdminInterfaceController,
+    InterfaceController,
     ProgressController,
     ShopController,
     QuestionsController,

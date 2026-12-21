@@ -6,6 +6,7 @@ import { separateParticipants, keyCheck } from './vote-privacy';
 import { seedLegal } from './legal';
 import { Db } from './db';
 import { importGames } from './game-import';
+import { seedInterface } from './interface-seed';
 import { seedReadAchievements, seedLevels } from './notifications';
 export async function migrate(db: Db) {
   const folder = resolve(__dirname, '../migrations');
@@ -24,6 +25,7 @@ export async function migrate(db: Db) {
       // Later migrations publish revisions on top of the original editions.
       if (file === '019_legal.sql') await seedLegal(c);
       if (file === '022_game_catalog.sql') await importGames(c);
+      if (file === '023_tasks_and_interface.sql') await seedInterface(c);
       applied.add(file);
       await c.query('INSERT INTO schema_migrations(name) VALUES ($1)', [file]);
       console.log('Applied', file);

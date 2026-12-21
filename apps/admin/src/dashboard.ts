@@ -1,7 +1,7 @@
 import type { AnalyticsProject, Dashboard, DashboardDay } from '@gora/shared'
 
 export const catalog = {
-  start: 'Старт Формулы-1', memory: 'Пиксельная память', choices: 'Сложные выборы',
+  interface: 'Угадай игру по интерфейсу', start: 'Старт Формулы-1', memory: 'Пиксельная память', choices: 'Сложные выборы',
   duel: 'Кинодуэль', 'hero-rgb': 'Угадай цвет', color: 'Колба RGB',
   cinema: 'Угадай фильм', raid: 'Кто ты в рейде?',
 } satisfies Record<AnalyticsProject, string>

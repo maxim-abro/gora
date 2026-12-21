@@ -92,7 +92,7 @@ h1 { font-size: clamp(23px, 2.45vw, 32px); line-height: 1.24; font-weight: 730; 
 .sign-in:hover { background: #a6fa7b; color: #111b0c }
 .back { margin-top: 20px; font-weight: 560 }
 .workspace { --rail: 246px; padding-left: var(--rail) }
-.rail { background: #10131a; position: fixed; inset: 0 auto 0 0; width: var(--rail); border-right: 1px solid var(--line) }
+.rail { overflow-y: auto; background: #10131a; position: fixed; inset: 0 auto 0 0; width: var(--rail); border-right: 1px solid var(--line) }
 nav { display: flex; flex-direction: column; min-height: 100%; gap: 5px }
 .rail nav { padding: 0 16px 21px }
 .brand { display: flex; height: 73px; align-items: center; padding: 0 11px; margin-bottom: 12px }

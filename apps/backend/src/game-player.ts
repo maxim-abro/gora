@@ -32,12 +32,12 @@ export async function gamePlayer(
 // Guests and accounts never share a player row, even on the same device.
 export async function resolvePlayer(
   c: PoolClient,
-  game: 'reaction' | 'memory',
+  game: 'reaction' | 'memory' | 'interface',
   { browser, userId }: GamePlayer,
   create = false,
 ) {
-  const table = game === 'memory' ? 'memory' : 'reaction';
-  const lock = game === 'memory' ? 503 : 501;
+  const table = game;
+  const lock = { reaction: 501, memory: 503, interface: 511 }[game];
   const owner = userId ?? browser;
   const column = userId ? 'user_id' : 'browser_hash';
   if (userId) {

@@ -1,0 +1,164 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { IsBoolean, IsInt, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import type { Request, Response } from 'express';
+import { randomUUID } from 'node:crypto';
+import type { InterfaceQuestion, InterfaceResult } from '@gora/shared';
+import { AccessLevel } from './access';
+import { AuthService } from './auth.service';
+import { gamePlayer, resolvePlayer } from './game-player';
+import { Db } from './db';
+import { recordMilestones } from './notifications';
+
+class PlayerDto {
+  @IsUUID('4') browserId!: string;
+}
+class NextDto extends PlayerDto {
+  @IsBoolean() restart = false;
+}
+class AnswerDto extends PlayerDto {
+  @IsUUID('4') attemptId!: string;
+  @ValidateIf((_, v) => v !== null) @IsInt() @Min(1) @Max(2147483647) gameId!: number | null;
+}
+
+export function picture(row: { vector: boolean; image: Buffer }) {
+  return (
+    'data:image/' + (row.vector ? 'svg+xml' : 'webp') + ';base64,' + row.image.toString('base64')
+  );
+}
+
+const active =
+  'FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id WHERE r.published AND g.visible';
+
+@Controller('interface')
+@AccessLevel('public')
+export class InterfaceController {
+  constructor(
+    private readonly db: Db,
+    private readonly auth: AuthService,
+  ) {}
+
+  @Post('next')
+  @HttpCode(200)
+  async next(
+    @Body() dto: NextDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<InterfaceQuestion> {
+    const player = await gamePlayer(this.auth, req, res, dto.browserId);
+    return this.db.tx(async (c) => {
+      const id = await resolvePlayer(c, 'interface', player, true);
+      const {
+        rows: [p],
+      } = await c.query('SELECT * FROM interface_players WHERE id=$1', [id]);
+      const pick = async (seen: string[]) =>
+        (
+          await c.query(
+            `SELECT r.id,r.revision,r.vector,r.image,EXISTS(SELECT 1 FROM interface_answers a WHERE a.user_id=$3 AND a.round_id=r.id) AS replay
+         ${active} AND NOT(r.id=ANY($1::uuid[]))
+         ORDER BY (r.id=$2) DESC NULLS LAST,random() LIMIT 1`,
+            [seen, p.current_id, player.userId],
+          )
+        ).rows[0];
+      let row = await pick(p.seen);
+      if (!row) {
+        if (!p.seen.length || !(await c.query('SELECT 1 ' + active + ' LIMIT 1')).rowCount)
+          return { state: 'empty', played: 0, correct: 0 };
+        if (!dto.restart) return { state: 'finished', played: p.seen.length, correct: p.correct };
+        row = await pick([]);
+        if (!row) return { state: 'empty', played: 0, correct: 0 };
+        p.seen = [];
+        p.correct = 0;
+      }
+      let attemptId = p.attempt_id;
+      if (row.id !== p.current_id || row.revision !== p.current_revision) {
+        attemptId = randomUUID();
+        await c.query(
+          `UPDATE interface_players SET current_id=$2,current_revision=$3,attempt_id=$4,
+          seen=$5,correct=$6 WHERE id=$1`,
+          [id, row.id, row.revision, attemptId, p.seen, p.correct],
+        );
+      }
+      return {
+        state: 'play',
+        attemptId,
+        image: picture(row),
+        replay: row.replay,
+        played: p.seen.length,
+        correct: p.correct,
+      };
+    });
+  }
+
+  @Post('answer')
+  @HttpCode(200)
+  async answer(
+    @Body() dto: AnswerDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<InterfaceResult> {
+    const player = await gamePlayer(this.auth, req, res, dto.browserId);
+    return this.db.tx(async (c) => {
+      const id = await resolvePlayer(c, 'interface', player);
+      const {
+        rows: [p],
+      } = await c.query('SELECT * FROM interface_players WHERE id=$1', [id]);
+      if (p?.last_attempt === dto.attemptId) return p.last_result;
+      if (p?.attempt_id !== dto.attemptId) throw new ConflictException('STALE_ROUND');
+      const {
+        rows: [row],
+      } = await c.query(
+        `SELECT r.note,g.id,g.title,g.title_ru,g.release_year ${active}
+        AND r.id=$1 AND r.revision=$2 FOR SHARE OF r,g`,
+        [p.current_id, p.current_revision],
+      );
+      if (!row) throw new ConflictException('STALE_ROUND');
+      if (
+        dto.gameId !== null &&
+        !(await c.query('SELECT 1 FROM game_catalog WHERE id=$1 AND visible', [dto.gameId]))
+          .rowCount
+      )
+        throw new BadRequestException('UNKNOWN_GAME');
+      const correct = dto.gameId === row.id;
+      let credited = false;
+      if (player.userId) {
+        const insert = await c.query(
+          `INSERT INTO interface_answers(user_id,round_id,correct)
+          VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
+          [player.userId, p.current_id, correct],
+        );
+        if (insert.rowCount) {
+          credited = correct;
+          if (correct) await recordMilestones(c, player.userId);
+        }
+      }
+      const result: InterfaceResult = {
+        correctAnswer: {
+          id: row.id,
+          title: row.title,
+          titleRu: row.title_ru,
+          year: row.release_year,
+        },
+        note: row.note,
+        outcome: correct ? 'correct' : dto.gameId === null ? 'skipped' : 'wrong',
+        credited,
+        correct: p.correct + Number(correct),
+        played: p.seen.length + 1,
+      };
+      await c.query(
+        `UPDATE interface_players SET seen=array_append(seen,current_id),correct=$2,
+        last_attempt=attempt_id,last_result=$3,current_id=NULL,current_revision=NULL,attempt_id=NULL WHERE id=$1`,
+        [id, result.correct, result],
+      );
+      return result;
+    });
+  }
+}

@@ -116,7 +116,7 @@ export type Inventory = {
   received?: string[]
 }
 
-export type AnalyticsProject = 'choices' | 'start' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
+export type AnalyticsProject = 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
 export type SiteEvent = { browserId: string; launch?: { id: string; project: AnalyticsProject } }
 export type DashboardPeriod = 1 | 7 | 30
 export interface DashboardDay {
@@ -210,4 +210,49 @@ export interface GamePage {
   items: CatalogGame[]
   total: number
   limit: number
+}
+
+export interface AdminTask {
+  id: string
+  title: string
+  notes: string
+  closed: boolean
+  revision: number
+  createdAt: string
+  closedAt: string | null
+}
+
+export interface AdminTaskList {
+  items: AdminTask[]
+  open: number
+  closed: number
+  limit: number
+}
+
+export interface InterfaceRound {
+  id: string
+  game: GameSuggestion
+  gameVisible: boolean
+  note: string
+  published: boolean
+  revision: number
+  createdAt: string
+}
+
+export interface InterfaceList {
+  items: InterfaceRound[]
+  total: number
+  limit: number
+}
+
+export type InterfaceScore = { played: number; correct: number }
+export type InterfaceQuestion = InterfaceScore & (
+  | { state: 'play'; attemptId: string; image: string; replay: boolean }
+  | { state: 'empty' | 'finished' }
+)
+export type InterfaceResult = InterfaceScore & {
+  correctAnswer: GameSuggestion
+  outcome: 'correct' | 'wrong' | 'skipped'
+  note: string
+  credited: boolean
 }

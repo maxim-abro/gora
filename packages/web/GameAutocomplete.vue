@@ -4,6 +4,7 @@ import type { GameSuggestion } from '@gora/shared'
 import { errorText } from './client'
 
 const props = defineProps<{
+  above?: boolean
   search: (text: string, signal: AbortSignal) => Promise<GameSuggestion[]>
 }>()
 const emit = defineEmits<{ select: [game: GameSuggestion]; change: [] }>()
@@ -54,7 +55,7 @@ function choose(item?: GameSuggestion) {
 </script>
 
 <template>
-  <div class="game-picker">
+  <div class="game-picker" :class="{ above }">
     <input ref="input" v-model="value" type="search" role="combobox" autocomplete="off"
       maxlength="100" placeholder="Например, вов или GTA 5" aria-label="Найти игру"
       aria-autocomplete="list" :aria-expanded="open && options.length > 0" :aria-controls="id"
@@ -75,9 +76,11 @@ function choose(item?: GameSuggestion) {
 
 <style scoped>
 .game-picker { position: relative; font-size: 14px; color: #edf2fb }
-input { font: inherit; background: #0e1219; width: 100%; color: inherit; padding: 12px; border: 1px solid #394557; border-radius: 9px }
+input { box-sizing: border-box; font: inherit; background: #0e1219; width: 100%; color: inherit; padding: 12px; border: 1px solid #394557; border-radius: 9px }
 input:focus { outline: none; border-color: #86ed50 }
 .picker-options, .picker-note { position: absolute; z-index: 4; left: 0; right: 0; top: calc(100% + 6px); background: #181d27; border: 1px solid #343c4a; border-radius: 10px; padding: 5px; box-shadow: 0 15px 40px #0006; overflow: auto; max-height: min(45dvh, 320px) }
+.above :is(.picker-note,.picker-options) { top: auto; bottom: calc(100% + 6px); max-height: min(32dvh, 204px) }
+@media (max-width: 640px) { .game-picker input { font-size: 16px } }
 .picker-note { padding: 14px; color: #adb7c9 }
 [role=option] { cursor: pointer; display: flex; padding: 10px; justify-content: space-between; align-items: center; gap: 12px; overflow-wrap: anywhere; border-radius: 6px }
 [role=option]:hover, [aria-selected=true] { background: #263d20; color: #abf884 }

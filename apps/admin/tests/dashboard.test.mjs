@@ -18,7 +18,7 @@ test('Rank includes unplayed projects and separates games and tests', () => {
   const data = [{id:'cinema', launches:3, players:1}, {id:'start', launches:2, players:2}]
   assert.equal(ranking(data,'all')[0].id, 'cinema')
   assert.equal(ranking(data,'games')[0].id, 'start')
-  assert.equal(ranking(data,'games').length, 6)
+  assert.equal(ranking(data,'games').length, 7)
   assert.equal(ranking(data,'tests').length, 2)
   assert.equal(ranking(data,'tests')[1].launches, 0)
   assert.deepEqual(distribution([],true),[])

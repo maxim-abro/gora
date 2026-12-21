@@ -2,6 +2,8 @@
 export function adminLink(origin: string, next: unknown, review?: unknown, player?: unknown) {
   if (next === 'admin-legal') return new URL('/legal',origin).href
   if (next === 'admin-users') return new URL('/users', origin).href
+  if (next === 'admin-tasks') return new URL('/tasks', origin).href
+  if (next === 'admin-interface') return new URL('/interface', origin).href
   if (next === 'admin-games') return new URL('/games', origin).href
   if (next === 'admin-history') {
     const url = new URL('/history', origin)

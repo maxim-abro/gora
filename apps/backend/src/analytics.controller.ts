@@ -34,6 +34,7 @@ class Launch {
     'duel',
     'hero-rgb',
     'memory',
+    'interface',
     'color',
     'raid',
     'cinema',

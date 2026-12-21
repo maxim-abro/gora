@@ -15,6 +15,8 @@ export interface XpBoard {
 export interface PlayerProfile extends PublicPlayer {
   progress: Progress
   stats: null | {
+    interfacePlayed?: number
+    interfaceWins?: number
     votes: number
     published: number
     starts: number
