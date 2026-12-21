@@ -62,7 +62,11 @@ export class InterfaceController {
       const pick = async (seen: string[]) =>
         (
           await c.query(
-            `SELECT r.id,r.revision,r.vector,r.image,EXISTS(SELECT 1 FROM interface_answers a WHERE a.user_id=$3 AND a.round_id=r.id) AS replay
+            `SELECT r.id,r.revision,r.vector,r.image,
+         coalesce(nullif(r.hint,''),CASE WHEN g.release_year IS NOT NULL
+           THEN 'Год выхода игры — ' || g.release_year || '.'
+           ELSE 'Символов в названии с пробелами — ' || char_length(g.title) || '.' END) AS hint,
+         EXISTS(SELECT 1 FROM interface_answers a WHERE a.user_id=$3 AND a.round_id=r.id) AS replay
          ${active} AND NOT(r.id=ANY($1::uuid[]))
          ORDER BY (r.id=$2) DESC NULLS LAST,random() LIMIT 1`,
             [seen, p.current_id, player.userId],
@@ -91,6 +95,7 @@ export class InterfaceController {
         state: 'play',
         attemptId,
         image: picture(row),
+        hint: row.hint,
         replay: row.replay,
         played: p.seen.length,
         correct: p.correct,
@@ -116,7 +121,7 @@ export class InterfaceController {
       const {
         rows: [row],
       } = await c.query(
-        `SELECT r.note,g.id,g.title,g.title_ru,g.release_year ${active}
+        `SELECT r.note,r.credit,g.id,g.title,g.title_ru,g.release_year ${active}
         AND r.id=$1 AND r.revision=$2 FOR SHARE OF r,g`,
         [p.current_id, p.current_revision],
       );
@@ -148,6 +153,7 @@ export class InterfaceController {
           year: row.release_year,
         },
         note: row.note,
+        ...(row.credit && { credit: row.credit }),
         outcome: correct ? 'correct' : dto.gameId === null ? 'skipped' : 'wrong',
         credited,
         correct: p.correct + Number(correct),

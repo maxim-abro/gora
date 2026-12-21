@@ -54,7 +54,7 @@ watch(() => route.fullPath, () => { mobile.value = false })
         <div class="gate-body">
           <span class="overline"><ShieldCheck :size="16" /> Управление сайтом</span>
           <h1>Панель администратора</h1>
-          <p v-if="!ready" role="status">Проверяем доступ…</p>
+          <p v-if="!ready || !route.name" role="status">Проверяем доступ…</p>
           <template v-else-if="unavailable">
             <p>Не удалось проверить сеанс. Проверь подключение.</p>
             <ElButton type="primary" @click="restore">Попробовать снова</ElButton>

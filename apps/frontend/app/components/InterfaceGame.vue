@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Check, RotateCcw, ScanEye, ZoomIn, ZoomOut } from '@lucide/vue'
+import { ArrowRight, Check, Lightbulb, ChevronDown, RotateCcw, ScanEye, ZoomIn, ZoomOut } from '@lucide/vue'
 import type { GameSuggestion, InterfaceQuestion, InterfaceResult } from '@gora/shared'
 import GameAutocomplete from '@gora/web/GameAutocomplete.vue'
 import { ApiError, errorText, useSession } from '~/account'
@@ -81,10 +81,19 @@ onMounted(() => next())
         </p>
         <p v-if="result.outcome === 'wrong' && selected" class="text-sm text-muted">Твой вариант — {{ selected.title }}</p>
         <p v-if="result.note" class="text-sm leading-relaxed">{{ result.note }}</p>
+        <p v-if="result.credit" class="text-xs leading-relaxed text-muted">
+          Фрагмент <a :href="result.credit.source" class="underline" target="_blank" rel="noopener noreferrer">скриншота</a>
+          · {{ result.credit.author }} ·
+          <a :href="result.credit.licenseUrl" class="underline" target="_blank" rel="noopener noreferrer">{{ result.credit.license }}</a>
+        </p>
         <GameReward :reward="reward" />
         <button class="btn primary mt-2 w-full" :disabled="busy" @click="next()">Дальше <ArrowRight :size="18" /></button>
       </section>
       <template v-else>
+        <details v-if="question.hint" :key="question.attemptId" class="clue">
+          <summary><Lightbulb :size="17" />Подсказка<ChevronDown :size="16" /></summary>
+          <p>{{ question.hint }}</p>
+        </details>
         <fieldset :disabled="busy" class="min-w-0 space-y-3">
           <legend class="mb-2 text-sm font-semibold">Начни вводить название и выбери игру</legend>
           <GameAutocomplete above :search="suggest" @select="selected = $event" @change="selected = undefined" />
@@ -116,6 +125,12 @@ onMounted(() => next())
 </template>
 
 <style scoped>
+.clue { font-size: .875rem; border: 1px solid #ffcf6e30; border-radius: .75rem; background: #ffcf6e08; }
+.clue summary { list-style: none; display: flex; align-items: center; gap: .5rem; cursor: pointer; min-height: 42px; padding: .5rem .85rem; color: #ffda84; font-weight: 600; }
+.clue summary::-webkit-details-marker { display: none; }
+.clue summary svg:last-child { margin-left: auto; }
+.clue[open] summary svg:last-child { transform: rotate(180deg); }
+.clue p { padding: 0 .85rem .75rem; overflow-wrap: anywhere; line-height: 1.5; }
 .fragment { display: grid; width: 100%; background: #070a10; border: 1px solid var(--color-line); border-radius: .9rem; position: relative; overflow: auto; cursor: zoom-in; }
 .fragment img { width: 100%; max-height: min(39dvh, 23rem); object-fit: contain; margin: auto; }
 .fragment span { position: absolute; bottom: .45rem; right: .45rem; background: #10131acf; padding: .4rem; border-radius: .5rem; }

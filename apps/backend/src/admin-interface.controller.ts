@@ -45,6 +45,7 @@ class Fields {
   @IsInt() @Min(1) @Max(2147483647) gameId!: number;
   @IsBoolean() published!: boolean;
   @IsString() @MaxLength(320) note!: string;
+  @ValidateIf((_, v) => v !== undefined) @IsString() @MaxLength(220) hint?: string;
   @ValidateIf((_, v) => v !== null) @IsUUID('4') uploadId!: string | null;
   @IsInt() @Min(0) @Max(24) parts!: number;
 }
@@ -117,8 +118,8 @@ export class AdminInterfaceController {
       [state],
     );
     const { rows } = await this.db.pool.query<InterfaceRound>(
-      `SELECT r.id,r.note,r.published,r.created_at AS "createdAt",r.revision,
-      g.visible AS "gameVisible",json_build_object('id',g.id,'title',g.title,'titleRu',g.title_ru,'year',g.release_year) AS game
+      `SELECT r.id,r.note,r.hint,r.published,r.created_at AS "createdAt",r.revision,
+      r.vector AS "needsScreenshot",g.visible AS "gameVisible",json_build_object('id',g.id,'title',g.title,'titleRu',g.title_ru,'year',g.release_year) AS game
       FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id WHERE ($1::boolean IS NULL OR r.published=$1)
       ORDER BY r.created_at DESC,r.id LIMIT $2 OFFSET $3`,
       [state, limit, (q.page - 1) * limit],
@@ -159,7 +160,7 @@ export class AdminInterfaceController {
   }
 
   private save(owner: string, id: string, d: Fields, revision?: number) {
-    if (d.note.includes('\0') || Boolean(d.uploadId) !== Boolean(d.parts))
+    if (d.note.includes('\0') || d.hint?.includes('\0') || Boolean(d.uploadId) !== Boolean(d.parts))
       throw new BadRequestException();
     return this.db.tx(async (c) => {
       const {
@@ -177,17 +178,26 @@ export class AdminInterfaceController {
         if (same) return same;
         const image = await imageFor(c, owner, d);
         const insert = await c.query(
-          `INSERT INTO interface_rounds(id,game_id,note,published,image) VALUES ($1,$2,$3,$4,$5)
+          `INSERT INTO interface_rounds(id,game_id,note,published,image,hint) VALUES ($1,$2,$3,$4,$5,$6)
            ON CONFLICT DO NOTHING`,
-          [...fields, image],
+          [...fields, image, d.hint?.trim() ?? ''],
         );
         if (!insert.rowCount) throw new ConflictException('STALE_ROUND');
       } else {
         const image = d.uploadId ? await imageFor(c, owner, d) : null;
+        if (d.published && !image) {
+          const old = await c.query(
+            'SELECT vector FROM interface_rounds WHERE id=$1 AND revision=$2',
+            [id, revision],
+          );
+          if (old.rows[0]?.vector) throw new BadRequestException('IMAGE_REQUIRED');
+        }
         const update = await c.query(
           `UPDATE interface_rounds SET game_id=$2,note=$3,published=$4,
-          image=coalesce($5::bytea,image),vector=vector AND $5 IS NULL,revision=revision+1 WHERE id=$1 AND revision=$6`,
-          [...fields, image, revision],
+          image=coalesce($5::bytea,image),vector=vector AND $5 IS NULL,
+          hint=coalesce($7,CASE WHEN game_id=$2 THEN hint ELSE '' END),
+          credit=CASE WHEN $5 IS NULL THEN credit END,revision=revision+1 WHERE id=$1 AND revision=$6`,
+          [...fields, image, revision, d.hint?.trim() ?? null],
         );
         if (!update.rowCount) throw new ConflictException('STALE_ROUND');
       }

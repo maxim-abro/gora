@@ -233,6 +233,8 @@ export interface InterfaceRound {
   id: string
   game: GameSuggestion
   gameVisible: boolean
+  needsScreenshot?: boolean
+  hint?: string
   note: string
   published: boolean
   revision: number
@@ -247,10 +249,17 @@ export interface InterfaceList {
 
 export type InterfaceScore = { played: number; correct: number }
 export type InterfaceQuestion = InterfaceScore & (
-  | { state: 'play'; attemptId: string; image: string; replay: boolean }
+  | { state: 'play'; attemptId: string; image: string; replay: boolean; hint?: string }
   | { state: 'empty' | 'finished' }
 )
+export interface InterfaceCredit {
+  source: string
+  author: string
+  license: string
+  licenseUrl: string
+}
 export type InterfaceResult = InterfaceScore & {
+  credit?: InterfaceCredit
   correctAnswer: GameSuggestion
   outcome: 'correct' | 'wrong' | 'skipped'
   note: string

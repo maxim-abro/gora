@@ -3,18 +3,40 @@ import { ref, shallowRef } from 'vue'
 import { ChevronRight, Plus } from '@lucide/vue'
 import { ElButton, ElMessage, ElPagination, ElTag } from 'element-plus'
 import type { InterfaceList, InterfaceRound } from '@gora/shared'
+import { ApiError, errorText } from '@gora/web/client'
+import { api } from './session'
 import { stamp } from './dashboard'
 import { useAdminList } from './useAdminList'
 import RoundEditor from './RoundEditor.vue'
 
 const { state, page, data, error, loading, reload } = useAdminList<InterfaceList>('/admin/interface', 'all')
 const editor = ref(false)
+const changing = ref('')
 const current = shallowRef<InterfaceRound>()
 const filters = { all: 'Все', published: 'Опубликованные', draft: 'Черновики' }
 
 function edit(row?: InterfaceRound) {
   current.value = row
   editor.value = true
+}
+
+async function toggle(item: InterfaceRound) {
+  if (changing.value || loading.value) return
+  if (item.needsScreenshot) return edit(item)
+  changing.value = item.id
+  try {
+    await api('/admin/interface/' + item.id, {
+      gameId: item.game.id, published: !item.published, note: item.note,
+      uploadId: null, parts: 0, revision: item.revision,
+    }, 'PATCH')
+    ElMessage.success(item.published ? 'Раунд снят с публикации' : 'Раунд опубликован')
+    reload()
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 409 || e.code === 'UNKNOWN_GAME')) {
+      ElMessage.warning('Раунд или игра изменились. Список обновлён.')
+      reload()
+    } else ElMessage.error(errorText(e))
+  } finally { changing.value = '' }
 }
 
 function saved(published: boolean) {
@@ -38,17 +60,23 @@ function saved(published: boolean) {
     <div v-if="error" class="empty" role="alert">{{ error }} <ElButton text @click="reload">Повторить</ElButton></div>
     <div v-else-if="!data?.items.length" class="empty">{{ loading ? 'Загрузка…' : 'Здесь пока нет раундов' }}</div>
     <template v-else>
-      <button v-for="item in data.items" :key="item.id" class="round" :disabled="loading" @click="edit(item)">
-        <span class="game">
-          <strong>{{ item.game.title }} {{ item.game.year || '' }}</strong>
-          <span>{{ item.note || 'Без пояснения' }}</span>
-        </span>
-        <small>{{ stamp(item.createdAt) }}</small>
-        <ElTag :type="!item.gameVisible ? 'warning' : item.published ? 'success' : 'info'">
-          {{ !item.gameVisible ? 'Игра скрыта' : item.published ? 'Опубликован' : 'Черновик' }}
-        </ElTag>
-        <ChevronRight :size="16" />
-      </button>
+      <div v-for="item in data.items" :key="item.id" class="entry">
+        <button class="round" :disabled="loading || !!changing" @click="edit(item)">
+          <span class="game">
+            <strong>{{ item.game.title }} {{ item.game.year || '' }}</strong>
+            <span>{{ item.note || 'Без пояснения' }}</span>
+          </span>
+          <small>{{ stamp(item.createdAt) }}</small>
+          <ElTag :type="!item.gameVisible || item.needsScreenshot ? 'warning' : item.published ? 'success' : 'info'">
+            {{ !item.gameVisible ? 'Игра скрыта' : item.needsScreenshot ? 'Нужен скриншот' : item.published ? 'Опубликован' : 'Черновик' }}
+          </ElTag>
+          <ChevronRight :size="16" />
+        </button>
+        <ElButton size="small" :loading="changing === item.id" :disabled="loading || !!changing || (!item.published && !item.gameVisible && !item.needsScreenshot)"
+          :type="item.published ? 'default' : 'primary'" plain @click="toggle(item)">
+          {{ item.published ? 'Снять с публикации' : item.needsScreenshot ? 'Добавить скриншот' : 'Опубликовать' }}
+        </ElButton>
+      </div>
       <footer>
         <span>Раундов — {{ data.total }}</span>
         <ElPagination v-model:current-page="page" :pager-count="5" :page-size="data.limit" :total="data.total"
@@ -64,16 +92,24 @@ function saved(published: boolean) {
 .filters { display: flex; padding: 13px; gap: 5px; flex-wrap: wrap }
 .filters button { padding: 10px 12px; font-weight: 630; border-radius: 9px }
 .filters button[aria-pressed=true] { color: #a4f574; background: #86ed501d }
-.round { display: grid; width: 100%; padding: 18px 22px; text-align: left; border-top: 1px solid var(--line); grid-template-columns: minmax(0,1fr) 135px 116px 16px; gap: 18px; align-items: center }
-.round:hover { background: #1b202b }
+.entry { display: grid; grid-template-columns: minmax(0,1fr) 158px; border-top: 1px solid var(--line); padding-right: 20px; align-items: center }
+.round { display: grid; width: 100%; padding: 18px 22px; text-align: left; grid-template-columns: minmax(0,1fr) 124px 140px 16px; gap: 14px; align-items: center }
+.entry .el-button { min-height: 34px; font-size: 12px }
+.entry:hover { background: #1b202b }
 .game { display: grid; gap: 6px; overflow-wrap: anywhere }
 .game strong { color: #eef4fc; font-size: 15px }
 .game span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
 .round .el-tag { justify-self: start }
-@media (max-width: 760px) {
+@media (max-width: 1160px) {
+  .round { grid-template-columns: minmax(0,1fr) 140px 16px }
+  .round small { display: none }
+}
+@media (max-width: 740px) {
   .filters { padding: 9px 5px; gap: 1px }
   .filters button { font-size: 12px; padding: 8px }
-  .round { padding: 15px; grid-template-columns: 1fr auto 16px; gap: 8px }
+  .entry { grid-template-columns: minmax(0,1fr); padding: 0 14px 12px }
+  .round { padding: 14px 0 8px; grid-template-columns: minmax(0,1fr) auto 16px; gap: 8px }
+  .round small { display: block }
   .game { grid-column: 1/-1 }
 }
 </style>

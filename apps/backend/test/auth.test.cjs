@@ -2877,12 +2877,32 @@ test('interface editor verifies ownership, publication, revisions and WebP uploa
   const path = '/admin/interface';
   await api(path, null, 401);
   await api(path, null, 403, accessToken);
-  const { items } = await api(path, null, 200, admin);
+  const { items } = await api(path + '?state=published', null, 200, admin);
   assert.equal(items.length, 10);
+  assert.ok(items.every((r) => !r.needsScreenshot && r.gameVisible));
+  const drafts = await api(path + '?state=draft', null, 200, admin);
+  assert.equal(drafts.total, 10);
+  for (const r of [...items, ...drafts.items]) {
+    assert.ok(r.hint.length > 20 && r.hint.length <= 220);
+    assert.ok(!r.hint.toLowerCase().includes(r.game.title.toLowerCase()));
+  }
+  assert.ok(drafts.items.every((r) => r.needsScreenshot));
+  const draft = drafts.items[0];
+  const noImage = {
+    gameId: draft.game.id,
+    note: draft.note,
+    revision: draft.revision,
+    published: true,
+    uploadId: null,
+    parts: 0,
+  };
+  const invalid = await hudPatch(path + '/' + draft.id, noImage, admin, 400);
+  assert.equal(invalid.message, 'IMAGE_REQUIRED');
   const round = {
     id: randomUUID(),
     gameId: items[0].game.id,
     note: 'Clue',
+    hint: 'Начальная подсказка',
     published: false,
     uploadId: randomUUID(),
     parts: 1,
@@ -2900,11 +2920,12 @@ test('interface editor verifies ownership, publication, revisions and WebP uploa
   await api(path + '/upload', upload, 201, admin);
   await api(path, round, 409, other);
   await api(path, { ...round, parts: 2 }, 409, admin);
+  await api(path, { ...round, hint: 'Д'.repeat(221) }, 400, admin);
   await api(path, round, 201, admin);
   const url = path + '/' + round.id;
   await api(url, null, 403, accessToken);
   assert.equal((await api(url, null, 200, admin)).image, 'data:image/webp;base64,' + upload.data);
-  assert.equal((await api(path + '?state=draft', null, 200, admin)).total, 1);
+  assert.equal((await api(path + '?state=draft', null, 200, admin)).total, 11);
   const edit = {
     gameId: round.gameId,
     note: 'Edited',
@@ -2915,7 +2936,9 @@ test('interface editor verifies ownership, publication, revisions and WebP uploa
   };
   await hudPatch(url, edit, admin);
   await hudPatch(url, edit, other, 409);
-  assert.equal((await api(path + '?state=published', null, 200, admin)).total, 11);
+  const visible = await api(path + '?state=published', null, 200, admin);
+  assert.equal(visible.total, 11);
+  assert.equal(visible.items.find((r) => r.id === round.id).hint, round.hint);
   // Canvas exports from Chromium have a VP8X prefix and an sRGB profile.
   const plain = Buffer.from(upload.data, 'base64');
   const prefixed = Buffer.concat([
@@ -2940,7 +2963,13 @@ test('interface editor verifies ownership, publication, revisions and WebP uploa
     201,
     admin,
   );
-  await hudPatch(url, { ...edit, published: false, revision: 2, uploadId, parts: 2 }, admin);
+  await hudPatch(
+    url,
+    { ...edit, hint: 'Правка подсказки', published: false, revision: 2, uploadId, parts: 2 },
+    admin,
+  );
+  const saved = await api(path + '?state=draft', null, 200, admin);
+  assert.equal(saved.items.find((r) => r.id === round.id).hint, 'Правка подсказки');
   assert.equal((await api(url, null, 200, admin)).image, 'data:image/webp;base64,' + upload.data);
   assert.equal(
     (await db.pool.query('SELECT 1 FROM interface_uploads WHERE upload_id=$1', [uploadId]))
@@ -2973,7 +3002,9 @@ test('interface game keeps answers private, rejects stale submissions and awards
   const guest = await api('/interface/next', player, 200, null, ip);
   const q = await next();
   assert.equal(q.state, 'play');
-  assert.match(q.image, /^data:image\/svg\+xml;base64,/);
+  assert.match(q.image, /^data:image\/webp;base64,/);
+  assert.ok(!('credit' in q));
+  assert.ok(q.hint.length > 20);
   assert.ok(!('gameId' in q || 'note' in q || 'correctAnswer' in q));
   assert.deepEqual(await next(true), q);
   await answer(guest, 1, 409);
@@ -2986,6 +3017,7 @@ test('interface game keeps answers private, rejects stale submissions and awards
   const results = await Promise.all([answer(fresh, first.game_id), answer(fresh, first.game_id)]);
   assert.deepEqual(results[0], results[1]);
   assert.equal(results[0].credited, true);
+  assert.ok(results[0].credit.source.startsWith('https://commons.wikimedia.org/wiki/File:'));
   const progress = await request();
   assert.equal(progress.xp, 40);
   assert.ok(earned(progress).includes('interface'));
@@ -3019,4 +3051,66 @@ test('interface game keeps answers private, rejects stale submissions and awards
     ).rowCount,
     1,
   );
+});
+
+test('unpublishing a screenshot removes it from play immediately, keeps author credit and blocks stale attempts', async () => {
+  const admin = await hudAdmin('publication-admin', '192.0.2.158');
+  const player = { browserId: randomUUID() };
+  const path = '/admin/interface';
+  const next = () => api('/interface/next', player, 200, null, '192.0.2.159');
+  const current = await next();
+  const {
+    rows: [row],
+  } = await db.pool.query(
+    'SELECT id,game_id,note,revision,credit FROM interface_rounds WHERE image=$1',
+    [Buffer.from(current.image.split(',')[1], 'base64')],
+  );
+  const url = path + '/' + row.id;
+  const change = {
+    gameId: row.game_id,
+    note: row.note,
+    published: false,
+    revision: row.revision,
+    uploadId: null,
+    parts: 0,
+  };
+  await hudPatch(url, change, admin);
+  const published = await api(path + '?state=published', null, 200, admin);
+  assert.ok(!published.items.some((item) => item.id === row.id));
+  await api(
+    '/interface/answer',
+    { ...player, attemptId: current.attemptId, gameId: row.game_id },
+    409,
+    null,
+    '192.0.2.159',
+  );
+  assert.notEqual((await next()).image, current.image);
+  await hudPatch(url, { ...change, published: true, revision: row.revision + 1 }, admin);
+  const {
+    rows: [restored],
+  } = await db.pool.query('SELECT credit,published FROM interface_rounds WHERE id=$1', [row.id]);
+  assert.ok(restored.published);
+  assert.deepEqual(restored.credit, row.credit);
+  assert.equal((await api(url, null, 200, admin)).image, current.image);
+});
+
+test('an empty hint falls back to release year and never includes the title', async () => {
+  const player = { browserId: randomUUID() };
+  const path = '/interface/next';
+  const ip = '192.0.2.160';
+  const first = await api(path, player, 200, null, ip);
+  const {
+    rows: [row],
+  } = await db.pool.query(
+    'SELECT r.id,g.release_year FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id WHERE r.image=$1',
+    [Buffer.from(first.image.split(',')[1], 'base64')],
+  );
+  await db.pool.query("UPDATE interface_rounds SET hint='' WHERE id=$1", [row.id]);
+  try {
+    const again = await api(path, player, 200, null, ip);
+    assert.equal(again.hint, 'Год выхода игры — ' + row.release_year + '.');
+    assert.equal(again.attemptId, first.attemptId);
+  } finally {
+    await db.pool.query('UPDATE interface_rounds SET hint=$2 WHERE id=$1', [row.id, first.hint]);
+  }
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { ElButton, ElDrawer, ElInput, ElSwitch } from 'element-plus'
 import { ArrowUpRight } from '@lucide/vue'
 import type { GameSuggestion, InterfaceRound } from '@gora/shared'
@@ -15,15 +15,17 @@ const id = round?.id ?? crypto.randomUUID()
 const selected = shallowRef(round?.game)
 const published = ref(round?.published ?? false)
 const note = ref(round?.note ?? '')
+const hint = ref(round?.hint ?? '')
 const preview = ref('')
-const ready = ref(Boolean(round))
+const ready = ref(Boolean(round && !round.needsScreenshot))
+const canSave = computed(() => Boolean(selected.value) && (ready.value || Boolean(round?.needsScreenshot && !published.value)))
 const saving = ref(false)
 const progress = ref('')
 const issue = ref('')
 const picker = ref<InstanceType<typeof FragmentPicker>>()
 
 onMounted(async () => {
-  if (!round) return
+  if (!round || round.needsScreenshot) return
   try { preview.value = (await api<{ image: string }>(path + '/' + id)).image }
   catch (e) { issue.value = errorText(e) }
 })
@@ -33,10 +35,10 @@ async function suggest(text: string, signal: AbortSignal) {
 }
 
 async function save() {
-  if (saving.value || !selected.value || !ready.value) return
+  if (saving.value || !selected.value || !canSave.value) return
   saving.value = true
   issue.value = ''
-  const data = { gameId: selected.value.id, published: published.value, note: note.value.trim() }
+  const data = { gameId: selected.value.id, published: published.value, hint: hint.value.trim(), note: note.value.trim() }
   try {
     const encoded = picker.value?.encode()
     const uploadId = encoded ? crypto.randomUUID() : null
@@ -54,6 +56,7 @@ async function save() {
     const code = e instanceof ApiError ? e.code : e instanceof Error ? e.message : ''
     issue.value = code === 'STALE_ROUND' ? 'Раунд уже изменили. Обнови список и открой его заново.'
       : code === 'UNKNOWN_GAME' ? 'Игра скрыта из поиска. Выбери другую или верни её в каталог.'
+      : code === 'IMAGE_REQUIRED' ? 'Перед публикацией добавь скриншот.'
       : code === 'UPLOAD_INCOMPLETE' ? 'Загрузка прервалась. Сохрани ещё раз.'
       : code === 'webp' || code === 'INVALID_WEBP' ? 'Не удалось подготовить WebP. Попробуй другую картинку или браузер.'
       : errorText(e)
@@ -75,21 +78,26 @@ async function save() {
       </div>
       <div>
         <strong>Фрагмент интерфейса</strong>
+        <p v-if="round?.needsScreenshot && !ready" class="hint">В этом черновике была схема. Загрузи скриншот и проверь пояснение перед публикацией.</p>
         <FragmentPicker ref="picker" :disabled="saving" :original="preview" @ready="ready = $event" />
       </div>
+      <label>Подсказка до ответа
+        <ElInput v-model="hint" :disabled="saving" type="textarea" :rows="2" maxlength="220" show-word-limit placeholder="Дай зацепку, не называя игру" />
+        <small>Если оставить пустым, покажем год выпуска или длину названия.</small>
+      </label>
       <label>Пояснение после ответа
         <ElInput v-model="note" :disabled="saving" type="textarea" :rows="3" maxlength="320" show-word-limit placeholder="Какие детали выдают игру? Можно оставить пустым." />
       </label>
       <div class="line">
         <span>{{ published ? 'Раунд будет доступен игрокам' : 'Черновик увидят только администраторы' }}</span>
-        <ElSwitch v-model="published" :disabled="saving" aria-label="Опубликовать раунд" />
+        <ElSwitch v-model="published" :disabled="saving || !ready" aria-label="Опубликовать раунд" />
       </div>
     </div>
     <template #footer>
       <p v-if="issue" class="invalid" role="alert">{{ issue }}</p>
       <div class="actions">
         <ElButton :disabled="saving" @click="emit('close')">Отмена</ElButton>
-        <ElButton type="primary" :disabled="!selected || !ready" :loading="saving" @click="save">
+        <ElButton type="primary" :disabled="!canSave" :loading="saving" @click="save">
           {{ saving ? 'Сохранение ' + progress : published ? round?.published ? 'Сохранить' : 'Опубликовать' : 'Сохранить черновик' }}
         </ElButton>
       </div>
@@ -98,6 +106,8 @@ async function save() {
 </template>
 
 <style scoped>
+label small { display: block; color: var(--muted); font-weight: 450; margin-top: 6px; line-height: 1.4 }
+.hint { font-size: 13px; color: #ffd385; margin-bottom: 12px; line-height: 1.5 }
 .editor { display: grid; grid-template-columns: minmax(0,1fr); gap: 22px; font-size: 14px; color: #eef4fa }
 .line, a { display: flex; align-items: center; justify-content: space-between; gap: 10px }
 strong, label { display: block; font-size: 14px; font-weight: 630 }
