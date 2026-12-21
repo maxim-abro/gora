@@ -14,15 +14,18 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { IsInt, IsString, Length, Min, Max } from 'class-validator';
 import { Transform } from 'class-transformer';
+import type { ChoicePair } from '@gora/shared';
 import { AccessLevel, Current } from './access';
+import { AiService } from './ai.service';
 import { Session } from './auth.service';
+import { choiceTask, parseChoice } from './choice-generation';
 import { Db } from './db';
 import { notifyQuestion, type QuestionEvent } from './notifications';
 
 const clean = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/gu, ' ') : value;
 
-class PairDto {
+class PairDto implements ChoicePair {
   @Transform(clean) @IsString() @Length(1, 120) left!: string;
   @Transform(clean) @IsString() @Length(1, 120) right!: string;
 }
@@ -89,6 +92,17 @@ export class QuestionsService {
        ORDER BY coalesce(q.reviewed_at,q.created_at) DESC,q.id`,
     );
     return { items: rows };
+  }
+
+  async isPublished({ left, right }: ChoicePair) {
+    // Same order-independent comparison as the unique index at publication.
+    const result = await this.db.pool.query(
+      `SELECT 1 FROM choice_questions WHERE status='published'
+         AND least(lower(left_text),lower(right_text)) = least(lower($1),lower($2))
+         AND greatest(lower(left_text),lower(right_text)) = greatest(lower($1),lower($2))`,
+      [left, right],
+    );
+    return !!result.rowCount;
   }
 
   async create(pair: PairDto, userId: string, status: 'pending' | 'published') {
@@ -179,7 +193,21 @@ export class QuestionsController {
 @Controller('admin/choices')
 @AccessLevel('admin')
 export class AdminQuestionsController {
-  constructor(private readonly questions: QuestionsService) {}
+  constructor(
+    private readonly questions: QuestionsService,
+    private readonly ai: AiService,
+  ) {}
+
+  @Post('generate')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 6 } })
+  async generate(@Current() session: Session, @Body() body: unknown): Promise<ChoicePair> {
+    if (body != null && (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length))
+      throw new BadRequestException('UNEXPECTED_INPUT');
+    const pair = parseChoice(await this.ai.generateJson(session.user.id, choiceTask()));
+    if (await this.questions.isPublished(pair)) throw new ConflictException('AI_CHOICE_DUPLICATE');
+    return pair;
+  }
 
   @Get() list() {
     return this.questions.dashboard();

@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { AiService } = require('../dist/ai.service');
 const { hintTask, parseHints } = require('../dist/interface-hints');
+const { choiceTask, parseChoice } = require('../dist/choice-generation');
 
 const model = 'GigaChat/GigaChat-4-708B-A41';
 const game = {
@@ -31,6 +32,37 @@ function service(t) {
   const ai = new AiService();
   return () => ai.generateJson('admin', hintTask(game));
 }
+
+test('a generated choice contains only two distinct, editable options', () => {
+  const task = choiceTask();
+  assert.deepEqual(Object.keys(task.input), ['topic']);
+  assert.ok(task.input.topic);
+  assert.deepEqual(task.schema.required, ['left', 'right']);
+  assert.equal(task.schema.additionalProperties, false);
+  const left = 'Жить с гусём',
+    right = 'Работать с енотом';
+  assert.deepEqual(parseChoice({ left: '  Жить  с\nгусём ', right, status: 'published' }), {
+    left,
+    right,
+  });
+  assert.equal(parseChoice({ left: 'я'.repeat(120), right }).left.length, 120);
+  for (const value of [
+    null,
+    [],
+    {},
+    { left },
+    { left, right: 12 },
+    { left, right: '   ' },
+    { left, right: 'ЖИТЬ С ГУСЁМ!' },
+    { left, right: 'я'.repeat(121) },
+    { left, right: 'Что выберешь?' },
+    { left, right: '<b>Енот</b>' },
+    { left, right: 'Ссылка https://example.org' },
+    { left, right: 'No translation' },
+  ]) {
+    assert.throws(() => parseChoice(value), { message: 'AI_CHOICE_INVALID' });
+  }
+});
 
 test('one bounded, structured Cloud.ru request with catalog metadata only', async (t) => {
   const run = service(t);

@@ -32,10 +32,13 @@ export type Wallet = {
 export type Member = Profile & { blocked: boolean; sessions: number; createdAt: string }
 export type Members = { items: Member[]; total: number }
 
-export type Suggestion = {
-  id: string
+export type ChoicePair = {
   left: string
   right: string
+}
+
+export type Suggestion = ChoicePair & {
+  id: string
   createdAt: string
   status: 'pending' | 'published' | 'rejected' | 'deleted'
 }

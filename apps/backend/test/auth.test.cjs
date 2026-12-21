@@ -3115,6 +3115,45 @@ test('an empty hint falls back to release year and never includes the title', as
   }
 });
 
+test('only admins can generate a choice and publication requires a separate explicit request', async (t) => {
+  const { AiService } = require('../dist/ai.service');
+  const admin = await hudAdmin('choice-admin', '192.0.2.165');
+  const user = await playerForProgress('choice-player@example.org', '192.0.2.166');
+  const path = '/admin/choices/generate';
+  const pair = { left: 'Получать зарплату монетами', right: 'Платить за всё песнями' };
+  const ai = t.mock.method(app.get(AiService), 'generateJson', async () => pair);
+  await api(path, {}, 401);
+  await api(path, {}, 403, user.accessToken);
+  await api(path, { prompt: 'custom' }, 400, admin);
+  assert.equal(ai.mock.callCount(), 0);
+
+  const snapshot = async () =>
+    (await db.pool.query('SELECT * FROM choice_questions ORDER BY id')).rows;
+  const before = await snapshot();
+  const request = (status) => api(path, {}, status, admin, '192.0.2.167');
+  const draft = await request(200);
+  assert.deepEqual(draft, pair);
+  assert.deepEqual(Object.keys(ai.mock.calls[0].arguments[1].input), ['topic']);
+  ai.mock.mockImplementationOnce(async () => ({ left: 'Один вариант' }));
+  assert.equal((await request(502)).message, 'AI_CHOICE_INVALID');
+  const published = before.find((row) => row.status === 'published');
+  ai.mock.mockImplementationOnce(async () => ({
+    left: published.right_text,
+    right: published.left_text,
+  }));
+  assert.equal((await request(409)).message, 'AI_CHOICE_DUPLICATE');
+  for (let i = 0; i < 3; i++) await request(200);
+  await request(429);
+  assert.equal(ai.mock.callCount(), 6);
+  assert.deepEqual(await snapshot(), before);
+
+  const edited = { ...draft, right: 'Платить за всё частушками' };
+  const { id } = await api('/admin/choices', edited, 201, admin);
+  const saved = (await catalog()).find((q) => q.id === id);
+  assert.deepEqual(saved.options.map((o) => o.text), [edited.left, edited.right]);
+  assert.equal(ai.mock.callCount(), 6);
+});
+
 test('only admins generate interface hints for a visible catalog game, without changing the round', async (t) => {
   const { AiService } = require('../dist/ai.service');
   const admin = await hudAdmin('hint-admin', '192.0.2.162');
