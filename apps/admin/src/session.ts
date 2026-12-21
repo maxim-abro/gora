@@ -1,5 +1,5 @@
 import { computed, shallowRef, ref, watch } from 'vue'
-import type { AdminQuestion, Profile } from '@gora/shared'
+import type { AdminQuestion, AdminQuestions, ChoiceTopic, Profile } from '@gora/shared'
 import { ApiError, createApi, errorText } from '@gora/web/client'
 import { openNotificationStream } from '@gora/web/notificationStream'
 import { canEnter } from './model'
@@ -11,6 +11,7 @@ export const ready = ref(false)
 export const unavailable = ref(false)
 export const authorized = computed(() => canEnter(user.value))
 export const questions = shallowRef<AdminQuestion[]>([])
+export const choiceTopics = shallowRef<ChoiceTopic[]>([])
 export const pending = computed(() => questions.value.filter(q => q.status === 'pending'))
 export const questionError = ref('')
 export const loadingQuestions = ref(false)
@@ -61,9 +62,12 @@ export async function refreshQuestions() {
   loadingQuestions.value = true
   questionError.value = ''
   try {
-    const response = await api<{ items: AdminQuestion[] }>('/admin/choices', undefined, 'GET',
+    const response = await api<AdminQuestions>('/admin/choices', undefined, 'GET',
       AbortSignal.any([operation.signal, AbortSignal.timeout(15000)]))
-    if (!operation.signal.aborted) questions.value = response.items
+    if (!operation.signal.aborted) {
+      questions.value = response.items
+      choiceTopics.value = response.topics ?? []
+    }
   } catch (e) {
     if (!operation.signal.aborted) questionError.value = errorText(e)
   } finally {
@@ -73,6 +77,7 @@ export async function refreshQuestions() {
 
 watch(() => authorized.value && user.value?.id, (id, _, cleanup) => {
   questions.value = []
+  choiceTopics.value = []
   questionError.value = ''
   if (!id) return
   void refreshQuestions()

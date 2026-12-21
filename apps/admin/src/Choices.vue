@@ -3,12 +3,12 @@ import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue
 import { useRoute, useRouter } from 'vue-router'
 import { ElAlert, ElButton, ElDialog, ElInput, ElMessage, ElPagination } from 'element-plus'
 import { Check, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
-import type { AdminQuestion, ChoicePair } from '@gora/shared'
+import type { AdminQuestion, ChoicePair, GenerateChoice } from '@gora/shared'
 import { ApiError, errorText } from '@gora/web/client'
 import { percentages } from '@gora/web/choices'
 import { api, loadingQuestions, pending, questionError, questions, refreshQuestions } from './session'
 import { questionRequest, type QuestionAction } from './model'
-import GenerateButton from './GenerateButton.vue'
+import ChoiceGenerator from './ChoiceGenerator.vue'
 import { generationError } from './generation'
 
 const route = useRoute()
@@ -24,6 +24,7 @@ const left = ref('')
 const right = ref('')
 const busy = ref(false)
 const aiDraft = ref(false)
+const topic = ref('random')
 const generating = shallowRef<AbortController>()
 const issue = ref('')
 const list = ref<HTMLElement>()
@@ -95,7 +96,8 @@ async function generate() {
   generating.value = request
   try {
     const signal = AbortSignal.any([request.signal, AbortSignal.timeout(28000)])
-    const pair = await api<ChoicePair>('/admin/choices/generate', {}, 'POST', signal)
+    const body: GenerateChoice = topic.value === 'random' ? {} : { topic: topic.value }
+    const pair = await api<ChoicePair>('/admin/choices/generate', body, 'POST', signal)
     if (request.signal.aborted) return
     left.value = pair.left
     right.value = pair.right
@@ -127,15 +129,14 @@ async function submit() {
 
 <template>
   <section>
-    <div class="titlebar">
+    <div class="titlebar" :class="{ 'question-actions': !review }">
       <h1>{{ review ? 'Модерация' : 'Вопросы' }} <span class="count">{{ filtered.length }}</span></h1>
-      <div class="actions" :class="{ 'question-actions': !review }">
-        <ElButton :loading="loadingQuestions" aria-label="Обновить" title="Обновить" @click="refreshQuestions">
-          <RefreshCw v-if="!loadingQuestions" :size="17" />
-        </ElButton>
-        <GenerateButton v-if="!review" title="Придумать сложный выбор с GigaChat" :disabled="!!action || busy" @click="generate" />
-        <ElButton v-if="!review" type="primary" aria-label="Добавить вопрос" @click="open('create')"><Plus :size="18" /><span class="wide">Добавить вопрос</span></ElButton>
-      </div>
+      <ElButton :loading="loadingQuestions" aria-label="Обновить" title="Обновить" @click="refreshQuestions">
+        <RefreshCw v-if="!loadingQuestions" :size="17" />
+      </ElButton>
+      <ChoiceGenerator v-if="!review" v-model="topic" title="Придумать сложный выбор с GigaChat"
+        :disabled="!!action || busy" @generate="generate" />
+      <ElButton v-if="!review" type="primary" aria-label="Добавить вопрос" @click="open('create')"><Plus :size="18" /><span class="wide">Добавить вопрос</span></ElButton>
     </div>
     <div ref="list" class="panel">
       <div class="tools questions-tools">
@@ -174,9 +175,9 @@ async function submit() {
     <ElDialog :model-value="!!action" :title="labels[0]" width="min(94vw, 510px)" align-center
       :show-close="!busy" :close-on-press-escape="!busy" :close-on-click-modal="false" @update:model-value="close">
       <div v-if="aiDraft" class="ai-tools">
-        <span class="muted" role="status">{{ generating ? 'GigaChat придумывает пару…' : 'Проверь оба варианта перед публикацией.' }}</span>
-        <GenerateButton :label="left || right ? 'Другая пара' : 'Повторить'" :loading="!!generating"
-          :disabled="busy" title="Заменить оба варианта новой парой" @click="generate" />
+        <ChoiceGenerator v-model="topic" :label="left || right ? 'Другая пара' : 'Повторить'" :loading="!!generating"
+          :disabled="busy" title="Заменить оба варианта новой парой" @generate="generate" />
+        <span class="muted" role="status">{{ generating ? 'GigaChat придумывает пару…' : 'Выбранная тема применится при следующей генерации.' }}</span>
       </div>
       <p v-else class="muted">{{ labels[1] }}</p>
       <div v-if="destructive" class="summary"><strong>{{ left }}</strong> или <strong>{{ right }}</strong></div>
@@ -197,14 +198,14 @@ async function submit() {
 <style scoped>
 .dialog-actions { width: 100% }
 :deep(.el-dialog__footer) { padding: 21px 0 0 }
-.ai-tools { display: flex; align-items: center; gap: 12px; justify-content: space-between }
-.ai-tools .magic { flex-shrink: 0 }
+.ai-tools { display: grid; gap: 8px }
 .ai-tools .muted { font-size: 13px; line-height: 1.5 }
-@media (max-width: 620px) {
-  .question-actions { width: 100%; margin-top: 8px }
-  .question-actions .magic { flex: 1 }
+.question-actions { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px; container-type: inline-size }
+@container (max-width: 880px) {
+  .question-actions .wide { display: none }
 }
-@media (max-width: 470px) {
-  .ai-tools { flex-direction: column; align-items: stretch; gap: 10px }
+@media (max-width: 880px) {
+  .question-actions { grid-template-columns: 1fr auto auto; row-gap: 14px }
+  .question-actions .generator { grid-area: 2 / 1 / 3 / -1 }
 }
 </style>

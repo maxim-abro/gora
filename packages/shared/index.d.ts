@@ -37,6 +37,10 @@ export type ChoicePair = {
   right: string
 }
 
+export type ChoiceTopic = { id: string; label: string }
+export type GenerateChoice = { topic?: string }
+export type AdminQuestions = { items: AdminQuestion[]; topics?: ChoiceTopic[] }
+
 export type Suggestion = ChoicePair & {
   id: string
   createdAt: string

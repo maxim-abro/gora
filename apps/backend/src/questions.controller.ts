@@ -12,19 +12,24 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsInt, IsString, Length, Min, Max } from 'class-validator';
+import { IsInt, IsString, Length, Min, Max, ValidateIf } from 'class-validator';
 import { Transform } from 'class-transformer';
-import type { ChoicePair } from '@gora/shared';
+import type { AdminQuestions, ChoicePair, GenerateChoice } from '@gora/shared';
 import { AccessLevel, Current } from './access';
 import { AiService } from './ai.service';
 import { Session } from './auth.service';
-import { choiceTask, parseChoice } from './choice-generation';
+import { choiceTask, choiceTopics, parseChoice } from './choice-generation';
 import { Db } from './db';
 import { notifyQuestion, type QuestionEvent } from './notifications';
 
 const clean = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/gu, ' ') : value;
 
+class GenerateChoiceDto implements GenerateChoice {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsString()
+  topic?: string;
+}
 class PairDto implements ChoicePair {
   @Transform(clean) @IsString() @Length(1, 120) left!: string;
   @Transform(clean) @IsString() @Length(1, 120) right!: string;
@@ -78,7 +83,7 @@ export class QuestionsService {
     return { items: rows };
   }
 
-  async dashboard() {
+  async dashboard(): Promise<AdminQuestions> {
     const { rows } = await this.db.pool.query(
       `SELECT q.id,q.version,q.status,q.left_text AS "left",q.right_text AS "right",
          q.created_at AS "createdAt",u.email AS author,
@@ -91,7 +96,7 @@ export class QuestionsService {
        GROUP BY q.id,u.email
        ORDER BY coalesce(q.reviewed_at,q.created_at) DESC,q.id`,
     );
-    return { items: rows };
+    return { items: rows, topics: choiceTopics };
   }
 
   async isPublished({ left, right }: ChoicePair) {
@@ -201,10 +206,8 @@ export class AdminQuestionsController {
   @Post('generate')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 6 } })
-  async generate(@Current() session: Session, @Body() body: unknown): Promise<ChoicePair> {
-    if (body != null && (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length))
-      throw new BadRequestException('UNEXPECTED_INPUT');
-    const pair = parseChoice(await this.ai.generateJson(session.user.id, choiceTask()));
+  async generate(@Current() session: Session, @Body() body: GenerateChoiceDto): Promise<ChoicePair> {
+    const pair = parseChoice(await this.ai.generateJson(session.user.id, choiceTask(body.topic)));
     if (await this.questions.isPublished(pair)) throw new ConflictException('AI_CHOICE_DUPLICATE');
     return pair;
   }

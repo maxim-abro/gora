@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { AiService } = require('../dist/ai.service');
 const { hintTask, parseHints } = require('../dist/interface-hints');
-const { choiceTask, parseChoice } = require('../dist/choice-generation');
+const { choiceTask, choiceTopics, parseChoice } = require('../dist/choice-generation');
 
 const model = 'GigaChat/GigaChat-4-708B-A41';
 const game = {
@@ -32,6 +32,22 @@ function service(t) {
   const ai = new AiService();
   return () => ai.generateJson('admin', hintTask(game));
 }
+
+test('choice topics resolve to fixed prompts, with a fresh random draw when omitted', (t) => {
+  const ids = choiceTopics.map(({ id }) => id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(!ids.includes('random'));
+  const prompts = ids.map((id) => choiceTask(id).input.topic);
+  assert.equal(new Set(prompts).size, ids.length);
+  const draw = t.mock.method(Math, 'random', () => 0);
+  assert.equal(choiceTask('work').input.topic, 'офис, дедлайны и созвоны');
+  assert.equal(draw.mock.callCount(), 0);
+  assert.equal(choiceTask().input.topic, prompts[0]);
+  draw.mock.mockImplementationOnce(() => 0.99999);
+  assert.equal(choiceTask().input.topic, prompts.at(-1));
+  assert.equal(draw.mock.callCount(), 2);
+  assert.throws(() => choiceTask('custom prompt'), { message: 'INVALID_CHOICE_TOPIC' });
+});
 
 test('a generated choice contains only two distinct, editable options', () => {
   const task = choiceTask();

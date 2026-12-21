@@ -15,6 +15,7 @@ export function generationError(e: unknown) {
       case 'AI_EMPTY': return 'Cloud.ru вернул пустой ответ. Попробуй позже.'
       case 'AI_PROVIDER_FORMAT': return 'Cloud.ru ответил в неожиданном формате. Попробуй позже.'
       case 'AI_BAD_JSON': return 'GigaChat вернул некорректный JSON. Запроси новые варианты.'
+      case 'INVALID_CHOICE_TOPIC': return 'Эта тема больше недоступна. Выбери другую.'
       case 'AI_CHOICE_INVALID': return 'GigaChat не предложил два разных варианта на русском. Попробуй ещё раз.'
       case 'AI_CHOICE_DUPLICATE': return 'Такая пара уже есть в игре. Запроси другой вариант.'
       case 'AI_HINT_FORMAT': return 'В ответе GigaChat не нашлись подсказки по уровням сложности.'

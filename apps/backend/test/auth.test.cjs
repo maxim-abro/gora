@@ -3122,9 +3122,17 @@ test('only admins can generate a choice and publication requires a separate expl
   const path = '/admin/choices/generate';
   const pair = { left: 'Получать зарплату монетами', right: 'Платить за всё песнями' };
   const ai = t.mock.method(app.get(AiService), 'generateJson', async () => pair);
+  const { topics } = await api('/admin/choices', null, 200, admin);
+  assert.equal(topics.length, 12);
+  assert.deepEqual(topics.find((t) => t.id === 'games'), { id: 'games', label: 'Видеоигры' });
+  assert.equal((await api('/choices/questions', null, 200)).topics, undefined);
   await api(path, {}, 401);
-  await api(path, {}, 403, user.accessToken);
+  await api(path, { topic: 'games' }, 403, user.accessToken);
   await api(path, { prompt: 'custom' }, 400, admin);
+  for (const topic of ['custom', '', 1, null, ['games']]) {
+    await api(path, { topic }, 400, admin, '192.0.2.168');
+  }
+  await api(path, [], 400, admin, '192.0.2.168');
   assert.equal(ai.mock.callCount(), 0);
 
   const snapshot = async () =>
@@ -3142,7 +3150,13 @@ test('only admins can generate a choice and publication requires a separate expl
     right: published.left_text,
   }));
   assert.equal((await request(409)).message, 'AI_CHOICE_DUPLICATE');
-  for (let i = 0; i < 3; i++) await request(200);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await api(path, { topic: 'games' }, 200, admin, '192.0.2.167'), pair);
+    assert.deepEqual(ai.mock.calls.at(-1).arguments[1].input, {
+      topic: 'видеоигры и странные правила в реальной жизни',
+    });
+  }
+  await request(200);
   await request(429);
   assert.equal(ai.mock.callCount(), 6);
   assert.deepEqual(await snapshot(), before);
