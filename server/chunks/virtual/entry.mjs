@@ -157,7 +157,7 @@ const details = {
   start: {
     title: "\u0421\u0442\u0430\u0440\u0442 \u0424\u043E\u0440\u043C\u0443\u043B\u044B-1 \u2014 \u0442\u0435\u0441\u0442 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438 \u0440\u0435\u0430\u043A\u0446\u0438\u0438 \u043E\u043D\u043B\u0430\u0439\u043D",
     description: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0435\u0430\u043A\u0446\u0438\u044E \u043D\u0430 \u0441\u0442\u0430\u0440\u0442\u0435 \u0424\u043E\u0440\u043C\u0443\u043B\u044B-1. \u0414\u043E\u0436\u0434\u0438\u0441\u044C, \u043F\u043E\u043A\u0430 \u043F\u043E\u0433\u0430\u0441\u043D\u0443\u0442 \u043F\u044F\u0442\u044C \u043A\u0440\u0430\u0441\u043D\u044B\u0445 \u043E\u0433\u043D\u0435\u0439, \u043D\u0430\u0436\u043C\u0438 \u043F\u0440\u043E\u0431\u0435\u043B \u0438 \u0441\u0440\u0430\u0432\u043D\u0438 \u0441\u0432\u043E\u0451 \u0432\u0440\u0435\u043C\u044F \u0432 \u043C\u0438\u043B\u043B\u0438\u0441\u0435\u043A\u0443\u043D\u0434\u0430\u0445 \u0441 \u0442\u043E\u043F-10 \u043F\u0438\u043B\u043E\u0442\u043E\u0432.",
-    how: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438 \u0441\u0432\u0435\u0442\u043E\u0444\u043E\u0440 \u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u0433\u0430\u0441\u043D\u0443\u0442 \u0432\u0441\u0435 \u043E\u0433\u043D\u0438. \u041D\u0430\u0436\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0435\u043B. \u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0440\u0430\u043D\u043D\u0438\u0439 \u0441\u0442\u0430\u0440\u0442 \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u0444\u0430\u043B\u044C\u0441\u0442\u0430\u0440\u0442\u043E\u043C. \u0412 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0435 \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0442\u0432\u043E\u0439 \u043B\u0443\u0447\u0448\u0438\u0439 \u0441\u0442\u0430\u0440\u0442. \u0418\u0433\u0440\u0430\u0439 \u0431\u0435\u0437 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0438\u043B\u0438 \u0432\u043E\u0439\u0434\u0438, \u0447\u0442\u043E\u0431\u044B \u043F\u0435\u0440\u0435\u043D\u0435\u0441\u0442\u0438 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B \u0432 \u0430\u043A\u043A\u0430\u0443\u043D\u0442."
+    how: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438 \u0441\u0432\u0435\u0442\u043E\u0444\u043E\u0440 \u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u0433\u0430\u0441\u043D\u0443\u0442 \u0432\u0441\u0435 \u043E\u0433\u043D\u0438. \u041D\u0430\u0436\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0435\u043B. \u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0440\u0430\u043D\u043D\u0438\u0439 \u0441\u0442\u0430\u0440\u0442 \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u0444\u0430\u043B\u044C\u0441\u0442\u0430\u0440\u0442\u043E\u043C. \u0412 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0435 \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0442\u0432\u043E\u0439 \u043B\u0443\u0447\u0448\u0438\u0439 \u0441\u0442\u0430\u0440\u0442. \u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0432\u0441\u0435\u043C. \u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u044C XP, \u0432\u043E\u0439\u0434\u0438 \u043F\u0435\u0440\u0435\u0434 \u0441\u0442\u0430\u0440\u0442\u043E\u043C."
   },
   color: {
     title: "\u041A\u043E\u043B\u0431\u0430 RGB \u2014 \u0438\u0433\u0440\u0430 \u043D\u0430 \u043F\u043E\u0434\u0431\u043E\u0440 \u0446\u0432\u0435\u0442\u0430 \u043E\u043D\u043B\u0430\u0439\u043D",
@@ -174,7 +174,7 @@ const pages = {
   "/": { title: "GORA Labs \u2014 \u043C\u0438\u043D\u0438-\u0438\u0433\u0440\u044B, \u0442\u0435\u0441\u0442\u044B \u0438 \u043C\u0443\u0437\u0435\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430", description: "\u0418\u0433\u0440\u0430\u0439 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u0431\u0435\u0437 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0435\u0430\u043A\u0446\u0438\u044E \u043D\u0430 \u0441\u0442\u0430\u0440\u0442\u0435 \u0424\u043E\u0440\u043C\u0443\u043B\u044B-1, \u0443\u0433\u0430\u0434\u0430\u0439 \u0444\u0438\u043B\u044C\u043C \u043F\u043E \u043F\u0435\u0440\u0435\u0441\u043A\u0430\u0437\u0443 \u0438\u043B\u0438 \u0437\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u044B\u0445 \u0438 \u043D\u0443\u043B\u0435\u0432\u044B\u0445." },
   "/shop": { title: "\u041C\u0430\u0433\u0430\u0437\u0438\u043D \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F \u043F\u0440\u043E\u0444\u0438\u043B\u044F", description: "\u0412\u044B\u0431\u0438\u0440\u0430\u0439 \u043F\u0430\u043A\u0438 \u0437\u0430 \u043A\u0440\u0438\u0441\u0442\u0430\u043B\u043B\u044B GORA Labs. \u0421\u043E\u0431\u0438\u0440\u0430\u0439 \u0440\u0430\u043C\u043A\u0438 \u0430\u0432\u0430\u0442\u0430\u0440\u043E\u0432, \u0444\u043E\u043D\u044B \u043F\u0440\u043E\u0444\u0438\u043B\u044F \u0438 \u0446\u0432\u0435\u0442\u0430 \u043D\u0438\u043A\u043D\u0435\u0439\u043C\u043E\u0432 \u043F\u044F\u0442\u0438 \u0440\u0435\u0434\u043A\u043E\u0441\u0442\u0435\u0439, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \u043B\u0438\u043C\u0438\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435 \u043B\u0435\u0433\u0435\u043D\u0434\u0430\u0440\u043D\u044B\u0435 \u0432\u0435\u0449\u0438." },
   "/inventory": { title: "\u041C\u043E\u0439 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C", description: "\u041F\u0440\u0438\u043C\u0435\u0440\u044C \u0440\u0430\u043C\u043A\u0438 \u0430\u0432\u0430\u0442\u0430\u0440\u0430, \u0444\u043E\u043D\u044B \u0438 \u0446\u0432\u0435\u0442\u0430 \u043D\u0438\u043A\u043D\u0435\u0439\u043C\u0430 \u0438\u0437 \u0441\u0432\u043E\u0435\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u0438 GORA Labs." },
-  "/leaderboard": { title: "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u2014 \u0442\u043E\u043F-10 \u043F\u043E XP", description: "\u0421\u043C\u043E\u0442\u0440\u0438, \u043A\u0442\u043E \u043D\u0430\u0431\u0440\u0430\u043B \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0441\u0435\u0433\u043E \u043E\u043F\u044B\u0442\u0430 \u0432 \u0438\u0433\u0440\u0430\u0445 \u0438 \u0442\u0435\u0441\u0442\u0430\u0445 GORA Labs. \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u0438, \u0441\u0440\u0430\u0432\u043D\u0438\u0432\u0430\u0439 \u0443\u0440\u043E\u0432\u043D\u0438, \u0434\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u044F \u0438 \u043B\u0438\u0447\u043D\u044B\u0435 \u0440\u0435\u043A\u043E\u0440\u0434\u044B." },
+  "/leaderboard": { title: "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u2014 XP, \u0424\u043E\u0440\u043C\u0443\u043B\u0430-1 \u0438 \u041F\u0438\u043A\u0441\u0435\u043B\u044C\u043D\u0430\u044F \u043F\u0430\u043C\u044F\u0442\u044C", description: "\u0421\u043C\u043E\u0442\u0440\u0438, \u043A\u0442\u043E \u043D\u0430\u0431\u0440\u0430\u043B \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0441\u0435\u0433\u043E \u043E\u043F\u044B\u0442\u0430 \u0432 \u0438\u0433\u0440\u0430\u0445 \u0438 \u0442\u0435\u0441\u0442\u0430\u0445 GORA Labs. \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u0438, \u0441\u0440\u0430\u0432\u043D\u0438\u0432\u0430\u0439 \u0443\u0440\u043E\u0432\u043D\u0438, \u0434\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u044F \u0438 \u043B\u0438\u0447\u043D\u044B\u0435 \u0440\u0435\u043A\u043E\u0440\u0434\u044B." },
   "/games": { title: "\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u043C\u0438\u043D\u0438-\u0438\u0433\u0440\u044B \u043E\u043D\u043B\u0430\u0439\u043D \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435", description: "\u041F\u0440\u043E\u0432\u0435\u0434\u0438 \u043A\u0438\u043D\u043E\u0434\u0443\u044D\u043B\u044C, \u0442\u0440\u0435\u043D\u0438\u0440\u0443\u0439 \u0440\u0435\u0430\u043A\u0446\u0438\u044E \u0438 \u043F\u0430\u043C\u044F\u0442\u044C, \u043F\u043E\u0434\u0431\u0438\u0440\u0430\u0439 \u043E\u0442\u0442\u0435\u043D\u043A\u0438 RGB. \u041A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u0438\u0433\u0440\u044B GORA Labs \u0434\u043B\u044F \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430 \u0438 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0430 \u0431\u0435\u0437 \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u044F.", art: "memory" },
   "/tests": { title: "\u041E\u043D\u043B\u0430\u0439\u043D-\u0442\u0435\u0441\u0442\u044B \u043F\u0440\u043E \u043A\u0438\u043D\u043E \u0438 \u0438\u0433\u0440\u044B", description: "\u0423\u0433\u0430\u0434\u0430\u0439 \u0444\u0438\u043B\u044C\u043C \u043F\u043E \u043D\u0435\u043E\u0431\u044B\u0447\u043D\u043E\u043C\u0443 \u043F\u0435\u0440\u0435\u0441\u043A\u0430\u0437\u0443 \u0438\u043B\u0438 \u0443\u0437\u043D\u0430\u0439, \u043A\u0442\u043E \u0442\u044B \u0432 \u0440\u0435\u0439\u0434\u0435 World of Warcraft. \u041F\u0440\u043E\u0439\u0434\u0438 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u0442\u0435\u0441\u0442\u044B \u0438 \u0441\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0438 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442.", art: "cinema" },
   "/museum": { title: "\u041C\u0443\u0437\u0435\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u2014 \u043C\u043E\u0434\u0435\u043C\u044B, ICQ \u0438 \u0433\u043E\u0441\u0442\u0435\u0432\u044B\u0435 \u043A\u043D\u0438\u0433\u0438 2000-\u0445", description: "\u041E\u0442\u043A\u0440\u043E\u0439 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u0443\u044E \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0420\u0443\u043D\u0435\u0442\u0430 \u0441 1990 \u043F\u043E 2000 \u0433\u043E\u0434. \u0412\u0441\u043F\u043E\u043C\u043D\u0438 \u043C\u043E\u0434\u0435\u043C, \u0410\u0441\u044C\u043A\u0443 \u0438 \u0433\u043E\u0441\u0442\u0435\u0432\u044B\u0435 \u043A\u043D\u0438\u0433\u0438 \u0438\u043B\u0438 \u0437\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \u0441\u043E\u0441\u0435\u0434\u043D\u0438\u0435 \u0437\u0430\u043B\u044B \u043C\u0443\u0437\u0435\u044F.", art: "museum" },
@@ -186,7 +186,6 @@ const pages = {
 const legalDescriptions = {
   terms: "\u041F\u0440\u0430\u0432\u0438\u043B\u0430 GORA Labs \u0434\u043B\u044F \u0438\u0433\u0440\u043E\u043A\u043E\u0432, \u043C\u043E\u0434\u0435\u0440\u0430\u0446\u0438\u044F \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432, \u043D\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u0438\u0435 XP, \u0433\u0435\u043C\u044B \u0438 \u043F\u0430\u043A\u0438 \u0441 \u043F\u0440\u0435\u0434\u043C\u0435\u0442\u0430\u043C\u0438.",
   privacy: "\u041A\u0430\u043A\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043E\u0431\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442 GORA Labs, \u0434\u043B\u044F \u0447\u0435\u0433\u043E \u043E\u043D\u0438 \u043D\u0443\u0436\u043D\u044B \u0438 \u043A\u0430\u043A \u0432\u043E\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F \u0441\u0432\u043E\u0438\u043C\u0438 \u043F\u0440\u0430\u0432\u0430\u043C\u0438.",
-  consent: "\u0414\u043E\u0431\u0440\u043E\u0432\u043E\u043B\u044C\u043D\u044B\u0439 \u043F\u0435\u0440\u0435\u043D\u043E\u0441 \u0433\u043E\u0441\u0442\u0435\u0432\u043E\u0433\u043E \u043F\u0440\u043E\u0433\u0440\u0435\u0441\u0441\u0430 \u0432 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 GORA Labs \u0438 \u043F\u043E\u0440\u044F\u0434\u043E\u043A \u043E\u0442\u0437\u044B\u0432\u0430 \u0441\u043E\u0433\u043B\u0430\u0441\u0438\u044F.",
   publication: "\u041A\u0430\u043A \u0432\u044B\u0431\u0440\u0430\u0442\u044C, \u043A\u0430\u043A\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0431\u0443\u0434\u0443\u0442 \u0432\u0438\u0434\u043D\u044B \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435 \u0438 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430\u0445 GORA Labs. \u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u044F \u0440\u0430\u0441\u043F\u0440\u043E\u0441\u0442\u0440\u0430\u043D\u0435\u043D\u0438\u044F.",
   cookies: "\u041A\u0430\u043A\u0438\u0435 cookies \u0438 \u043B\u043E\u043A\u0430\u043B\u044C\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043D\u0443\u0436\u043D\u044B \u0434\u043B\u044F \u0440\u0430\u0431\u043E\u0442\u044B GORA Labs \u0438 \u043A\u0430\u043A \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u043E\u0439.",
   rights: "\u041F\u043E\u0440\u044F\u0434\u043E\u043A \u043E\u0431\u0440\u0430\u0449\u0435\u043D\u0438\u0439 \u043F\u043E \u043F\u043E\u0432\u043E\u0434\u0443 \u0430\u0432\u0442\u043E\u0440\u0441\u043A\u0438\u0445 \u043F\u0440\u0430\u0432 \u043D\u0430 \u043C\u0430\u0442\u0435\u0440\u0438\u0430\u043B\u044B GORA Labs \u0438 \u0444\u043E\u0440\u043C\u0430 \u043E\u0431\u0440\u0430\u0442\u043D\u043E\u0439 \u0441\u0432\u044F\u0437\u0438.",
@@ -194,7 +193,7 @@ const legalDescriptions = {
 };
 for (const key of Object.keys(legalTitles)) pages["/legal/" + key] = { title: legalTitles[key], description: legalDescriptions[key] };
 const descriptions = {
-  "privacy-settings": "\u0423\u043F\u0440\u0430\u0432\u043B\u044F\u0439 \u0432\u0438\u0434\u0438\u043C\u043E\u0441\u0442\u044C\u044E \u043F\u0440\u043E\u0444\u0438\u043B\u044F, \u043F\u0435\u0440\u0435\u043D\u043E\u0441\u043E\u043C \u0433\u043E\u0441\u0442\u0435\u0432\u044B\u0445 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432, \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u043E\u0439 \u0438 \u0434\u0430\u043D\u043D\u044B\u043C\u0438 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 GORA Labs.",
+  "privacy-settings": "\u0423\u043F\u0440\u0430\u0432\u043B\u044F\u0439 \u0432\u0438\u0434\u0438\u043C\u043E\u0441\u0442\u044C\u044E \u043F\u0440\u043E\u0444\u0438\u043B\u044F, \u0443\u0447\u0430\u0441\u0442\u0438\u0435\u043C \u0432 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430\u0445, \u0430\u043D\u0430\u043B\u0438\u0442\u0438\u043A\u043E\u0439 \u0438 \u0434\u0430\u043D\u043D\u044B\u043C\u0438 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 GORA Labs.",
   login: "\u0412\u043E\u0439\u0434\u0438 \u0432 GORA Labs \u043F\u043E \u044D\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u043E\u0439 \u043F\u043E\u0447\u0442\u0435 \u0438 \u043F\u0430\u0440\u043E\u043B\u044E, \u0447\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u043F\u0440\u043E\u0444\u0438\u043B\u0435\u043C \u0438 \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0442\u044C \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u0434\u043B\u044F \u0438\u0433\u0440\u044B.",
   register: "\u0421\u043E\u0437\u0434\u0430\u0439 \u0430\u043A\u043A\u0430\u0443\u043D\u0442 GORA Labs \u0438 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438 \u044D\u043B\u0435\u043A\u0442\u0440\u043E\u043D\u043D\u0443\u044E \u043F\u043E\u0447\u0442\u0443, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u0435\u0434\u043B\u0430\u0433\u0430\u0442\u044C \u0432\u043E\u043F\u0440\u043E\u0441\u044B \u0434\u043B\u044F \xAB\u0421\u043B\u043E\u0436\u043D\u044B\u0445 \u0432\u044B\u0431\u043E\u0440\u043E\u0432\xBB.",
   "forgot-password": "\u0423\u043A\u0430\u0436\u0438 \u043F\u043E\u0447\u0442\u0443 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 GORA Labs, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u0441\u044B\u043B\u043A\u0443 \u0434\u043B\u044F \u0432\u043E\u0441\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u044F \u0434\u043E\u0441\u0442\u0443\u043F\u0430.",
@@ -1105,41 +1104,41 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "museum-history",
 		path: "/museum/history",
-		component: memoizeRouteComponent(() => import('../build/history-FkwC7q-l.mjs'))
+		component: memoizeRouteComponent(() => import('../build/history-DgRqrGiY.mjs'))
 	},
 	{
 		name: "favorites-project",
 		path: "/favorites/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-BquKiy87.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-DpKY9oE2.mjs'))
 	},
 	{
 		name: "games-project",
 		path: "/games/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-9EXCvSnA.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-B_URxYAr.mjs'))
 	},
 	{
 		name: "legal-document",
 		path: "/legal/:document()",
-		component: memoizeRouteComponent(() => import('../build/_document_-DB-7jKhE.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_document_-C-ZVAuWQ.mjs'))
 	},
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-CcgMwoSa.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-Bno73Xbe.mjs'))
 	},
 	{
 		name: "tests-project",
 		path: "/tests/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-DoFnsL0E.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-DPwMWgSu.mjs'))
 	},
 	{
 		name: "museum-year",
 		path: "/museum/:year?",
 		meta: __nuxt_page_meta$8 || {},
-		component: memoizeRouteComponent(() => import('../build/_year_-DLkVARUY.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_year_-CEY0r8CI.mjs'))
 	},
 	{
 		name: "account",
@@ -1148,7 +1147,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-Bgi2Nq6d.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-lkzFMU1K.mjs'))
 	},
 	{
 		name: "admin",
@@ -1163,12 +1162,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$5 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/change-password-BBTht7f2.mjs'))
+		component: memoizeRouteComponent(() => import('../build/change-password-Tr4MO5OR.mjs'))
 	},
 	{
 		name: "favorites",
 		path: "/favorites",
-		component: memoizeRouteComponent(() => import('../build/favorites-DWlTU6jm.mjs'))
+		component: memoizeRouteComponent(() => import('../build/favorites-B4asJfV4.mjs'))
 	},
 	{
 		name: "forgot-password",
@@ -1177,22 +1176,22 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$4 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/forgot-password-CwluY0pX.mjs'))
+		component: memoizeRouteComponent(() => import('../build/forgot-password-CbgC0GRa.mjs'))
 	},
 	{
 		name: "games",
 		path: "/games",
-		component: memoizeRouteComponent(() => import('../build/games-ehz_wUha.mjs'))
+		component: memoizeRouteComponent(() => import('../build/games-RoecKi83.mjs'))
 	},
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-D985afLy.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-CWKP-8-q.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-BLHj-XwV.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-COikQaZa.mjs'))
 	},
 	{
 		name: "login",
@@ -1201,12 +1200,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$3 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/login-sC4ziLlj.mjs'))
+		component: memoizeRouteComponent(() => import('../build/login-DMX4Jl1K.mjs'))
 	},
 	{
 		name: "privacy-settings",
 		path: "/privacy-settings",
-		component: memoizeRouteComponent(() => import('../build/privacy-settings--yk_IVNQ.mjs'))
+		component: memoizeRouteComponent(() => import('../build/privacy-settings-ChFUXZIQ.mjs'))
 	},
 	{
 		name: "register",
@@ -1215,7 +1214,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$2 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/register-D68wBMnb.mjs'))
+		component: memoizeRouteComponent(() => import('../build/register-ULFevJyC.mjs'))
 	},
 	{
 		name: "reset-password",
@@ -1224,17 +1223,17 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$1 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/reset-password-BNWDTtBf.mjs'))
+		component: memoizeRouteComponent(() => import('../build/reset-password-DbbQhdJn.mjs'))
 	},
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-O8P9bXzV.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-CENoW2KE.mjs'))
 	},
 	{
 		name: "tests",
 		path: "/tests",
-		component: memoizeRouteComponent(() => import('../build/tests-B4fNgWXt.mjs'))
+		component: memoizeRouteComponent(() => import('../build/tests-DAjyr39h.mjs'))
 	},
 	{
 		name: "verify-email",
@@ -1243,12 +1242,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/verify-email-CXPoDZVC.mjs'))
+		component: memoizeRouteComponent(() => import('../build/verify-email-B-BZlKtZ.mjs'))
 	},
 	{
 		name: "index",
 		path: "/",
-		component: memoizeRouteComponent(() => import('../build/pages-30FF6MjV.mjs'))
+		component: memoizeRouteComponent(() => import('../build/pages-Czz26mHe.mjs'))
 	},
 	{
 		name: void 0,
@@ -2172,7 +2171,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-Dfpk_OFC.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-C_LWc6DG.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2568,5 +2567,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch as $, ApiError as A, asyncDataDefaults as B, ClientOnly as C, isUntrustedError as D, defineNuxtRouteMiddleware as E, nuxt_layout_default as F, entry as G, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, errorText as h, achievementIcon as i, useFavorites as j, encodeRoutePath as k, isAbsoluteHref as l, hashMode as m, navigateTo as n, useNuxtApp as o, parseQuery as p, isRootedPath as q, resolveRouteObject as r, sanitizeAnchorHref as s, tryUseNuxtApp as t, useRoute as u, vforBound as v, nuxtLinkDefaults as w, fetchDefaults as x, prodReporters as y, docsBase as z };
+export { $fetch as $, ApiError as A, asyncDataDefaults as B, ClientOnly as C, isUntrustedError as D, defineNuxtRouteMiddleware as E, nuxt_layout_default as F, entry as G, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, errorText as h, achievementIcon as i, useFavorites as j, encodeRoutePath as k, isAbsoluteHref as l, hashMode as m, navigateTo as n, useNuxtApp as o, parseQuery as p, isRootedPath as q, resolveRouteObject as r, sanitizeAnchorHref as s, nuxtLinkDefaults as t, useRoute as u, tryUseNuxtApp as v, vforBound as w, fetchDefaults as x, prodReporters as y, docsBase as z };
 //# sourceMappingURL=entry.mjs.map
