@@ -8,6 +8,7 @@
     "./notificationStream": "./notificationStream.ts",
     "./avatar": "./avatar.ts",
     "./PlayerAvatar.vue": "./PlayerAvatar.vue",
+    "./GameAutocomplete.vue": "./GameAutocomplete.vue",
     "./choices": "./choices.ts"
   },
   "peerDependencies": {

@@ -34,6 +34,7 @@ import { PagesController } from './pages.controller';
 import { AuthService } from './auth.service';
 import { AccessLevel, AccessGuard } from './access';
 import { Db } from './db';
+import { GameCatalogController, GameSearchController } from './game-catalog.controller';
 import { Mailer } from './mail';
 import { webOrigins } from './browser';
 
@@ -70,6 +71,8 @@ class HealthController {
     QuestionsController,
     AdminQuestionsController,
     AdminController,
+    GameCatalogController,
+    GameSearchController,
     AnalyticsController,
     HealthController,
     PagesController,

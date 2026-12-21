@@ -2,6 +2,7 @@
 export function adminLink(origin: string, next: unknown, review?: unknown, player?: unknown) {
   if (next === 'admin-legal') return new URL('/legal',origin).href
   if (next === 'admin-users') return new URL('/users', origin).href
+  if (next === 'admin-games') return new URL('/games', origin).href
   if (next === 'admin-history') {
     const url = new URL('/history', origin)
     if (typeof player === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(player)) {

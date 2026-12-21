@@ -186,3 +186,28 @@ export type LegalOverview = LegalCatalog & {
   history: LegalHistory[]
   reviews: {key:string;at:string;reviewer:string|null}[]
 }
+
+export interface GameSuggestion {
+  id: number
+  title: string
+  titleRu: string | null
+  year: number | null
+}
+
+export interface GameDetails extends Omit<GameSuggestion, 'id'> {
+  aliases: string[]
+  visible: boolean
+  igdbId: number | null
+}
+
+export interface CatalogGame extends GameDetails {
+  id: number
+  wikidataId: string | null
+  revision: number
+}
+
+export interface GamePage {
+  items: CatalogGame[]
+  total: number
+  limit: number
+}
