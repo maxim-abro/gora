@@ -12,7 +12,7 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
     <span
       v-if="frame"
       class="rim"
-      :class="{ legendary: frame.rarity === 'legendary' }"
+      :class="{ legendary: frame.rarity === 'legendary', podium: frame.theme === 'racing' }"
       :style="{ '--sprite': 'url(' + artPath(frame, 'frame') + ')', '--rim': tint(frame) }"
       aria-hidden="true"
     >
@@ -23,6 +23,9 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
         </template>
         <path v-else-if="frame.theme === 'neon'" fill="none" stroke="currentColor" stroke-width="2"
           pathLength="100" stroke-dasharray="8 42" d="M25 15H71L81 25V71L71 81H25L15 71V25Z" />
+        <template v-else-if="frame.theme === 'racing'">
+          <rect v-for="i in 5" :key="i" :x="25 + 7 * i" y="5" width="4" height="7" :style="{ animationDelay: i * 0.32 + 's' }" />
+        </template>
         <template v-else-if="frame.theme === 'forest'">
           <path fill="#beffac" d="M16 33q-10-4-7-13 9 2 7 13M80 63q10 4 7 13-9-2-7-13" />
           <path fill="#fffaac" d="M79 32q-1-11 9-12 0 10-9 12M17 64q1 11-9 12 0-10 9-12" />
@@ -71,6 +74,7 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
 .legendary {
   filter: drop-shadow(0 0 4px #ff9e3099);
 }
+.legendary.podium { filter: drop-shadow(0 0 4px #1acaff99); }
 .rim svg {
   display: none;
   width: 100%;
@@ -91,8 +95,15 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
   .frost path, .forest path { animation: glint 2.6s ease-in-out infinite; }
   .frost path:nth-child(2), .forest path:nth-child(2) { animation-delay: -0.8s; }
   .frost path:nth-child(3) { animation-delay: -1.6s; }
+  .podium .racing { color: #43efff; }
+  .racing rect { animation: lights 4s ease-out infinite; }
   .neon path { animation: current 2.2s linear infinite; }
   .sun { animation: orbit 10s linear infinite; }
+}
+@keyframes lights {
+  0%, 4% { fill: white; }
+  8%, 35% { fill: #39ffff; }
+  42%, 100% { fill: transparent; }
 }
 @keyframes shine {
   42%, 100% { background-position: 0 0; }

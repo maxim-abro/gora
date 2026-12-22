@@ -8,10 +8,10 @@ import {
 
 const icons: Record<string, typeof Trophy> = {
   privacy: ShieldCheck, collector: ShoppingBag, stylist: Backpack, first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
-  buyback: HandCoins, forest: Leaf, cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
+  buyback: HandCoins, forest: Leaf, racing: Flag, cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
   shelf: Library, cabinet: Archive, museum: Landmark, epic: Gem, legendary: Crown,
   worlds: Globe, matching: Blend, spectrum: SwatchBook, series: BookCheck,
-  'series-frost': Snowflake, 'series-neon': MoonStar, 'series-sun': Sun, 'series-forest': Trees,
+  'series-frost': Snowflake, 'series-neon': MoonStar, 'series-sun': Sun, 'series-forest': Trees, 'series-racing': Trophy,
   'five-packs': Hand,
   portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
   interface: ScanEye, memory: Layers, sharp: Sparkles, explorer: Gamepad2,

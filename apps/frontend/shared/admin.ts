@@ -5,6 +5,7 @@ export function adminLink(origin: string, next: unknown, review?: unknown, playe
   if (next === 'admin-tasks') return new URL('/tasks', origin).href
   if (next === 'admin-interface') return new URL('/interface', origin).href
   if (next === 'admin-games') return new URL('/games', origin).href
+  if (next === 'admin-editions') return new URL('/editions', origin).href
   if (next === 'admin-history') {
     const url = new URL('/history', origin)
     if (typeof player === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(player)) {

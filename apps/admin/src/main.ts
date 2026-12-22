@@ -16,6 +16,7 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'dashboard', component: Dashboard, meta: { title: 'Дашборд' } },
     { path: '/users', name: 'users', component: Users, meta: { title: 'Пользователи' } },
+    { path: '/editions', name: 'editions', component: () => import('./Editions.vue'), meta: { title: 'Тиражи легендарок' } },
     { path: '/tasks', name: 'tasks', component: () => import('./Tasks.vue'), meta: { title: 'Мои задачи' } },
     { path: '/interface', name: 'interface', component: () => import('./InterfaceRounds.vue'), meta: { title: 'Угадай игру по интерфейсу' } },
     { path: '/games', name: 'games', component: () => import('./Games.vue'), meta: { title: 'База игр' } },

@@ -12,6 +12,7 @@ import {
   Query,
   BadRequestException,
 } from '@nestjs/common';
+import type { AdminEdition } from '@gora/shared';
 import { AccessLevel, Current } from './access';
 import { Session } from './auth.service';
 import { Db } from './db';
@@ -58,6 +59,30 @@ export class AdminController {
   @HttpCode(200)
   search(@Body() page: PageDto) {
     return this.list(page);
+  }
+
+  // Use one snapshot for the counters, the free list and the current owners.
+  // An old gap is out of circulation, but its original cause may be unknown.
+  @Get('editions')
+  async editions() {
+    const { rows } = await this.db.pool.query<AdminEdition>(
+      `SELECT e.theme,e.slot,jsonb_agg(jsonb_build_object(
+        'serial',n.serial,
+        'state',CASE WHEN i.owner_id IS NOT NULL THEN 'owned'
+                     WHEN r.serial IS NOT NULL THEN 'returned'
+                     WHEN n.serial>e.issued THEN 'available'
+                     ELSE 'burned' END,
+        'owner',CASE WHEN i.owner_id IS NOT NULL THEN jsonb_build_object(
+          'publicId',u.public_id,'nickname',nullif(u.nickname,'')) END
+      ) ORDER BY n.serial) AS copies
+      FROM legendary_editions e
+      CROSS JOIN LATERAL generate_series(1,e.capacity) AS n(serial)
+      LEFT JOIN cosmetic_items i ON i.serial IS NOT NULL AND (i.theme,i.slot,i.serial)=(e.theme,e.slot,n.serial)
+      LEFT JOIN users u ON u.id=i.owner_id
+      LEFT JOIN legendary_returns r ON (r.theme,r.slot,r.serial)=(e.theme,e.slot,n.serial)
+      GROUP BY e.theme,e.slot ORDER BY e.theme,e.slot`,
+    );
+    return rows;
   }
 
   @Post('history')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CosmeticStyle, CosmeticSlot } from '@gora/shared'
-import { itemName, nickAttrs, rarities, slots } from '~/cosmetics'
+import { itemName, nickAttrs, designColor, rarities, slots } from '~/cosmetics'
 
 const { item, seed, name, count = 1 } = defineProps<{
   item: CosmeticStyle & { slot: CosmeticSlot; serial?: number | null }
@@ -11,7 +11,7 @@ const { item, seed, name, count = 1 } = defineProps<{
 </script>
 
 <template>
-  <div class="item" :class="{ legendary: item.rarity === 'legendary' }" :style="{ '--tier': rarities[item.rarity].color }">
+  <div class="item" :class="{ legendary: item.rarity === 'legendary', racing: item.theme === 'racing' }" :style="{ '--tier': designColor(item) }">
     <div class="example">
       <ShopScene v-if="item.slot === 'background'" class="absolute inset-0 size-full" :art="item" />
       <StyledAvatar v-else-if="item.slot === 'frame'" class="size-14" :id="seed" :frame="item" />
@@ -44,6 +44,12 @@ const { item, seed, name, count = 1 } = defineProps<{
   background: linear-gradient(125deg, #47311b, #1b1719 72%);
   box-shadow: 0 0 14px #f89f2517;
 }
+.item.legendary.racing {
+  border-color: #47eaff99;
+  background: linear-gradient(125deg, #10314a, #101823 72%);
+  box-shadow: 0 0 14px #25eaff17;
+}
+.legendary.racing small { color: #badbea; }
 .legendary .quality::before {
   width: 0.86rem;
   height: 0.68rem;

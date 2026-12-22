@@ -112,12 +112,20 @@ export type UserChange = {
 }
 export type UserHistory = { items: UserChange[]; total: number; player: HistoryAccount | null }
 
-export type PackTheme = 'frost' | 'neon' | 'sun' | 'forest'
+export type PackTheme = 'frost' | 'neon' | 'sun' | 'forest' | 'racing'
 export type CosmeticSlot = 'frame' | 'background' | 'nickname'
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }
 export type Outfit = Partial<Record<CosmeticSlot, CosmeticStyle>>
 export type CosmeticDesign = CosmeticStyle & { slot: CosmeticSlot }
+export type AdminEdition = {
+  theme: PackTheme
+  slot: CosmeticSlot
+  copies: Array<
+    | { serial: number; state: 'owned'; owner: { publicId: string; nickname: string | null } }
+    | { serial: number; state: 'burned' | 'available' | 'returned'; owner: null }
+  >
+}
 export type AdminInventory = { revision: string; items: CosmeticItem[]; legendaryReturns?: number }
 export type InventoryRevision = { revision: string }
 export type AdminInventoryGrant = InventoryRevision & CosmeticDesign
@@ -130,12 +138,20 @@ export type CosmeticItem = CosmeticDesign & {
 }
 export type ShopCatalog = {
   pack?: 'mixed'
+  racing?: boolean
   bulkSize?: 5
   price: number
   chances: Record<Rarity, number>
   editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number; returned?: number }[]
 }
-export type OpenPack = { order: string; price: number; opened: number; count?: 1 | 5 }
+export type OpenPack = {
+  order: string
+  price: number
+  opened: number
+  count?: 1 | 5
+  // Omit for mixed packs. The original three themes are accepted on retries only.
+  theme?: 'racing' | 'frost' | 'neon' | 'sun'
+}
 export type SellDuplicates = { quote: string; keep: string[] }
 export type SellStack = { quote: string; keepId: string }
 export type Inventory = {

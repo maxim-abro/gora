@@ -33,6 +33,14 @@ export const themes = {
     names: ['Утренний туман', 'Грибная поляна', 'Водопад', 'Глициния', 'Древо жизни'],
     colors: ['#c5ded0', '#a0f451', '#42efff', '#f6a0ff', '#ffe879'],
   },
+  racing: {
+    title: 'Гран-при',
+    frames: ['cut', 'circle', 'oct', 'square', 'cut'],
+    ink: '#54e9ff',
+    deep: '#124db4',
+    names: ['Гавань Монако', 'Дождевые шины', 'О Руж', 'Пит-стоп', 'Ночной финиш'],
+    colors: ['#ff9b50', '#d2a2ff', '#56efa2', '#ff7277', '#2af5ff'],
+  },
 } satisfies Record<PackTheme, object>
 export const rarities = {
   common: { label: 'Обычный', color: '#e5ecf6' },
@@ -51,6 +59,8 @@ export const slotKeys = Object.keys(slots) as CosmeticSlot[]
 export const tier = (style: CosmeticStyle) => tiers.indexOf(style.rarity)
 export const itemName = (style: CosmeticStyle) => themes[style.theme].names[tier(style)]
 export const tint = (style: CosmeticStyle) => themes[style.theme].colors[tier(style)]
+export const designColor = (style: CosmeticStyle) =>
+  style.theme === 'racing' ? tint(style) : rarities[style.rarity].color
 export const frameShape = (style: CosmeticStyle) => themes[style.theme].frames[tier(style)]
 export const artPath = (style: CosmeticStyle, kind: 'frame' | 'scene') =>
   `/cosmetics/${style.theme}-${style.rarity}-${kind}.png`

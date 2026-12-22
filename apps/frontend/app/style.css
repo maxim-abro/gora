@@ -278,6 +278,9 @@ footer :is(a,button):hover { color: white; }
     [data-legendary-nick='sun'] {
       --gleam: #ff9546, #ffcb44 18%, #ffffb5 32%, #fff 40%, #ffe574 48%, #ff9546 70%;
     }
+    [data-legendary-nick='racing'] {
+      --gleam: #27faff, #87c6ff 20%, #edfaff 37%, #4defff 38%, #fff 42%, #519bff 44%, #27faff 76%;
+    }
     [data-legendary-nick='forest'] {
       --gleam: #ffe879, #7dffbe 18%, #ffe879 35%, #fffef1 45%, #ffe879 55%, #81ffbe 70%, #ffe879 90%;
     }
@@ -290,6 +293,7 @@ footer :is(a,button):hover { color: white; }
       animation: nick-gleam 3.8s ease-in-out infinite alternate;
     }
     [data-legendary-nick='neon'] { animation-duration: 2.8s; }
+    [data-legendary-nick='racing'] { animation-duration: 1.9s; }
     [data-legendary-nick='sun'] { animation-duration: 4.8s; }
   }
 }

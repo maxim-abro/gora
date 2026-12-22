@@ -22,6 +22,11 @@ const particles = Array.from({ length: 36 }, (_, i) =>
         </g>
         <path class="meteor" d="M100 59 63 72 61 71 63 69ZM275 31l-34 13-2-1 2-2Z" />
       </template>
+      <g v-else-if="art.theme === 'racing'" fill="none" stroke="currentColor">
+        <path class="trails" d="M92 83 0 88M90 87 0 100M204 85 320 72M208 86 320 82M214 90 320 104"
+          stroke-width="1.5" pathLength="100" stroke-dasharray="6 14" />
+        <path class="pulse" d="M112 1l-5 21m8-18 10 16M109 5 88 16M233 2l-15 17m19-20 1 17m3-16 19 14" />
+      </g>
       <template v-else>
         <g v-if="art.theme === 'sun'" transform="translate(168 57)">
           <circle class="halo" r="47" fill="none" stroke="#fff69b" stroke-width="4" stroke-dasharray="1 4" pathLength="120" />
@@ -71,6 +76,8 @@ svg {
   }
   .halo { animation: turn 32s linear infinite; }
   .dust { animation: drift 6s linear infinite; }
+  .racing { color: #b6ffff; filter: drop-shadow(0 0 2px #27cdff); }
+  .trails { animation: speed 1.4s linear infinite; }
   .sun .dust, .forest .dust { animation-direction: reverse; }
   .forest .far { color: #8dffc0; }
   .far { animation-delay: -4s; animation-duration: 9s; }
@@ -78,6 +85,7 @@ svg {
   .plasma + .plasma { animation-duration: 9s; }
   .meteor { animation: streak 5s ease-in infinite; }
 }
+@keyframes speed { to { stroke-dashoffset: -40; } }
 @keyframes drift {
   from { opacity: 0; transform: translate(10px, -30px); }
   25%, 75% { opacity: 1; }

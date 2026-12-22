@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElConfigProvider, ElDrawer, ElMessage } from 'element-plus'
 import ru from 'element-plus/es/locale/lang/ru'
-import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, Gamepad2, ListChecks, ScanEye, History, Inbox, LogOut, Scale, Menu, ShieldCheck, Split, Users } from '@lucide/vue'
+import { ArrowRight, ArrowUpRight, ChartNoAxesCombined, Crown, Gamepad2, ListChecks, ScanEye, History, Inbox, LogOut, Scale, Menu, ShieldCheck, Split, Users } from '@lucide/vue'
 import { errorText } from '@gora/web/client'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { authorized, user, pending, ready, restore, signOut, site, unavailable } from './session'
@@ -18,6 +18,7 @@ const links = [
   { path: '/interface', name: 'interface', label: 'Угадай игру', icon: ScanEye },
   { path: '/games', name: 'games', label: 'База игр', icon: Gamepad2 },
   { path: '/users', name: 'users', label: 'Пользователи', icon: Users },
+  { path: '/editions', name: 'editions', label: 'Тиражи легендарок', icon: Crown },
   { path: '/history', name: 'history', label: 'Журнал изменений', icon: History },
   { path: '/legal', name: 'legal', label: 'Документы и обращения', icon: Scale },
   { path: '/choices', name: 'choices', label: 'Вопросы', icon: Split },
@@ -27,6 +28,7 @@ const login = computed(() => {
   const url = new URL('/login', site)
   const next = route.name === 'review' ? 'admin-review' : route.name === 'choices' ? 'admin-choices'
     : route.name === 'tasks' ? 'admin-tasks' : route.name === 'interface' ? 'admin-interface'
+    : route.name === 'editions' ? 'admin-editions'
     : route.name === 'legal' ? 'admin-legal' : route.name === 'history' ? 'admin-history' : route.name === 'users' ? 'admin-users' : route.name === 'games' ? 'admin-games' : 'admin'
   url.searchParams.set('next', next)
   if (route.name === 'history' && typeof route.query.player === 'string' && /^[a-f0-9-]{36}$/i.test(route.query.player)) {

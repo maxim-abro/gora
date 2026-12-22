@@ -61,7 +61,7 @@ const visible = computed(() => current.value.designs.filter(d => !missing.value 
 .covers, .designs {
   display: grid;
   gap: clamp(0.55rem, 1.4vw, 1.15rem);
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-top: 1.15rem;
 }
 .covers a {
@@ -121,6 +121,7 @@ input { accent-color: var(--color-accent); width: 1rem; height: 1rem }
 .missing .status { color: #dadada; border-color: #ffffff42 }
 @media (max-width: 920px) {
   .covers { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .covers a:last-child { grid-column: 1 / -1 }
   .designs { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 @media (max-width: 590px) {

@@ -11,9 +11,9 @@ import type {
   SellStack,
   ShopCatalog,
 } from '@gora/shared'
-import { Backpack, Check, ChevronRight, Layers, ShoppingBag, Sparkles, Trophy, X } from '@lucide/vue'
+import { Backpack, Check, ChevronRight, Flag, Layers, ShoppingBag, Sparkles, Trophy, X } from '@lucide/vue'
 import { useSession, ApiError, errorText } from '~/account'
-import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs, stackInventory, itemName, isCollectionAchievement } from '~/cosmetics'
+import { collections, themes, designColor, rarities, tiers, slots, slotKeys, nickAttrs, stackInventory, itemName, isCollectionAchievement } from '~/cosmetics'
 
 const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
 const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
@@ -22,6 +22,10 @@ const album = computed(() => route.query.tab === 'collections')
 const catalog = shallowRef<ShopCatalog>()
 const inventory = shallowRef<Inventory>()
 const active = ref<PackTheme>()
+// The series being previewed in the universal pack must never change the order.
+const racing = ref(false)
+const canOpen = computed(() => catalog.value?.pack === 'mixed' && (!racing.value || catalog.value.racing))
+const packName = computed(() => racing.value ? 'Пак «Гран-при»' : 'Универсальный пак')
 const revealing = ref(false)
 const tier = ref<Rarity>('rare')
 const filter = ref<CosmeticSlot | 'all'>('all')
@@ -151,9 +155,10 @@ function refreshStock() {
     .catch(() => {})
 }
 
-function inspect() {
+function inspect(isRacing: boolean) {
   if (catalog.value) refreshStock()
-  active.value = 'forest'
+  racing.value = isRacing
+  active.value = isRacing ? 'racing' : 'forest'
   received.value = []
   error.value = ''
   tier.value = 'legendary'
@@ -200,8 +205,9 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
       } else selectedCopies.value = {}
     } else if (typeof item === 'number') {
       const count = item
-      if (catalog.value.pack !== 'mixed' || (count === 5 && catalog.value.bulkSize !== 5)) return
+      if (!canOpen.value || (count === 5 && catalog.value.bulkSize !== 5)) return
       order.value ??= {
+        ...(racing.value ? { theme: 'racing' as const } : {}),
         price: catalog.value.price * count,
         ...(count === 5 && { count }),
         opened: inventory.value.opened,
@@ -273,22 +279,40 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
       {{ loadError }} <button class="underline" @click="load">Повторить</button>
     </p>
     <template v-if="!wardrobe">
-      <article class="pack-hero">
-        <div class="showcase" aria-hidden="true">
-          <div class="orbit"></div>
-          <div class="featured-pack"><ShopPack /></div>
-        </div>
-        <div class="copy">
-          <small><Layers :size="16" />{{ collections.length }} коллекции · 3 предмета</small>
-          <h2>Универсальный пак</h2>
-          <p>Внутри рамка аватара, фон профиля и цвет ника. У каждой вещи своя случайная коллекция и редкость.</p>
-          <button class="btn primary" @click="inspect">
-            Посмотреть пак
-            <span v-if="catalog" class="cost"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
-            <ChevronRight :size="18" />
-          </button>
-        </div>
-      </article>
+      <div class="packs">
+        <article v-if="!catalog || catalog.racing" class="pack-hero racing">
+          <div class="showcase" aria-hidden="true">
+            <ShopScene still class="circuit" :art="{ theme: 'racing', rarity: 'legendary' }" />
+            <div class="featured-pack"><ShopPack racing /></div>
+          </div>
+          <div class="copy">
+            <small><Flag :size="16" />Формула-1 · 3 предмета</small>
+            <h2>Пак «Гран-при»</h2>
+            <p>От Монако до Спа. Внутри рамка, фон и цвет ника только из гоночной коллекции.</p>
+            <button class="btn primary" @click="inspect(true)">
+              Посмотреть пак
+              <span v-if="catalog" class="cost"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
+              <ChevronRight :size="18" />
+            </button>
+          </div>
+        </article>
+        <article class="pack-hero">
+          <div class="showcase" aria-hidden="true">
+            <div class="orbit"></div>
+            <div class="featured-pack"><ShopPack /></div>
+          </div>
+          <div class="copy">
+            <small><Layers :size="16" />{{ catalog && !catalog.racing ? '4 коллекции' : '5 коллекций' }} · 3 предмета</small>
+            <h2>Универсальный пак</h2>
+            <p>Рамка, фон и цвет ника из случайных коллекций. В одном паке могут встретиться разные серии.</p>
+            <button class="btn primary" @click="inspect(false)">
+              Посмотреть пак
+              <span v-if="catalog" class="cost"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
+              <ChevronRight :size="18" />
+            </button>
+          </div>
+        </article>
+      </div>
       <section class="info">
         <h2><Sparkles :size="19" class="text-accent" />Шансы выпадения</h2>
         <ul class="chance-row">
@@ -297,7 +321,8 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           </li>
         </ul>
         <p>
-          У каждой коллекции шанс 25%. У каждого легендарного дизайна всего 50 экземпляров.
+          В универсальном паке шанс каждой серии — {{ catalog && !catalog.racing ? 25 : 20 }}%.
+          <template v-if="!catalog || catalog.racing">В паке «Гран-при» все три вещи гоночные.</template> У каждого легендарного дизайна 50 экземпляров.
           Когда они закончатся, вместо легендарной вещи выпадет эпическая.
         </p>
       </section>
@@ -309,8 +334,9 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           >
         </p>
         <p>
-          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP, первая вещь из серии «Зачарованный лес» — 20 XP.
-          Надень вещи всех трёх типов и получи ещё 25 XP.
+          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. За первую вещь из серий «Гран-при» и «Зачарованный лес» получишь по 20 XP.
+          Собери все 15 вещей «Гран-при» для достижения «Чемпион мира» и ещё 100 XP.
+          За комплект из трёх надетых вещей начисляется 25 XP.
           За первое открытие пяти паков сразу получишь достижение «Дай пять!» и 25 XP.
         </p>
       </div>
@@ -437,10 +463,10 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
     >
       <div v-if="active" class="pack-content">
         <header class="shop-head">
-          <h2 id="pack-title">{{ revealing ? 'Открываем…' : drops.length ? 'Твои вещи' : 'Универсальный пак' }}</h2>
+          <h2 id="pack-title">{{ revealing ? 'Открываем…' : drops.length ? (racing ? 'Твои вещи · Гран-при' : 'Твои вещи') : packName }}</h2>
           <button aria-label="Закрыть" class="icon-btn" :disabled="busy" @click="dismiss"><X /></button>
         </header>
-        <PackReveal v-if="revealing" :drops="drops" @done="revealing = false" />
+        <PackReveal v-if="revealing" :racing="racing" :drops="drops" @done="revealing = false" />
         <template v-else-if="drops.length">
           <p class="muted" role="status">
             {{ bundles.length > 1 ? 'Открыто 5 паков. Все 15 вещей в инвентаре.' : 'Пак открыт. Вещи уже в инвентаре.' }}
@@ -458,11 +484,12 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
             </div>
           </section>
         </template>
-        <template v-else-if="catalog?.pack === 'mixed'">
-          <p class="muted">Здесь можно примерить вещи. В паке коллекция и редкость выпадут случайно.</p>
-          <div class="pills odds" role="group" aria-label="Коллекция для просмотра">
+        <template v-else-if="canOpen && catalog">
+          <p v-if="racing" class="muted">Все три вещи из «Гран-при». Выбери редкость для примерки. В паке она выпадет случайно для каждой вещи.</p>
+          <p v-else class="muted">Здесь можно примерить вещи. В паке коллекция и редкость выпадут случайно.</p>
+          <div v-if="!racing" class="pills odds" role="group" aria-label="Коллекция для просмотра">
             <button
-              v-for="theme in collections"
+              v-for="theme in collections.filter(key => key !== 'racing' || catalog?.racing)"
               :key="theme"
               :style="{ color: themes[theme].ink }"
               :disabled="busy"
@@ -476,7 +503,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
             <button
               v-for="key in tiers"
               :key="key"
-              :style="{ color: rarities[key].color }"
+              :style="{ color: designColor({ theme: active, rarity: key }) }"
               :disabled="busy"
               :aria-pressed="tier === key"
               @click="tier = key"
@@ -494,7 +521,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
             />
           </div>
           <div class="stock">
-            <b>Легендарные вещи · {{ themes[active].title }}</b>
+            <b :style="active === 'racing' ? { color: themes.racing.ink } : undefined">Легендарные вещи · {{ themes[active].title }}</b>
             <div class="flex flex-wrap gap-x-4 gap-y-1">
               <span v-for="edition in stock" :key="edition.slot">
                 {{ slots[edition.slot] }} · {{ edition.remaining }} из {{ edition.capacity }}
@@ -511,7 +538,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           Магазин обновляется. <button class="underline" @click="load">Обновить</button>
         </p>
         <p v-else-if="!loadError">Загружаем коллекцию…</p>
-        <div v-if="!revealing && catalog?.pack === 'mixed' && inventory" class="actions">
+        <div v-if="!revealing && canOpen && catalog && inventory" class="actions">
           <div class="funds-row">
             <span class="funds" title="Баланс кристаллов"><CrystalIcon class="size-5" />{{ balance }}</span>
             <NuxtLink v-if="short && !order" class="text-accent" to="/games">Не хватает {{ short }} · К играм →</NuxtLink>
@@ -605,11 +632,15 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
   border-radius: 1.25rem;
   overflow: hidden;
 }
+.packs {
+  display: grid;
+  gap: 1.3rem;
+  margin-top: 1.7rem;
+}
 .pack-hero {
   display: grid;
   grid-template-columns: 46% 1fr;
   align-items: center;
-  margin-top: 1.7rem;
   background: radial-gradient(ellipse at 18% 0, #163538 0, transparent 56%), #10151e;
   border-color: #9af9cb36;
 }
@@ -687,6 +718,34 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
 }
 .copy p { max-width: 29rem; }
 .copy .btn { margin-top: 1.45rem; }
+.racing {
+  border-color: #4adfff50;
+  background: radial-gradient(ellipse at 25% 0, #114773, transparent 70%), #0e1624;
+}
+.racing .showcase { background: none; }
+.circuit {
+  position: absolute;
+  inset: 0;
+  opacity: 0.65;
+  mask-image: linear-gradient(90deg, black, transparent 100%);
+}
+.racing .featured-pack { transform: rotate(8deg); }
+.racing .copy small { color: #75f3ff; }
+.racing .btn { background: #64e7fa; color: #071927; }
+.racing .btn:hover { background: #a7f5ff; }
+@media (min-width: 970px) {
+  .packs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pack-hero { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .showcase { min-height: 17.5rem; }
+  .featured-pack { height: 13.75rem; }
+  .copy { padding: 0.5rem 1.8rem 1.8rem; display: flex; flex-direction: column; align-items: flex-start; }
+  .copy h2 { font-size: clamp(1.7rem, 2.45vw, 2.2rem); }
+  .copy p { flex: 1; }
+  .copy .btn { width: 100%; }
+}
+@media (min-width: 970px), (max-width: 690px) {
+  .circuit { mask-image: linear-gradient(black 5%, #0009 65%, transparent); }
+}
 .cost { border-left: 1px solid #16221040; padding-left: 0.68rem; gap: 0.24rem; }
 .price {
   gap: 0.28rem;
@@ -983,6 +1042,7 @@ select,
 }
 @media (prefers-reduced-motion: no-preference) {
   .pack-hero:has(button:hover) .featured-pack { transform: translateY(-0.4rem) rotate(-3deg) scale(1.04); }
+  .racing:has(button:hover) .featured-pack { transform: translateY(-0.4rem) rotate(3deg) scale(1.04); }
   .reveal { animation: flip 0.38s ease-out both; }
   .reveal:nth-child(2) { animation-delay: 0.09s; }
   .reveal:nth-child(3) { animation-delay: 0.18s; }
@@ -1005,8 +1065,8 @@ select,
 }
 @media (max-width: 690px) {
   .pack-hero { grid-template-columns: 1fr; text-align: center; }
-  .featured-pack { height: 12.5rem; }
-  .showcase { min-height: 16.5rem; }
+  .featured-pack { height: 10.5rem; }
+  .showcase { min-height: 13.5rem; }
   .orbit { max-width: 23rem; }
   .copy { padding: 0 1rem 1.25rem; }
   .copy small { justify-content: center; }
