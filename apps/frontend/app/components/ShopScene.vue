@@ -22,6 +22,20 @@ const particles = Array.from({ length: 36 }, (_, i) =>
         </g>
         <path class="meteor" d="M100 59 63 72 61 71 63 69ZM275 31l-34 13-2-1 2-2Z" />
       </template>
+      <g v-else-if="art.theme === 'newyear'">
+        <g v-for="(at, i) in ['69 32', '151 30', '248 26']" :key="at" :transform="'translate(' + at + ')'">
+          <path class="firework" :style="{ animationDelay: -i * 1.3 + 's' }" fill="none" stroke="currentColor"
+            stroke-width="2" stroke-linecap="round" stroke-dasharray="2 4"
+            d="M0-3V-32M0 3V32M-3 0H-32M3 0H32M-2-2-23-23M2 2 23 23M-2 2-23 23M2-2 23-23M1-3 11-27M-1 3-11 27M-3 1-27 11M3-1 27-11M-1-3-11-27M1 3 11 27M-3-1-27-11M3 1 27 11" />
+        </g>
+        <path class="dust" :d="particles" />
+      </g>
+      <g v-else-if="art.theme === 'magic'">
+        <path class="spell" d="M110 100Q211 77 179 63Q166 57 123 67M116 44C131 20 251 -4 251 16Q252 24 217 33"
+          fill="none" stroke="currentColor" stroke-width="1.5" pathLength="100" stroke-dasharray="1 2 4 43" />
+        <path class="dust" :d="particles" />
+        <path class="meteor" d="M72 21l-29 12-2-1 1-2Z" />
+      </g>
       <g v-else-if="art.theme === 'racing'" fill="none" stroke="currentColor">
         <path class="trails" d="M92 83 0 88M90 87 0 100M204 85 320 72M208 86 320 82M214 90 320 104"
           stroke-width="1.5" pathLength="100" stroke-dasharray="6 14" />
@@ -78,12 +92,26 @@ svg {
   .dust { animation: drift 6s linear infinite; }
   .racing { color: #b6ffff; filter: drop-shadow(0 0 2px #27cdff); }
   .trails { animation: speed 1.4s linear infinite; }
+  .magic { color: #b6fff9; filter: drop-shadow(0 0 2px #00edff); }
+  .magic .dust { animation-direction: reverse; }
+  .spell { animation: transit 5s linear infinite reverse; }
+  .newyear { filter: drop-shadow(0 0 2px #ff8be3); }
+  .firework {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: burst 4.2s ease-out infinite;
+  }
   .sun .dust, .forest .dust { animation-direction: reverse; }
   .forest .far { color: #8dffc0; }
   .far { animation-delay: -4s; animation-duration: 9s; }
   .plasma { animation: transit 6s linear infinite; }
   .plasma + .plasma { animation-duration: 9s; }
   .meteor { animation: streak 5s ease-in infinite; }
+}
+@keyframes burst {
+  0% { opacity: 0; transform: scale(0.08); }
+  6% { opacity: 1; }
+  35%, 100% { opacity: 0; transform: translateY(6px) scale(1.25); }
 }
 @keyframes speed { to { stroke-dashoffset: -40; } }
 @keyframes drift {

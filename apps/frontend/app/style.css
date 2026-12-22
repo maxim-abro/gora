@@ -266,7 +266,7 @@ footer :is(a,button):hover { color: white; }
   .account-link > svg { width:22px; height:22px; }
 }
 
-/* Nicknames keep their solid rarity color when clipped gradients are unavailable. */
+/* Keep the design's solid color when clipped gradients are unavailable. */
 @supports (background-clip: text) or (-webkit-background-clip: text) {
   @media (forced-colors: none) {
     [data-legendary-nick='frost'] {
@@ -280,6 +280,12 @@ footer :is(a,button):hover { color: white; }
     }
     [data-legendary-nick='racing'] {
       --gleam: #27faff, #87c6ff 20%, #edfaff 37%, #4defff 38%, #fff 42%, #519bff 44%, #27faff 76%;
+    }
+    [data-legendary-nick='newyear'] {
+      --gleam: #ff73d1, #ffaeed 16%, #fff8df 25%, #64ffff 38%, #e8adff 52%, #ff73d1 74%;
+    }
+    [data-legendary-nick='magic'] {
+      --gleam: #73fff2, #8cbaff 21%, #efecff 38%, #fff 42%, #59eaff 50%, #73fff2 77%;
     }
     [data-legendary-nick='forest'] {
       --gleam: #ffe879, #7dffbe 18%, #ffe879 35%, #fffef1 45%, #ffe879 55%, #81ffbe 70%, #ffe879 90%;

@@ -11,7 +11,7 @@ test('the collection filter includes both pack and inventory achievements', () =
 })
 
 test('shop has a named, legible design for every rarity and slot', () => {
-  assert.deepEqual(collections, ['frost', 'neon', 'sun', 'forest', 'racing'])
+  assert.deepEqual(collections, ['frost', 'neon', 'sun', 'forest', 'racing', 'newyear', 'magic'])
   assert.deepEqual(slotKeys, ['frame', 'background', 'nickname'])
   assert.deepEqual(tiers, ['common', 'uncommon', 'rare', 'epic', 'legendary'])
   const names = new Set()
@@ -27,8 +27,8 @@ test('shop has a named, legible design for every rarity and slot', () => {
       colors.add(tint(style))
     }
   }
-  assert.equal(colors.size, 25)
-  assert.equal(names.size, 25)
+  assert.equal(colors.size, collections.length * tiers.length)
+  assert.equal(names.size, collections.length * tiers.length)
   assert.equal(nickAttrs(undefined), undefined)
 })
 
@@ -48,7 +48,7 @@ test('each style has its own pixel art for the avatar and profile', () => {
       }
     }
   }
-  assert.equal(designs.size, 50)
+  assert.equal(designs.size, collections.length * tiers.length * 2)
 })
 
 test('inventory shows one card per theme, slot and rarity without changing the pack receipt', () => {
@@ -96,11 +96,11 @@ test('numbered copies keep their serials and use the chosen ID for equipping', (
 
 test('the album shows every design and counts each discovery only in its own series', () => {
   const all = collectionAlbum([]).flatMap(series => series.designs)
-  assert.equal(new Set(all.map(d => d.key)).size, 75)
+  assert.equal(new Set(all.map(d => d.key)).size, 105)
   assert.equal(all.some(d => d.found), false)
   const forest = all.filter(d => d.item.theme === 'forest').map(d => d.item)
   const series = collectionAlbum([...forest, forest[0], all[0].item, all[0].item])
-  assert.deepEqual(series.map(s => s.count), [1, 0, 0, 15, 0])
+  assert.deepEqual(series.map(s => s.count), [1, 0, 0, 15, 0, 0, 0])
   assert.equal(series[0].designs.filter(d => !d.found).length, 14)
   assert.equal(series[3].designs.every(d => d.found), true)
 })

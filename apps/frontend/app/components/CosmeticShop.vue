@@ -20,6 +20,11 @@ const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
 const route = useRoute()
 const album = computed(() => route.query.tab === 'collections')
 const catalog = shallowRef<ShopCatalog>()
+// The web client can be deployed before the API adds the new editions.
+const packThemes = computed(() => {
+  const data = catalog.value
+  return data ? collections.filter(theme => data.editions.some(e => e.theme === theme)) : collections
+})
 const inventory = shallowRef<Inventory>()
 const active = ref<PackTheme>()
 const revealing = ref(false)
@@ -279,7 +284,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           <div class="featured-pack"><ShopPack /></div>
         </div>
         <div class="copy">
-          <small><Layers :size="16" />{{ collections.length }} коллекций · 3 предмета</small>
+          <small><Layers :size="16" />{{ packThemes.length }} коллекций · 3 предмета</small>
           <h2>Универсальный пак</h2>
           <p>Внутри рамка аватара, фон профиля и цвет ника. У каждой вещи своя случайная коллекция и редкость.</p>
           <button class="btn primary" @click="inspect">
@@ -297,7 +302,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           </li>
         </ul>
         <p>
-          Для каждого предмета коллекция выбирается отдельно. Шанс каждой серии — {{ 100 / collections.length }}%. У каждого легендарного дизайна всего 50 экземпляров.
+          Для каждого предмета коллекция выбирается отдельно. Шанс каждой серии — 1 из {{ packThemes.length }}. У каждого легендарного дизайна всего 50 экземпляров.
           Когда они закончатся, вместо легендарной вещи выпадет эпическая.
         </p>
       </section>
@@ -309,8 +314,8 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           >
         </p>
         <p>
-          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. За первую вещь из серий «Гран-при» и «Зачарованный лес» получишь по 20 XP.
-          Собери все 15 вещей «Гран-при» для достижения «Чемпион мира» и ещё 100 XP.
+          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. За первую вещь в каждой из серий «Новый год», «Гарри Поттер», «Гран-при» и «Зачарованный лес» получишь по 20 XP.
+          Собери все 15 вещей любой коллекции и получи её достижение и 100 XP.
           Надень вещи всех трёх типов и получи ещё 25 XP.
           За первое открытие пяти паков сразу получишь достижение «Дай пять!» и 25 XP.
         </p>
@@ -463,7 +468,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           <p class="muted">Выбери коллекцию и редкость для примерки. В паке они выпадут случайно для каждой вещи.</p>
           <div class="pills odds" role="group" aria-label="Коллекция для просмотра">
             <button
-              v-for="theme in collections"
+              v-for="theme in packThemes"
               :key="theme"
               :style="{ color: themes[theme].ink }"
               :disabled="busy"

@@ -41,6 +41,22 @@ export const themes = {
     names: ['Гавань Монако', 'Дождевые шины', 'О Руж', 'Пит-стоп', 'Ночной финиш'],
     colors: ['#ff9b50', '#d2a2ff', '#56efa2', '#ff7277', '#2af5ff'],
   },
+  newyear: {
+    title: 'Новый год',
+    frames: ['circle', 'circle', 'circle', 'circle', 'circle'],
+    ink: '#ff9dbf',
+    deep: '#9e164f',
+    names: ['Мандарины', 'Ёлка на площади', 'Пряничный город', 'Бой курантов', 'Новогодний салют'],
+    colors: ['#ffa34d', '#53e6ac', '#ff829d', '#8ccaff', '#ff73d1'],
+  },
+  magic: {
+    title: 'Гарри Поттер',
+    frames: ['circle', 'circle', 'circle', 'circle', 'circle'],
+    ink: '#c4adff',
+    deep: '#503395',
+    names: ['Совиная почта', 'Хогвартс-экспресс', 'Зельеварение', 'Большой зал', 'Хогвартс'],
+    colors: ['#ffcc89', '#ff7772', '#58f19c', '#c19aff', '#73fff2'],
+  },
 } satisfies Record<PackTheme, object>
 export const rarities = {
   common: { label: 'Обычный', color: '#e5ecf6' },

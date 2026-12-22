@@ -13,6 +13,7 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
       v-if="frame"
       class="rim"
       :class="{ legendary: frame.rarity === 'legendary', podium: frame.theme === 'racing' }"
+      :data-theme="frame.theme"
       :style="{ '--sprite': 'url(' + artPath(frame, 'frame') + ')', '--rim': tint(frame) }"
       aria-hidden="true"
     >
@@ -23,6 +24,11 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
         </template>
         <path v-else-if="frame.theme === 'neon'" fill="none" stroke="currentColor" stroke-width="2"
           pathLength="100" stroke-dasharray="8 42" d="M25 15H71L81 25V71L71 81H25L15 71V25Z" />
+        <template v-else-if="frame.theme === 'newyear' || frame.theme === 'magic'">
+          <path v-for="(at, i) in (frame.theme === 'newyear' ? ['21 22', '47 13', '73 22'] : ['32 12', '64 12', '48 84'])"
+            :key="at" :transform="'translate(' + at + ')'" :style="{ animationDelay: -i * 0.8 + 's' }"
+            d="M0-7 1-1 6 0 1 1 0 7-1 1-6 0-1-1Z" />
+        </template>
         <template v-else-if="frame.theme === 'racing'">
           <rect v-for="i in 5" :key="i" :x="25 + 7 * i" y="5" width="4" height="7" :style="{ animationDelay: i * 0.32 + 's' }" />
         </template>
@@ -75,6 +81,9 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
   filter: drop-shadow(0 0 4px #ff9e3099);
 }
 .legendary.podium { filter: drop-shadow(0 0 4px #1acaff99); }
+.legendary:is([data-theme='magic'], [data-theme='newyear']) {
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rim) 60%, transparent));
+}
 .rim svg {
   display: none;
   width: 100%;
@@ -96,6 +105,8 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
   .frost path:nth-child(2), .forest path:nth-child(2) { animation-delay: -0.8s; }
   .frost path:nth-child(3) { animation-delay: -1.6s; }
   .podium .racing { color: #43efff; }
+  .magic, .newyear { color: var(--rim); }
+  .magic path, .newyear path { animation: glint 2.6s ease-in-out infinite; }
   .racing rect { animation: lights 4s ease-out infinite; }
   .neon path { animation: current 2.2s linear infinite; }
   .sun { animation: orbit 10s linear infinite; }

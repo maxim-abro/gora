@@ -1,6 +1,6 @@
 import {
   Archive, Blend, BookCheck, Crown, Gem, Globe, Landmark, Library, SwatchBook,
-  Hand, MoonStar, Snowflake, Sun, Trees,
+  Gift, Hand, Mail, MoonStar, Snowflake, Sun, Trees, TreePine, WandSparkles,
   ShieldCheck, Backpack, ShoppingBag, Clapperboard, Flag, FlaskConical, Footprints, Gamepad2, Gauge,
   GraduationCap, HandCoins, Layers, Leaf, MessagesSquare, Palette, PenLine, ScanEye,
   Film, Pickaxe, Popcorn, Sparkles, Swords, Target, Tickets, Trophy, Zap,
@@ -12,6 +12,7 @@ const icons: Record<string, typeof Trophy> = {
   shelf: Library, cabinet: Archive, museum: Landmark, epic: Gem, legendary: Crown,
   worlds: Globe, matching: Blend, spectrum: SwatchBook, series: BookCheck,
   'series-frost': Snowflake, 'series-neon': MoonStar, 'series-sun': Sun, 'series-forest': Trees, 'series-racing': Trophy,
+  newyear: Gift, 'series-newyear': TreePine, magic: Mail, 'series-magic': WandSparkles,
   'five-packs': Hand,
   portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
   interface: ScanEye, memory: Layers, sharp: Sparkles, explorer: Gamepad2,

@@ -61,9 +61,9 @@ const visible = computed(() => current.value.designs.filter(d => !missing.value 
 .covers, .designs {
   display: grid;
   gap: clamp(0.55rem, 1.4vw, 1.15rem);
-  grid-template-columns: repeat(5, minmax(0, 1fr));
   margin-top: 1.15rem;
 }
+.covers { grid-template-columns: repeat(7, minmax(0, 1fr)) }
 .covers a {
   isolation: isolate;
   position: relative;
@@ -87,7 +87,7 @@ const visible = computed(() => current.value.designs.filter(d => !missing.value 
 .covers a:hover, .covers a.selected { border-color: var(--ink) }
 .covers a.selected { outline: 2px solid var(--ink); outline-offset: 2px }
 .covers strong, .meter { position: relative }
-.covers strong { font-size: clamp(0.9rem, 1.5vw, 1.1rem); line-height: 1.25; text-shadow: 0 1px 5px #000 }
+.covers strong { font-size: clamp(0.9rem, 1.5vw, 1.1rem); line-height: 1.25; text-shadow: 0 1px 5px #000; overflow-wrap: anywhere }
 .meter, label, .reward { display: flex; align-items: center; gap: 0.55rem; font-size: 0.875rem }
 .meter { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums }
 .track { flex: 1; background: #ffffff30; border-radius: 1rem; height: 5px }
@@ -119,6 +119,16 @@ input { accent-color: var(--color-accent); width: 1rem; height: 1rem }
 .missing { filter: grayscale(1) }
 .missing :deep(.example) { opacity: 0.58 }
 .missing .status { color: #dadada; border-color: #ffffff42 }
+@media (min-width: 1200px) {
+  .covers { gap: 0.65rem }
+  .covers a { padding: 0.65rem }
+  .covers strong { font-size: 0.91rem }
+}
+@media (min-width: 921px) and (max-width: 1199px) {
+  .covers { grid-template-columns: repeat(12, minmax(0, 1fr)) }
+  .covers a { grid-column: span 3 }
+  .covers a:nth-last-child(-n+3) { grid-column: span 4 }
+}
 @media (max-width: 920px) {
   .covers { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .covers a:last-child { grid-column: 1 / -1 }
