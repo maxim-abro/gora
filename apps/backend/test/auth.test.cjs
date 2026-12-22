@@ -3623,12 +3623,15 @@ test('collection goals count discoveries, survive removal and pay exactly once p
   check(almost, 'legendary', 1, 1, 75);
   check(almost, 'spectrum', 5, 5, 50);
   check(almost, 'series', 14, 15, 100);
+  check(almost, 'series-neon', 14, 15, 100);
   assert.equal(almost.xp, afterSale.xp + 75 + 50);
   await insert(14, 18);
   const nineteen = await request();
   check(nineteen, 'series', 15, 15, 100);
   check(nineteen, 'cabinet', 19, 20, 50);
-  assert.equal(nineteen.xp, almost.xp + 100);
+  check(nineteen, 'series-neon', 15, 15, 100);
+  check(nineteen, 'series-sun', 4, 15, 100);
+  assert.equal(nineteen.xp, almost.xp + 100 + 100);
   await insert(19, 19);
   const twenty = await request();
   check(twenty, 'cabinet', 20, 20, 50);
@@ -3637,6 +3640,11 @@ test('collection goals count discoveries, survive removal and pay exactly once p
   const cut = await edit('/clear', { revision: (await edit()).revision });
   assert.equal(cut.items.length, 0);
   const cleared = await request();
+  const album = await request('/inventory');
+  assert.equal(album.items.length, 0);
+  assert.equal(album.collected.length, 29);
+  assert.equal(album.collected.filter((item) => item.theme === 'neon').length, 15);
+  assert.deepEqual(Object.keys(album.collected[0]).sort(), ['rarity', 'slot', 'theme']);
   check(cleared, 'museum', 29, 30, 75);
   check(cleared, 'worlds', 2, 4, 25);
   assert.equal(cleared.xp, twenty.xp);
@@ -3644,7 +3652,10 @@ test('collection goals count discoveries, survive removal and pay exactly once p
   await insert(29, 29);
   const [a, b] = await Promise.all([request(), request()]);
   check(a, 'museum', 30, 30, 75);
-  assert.equal(a.xp, twenty.xp + 75);
+  check(a, 'series-sun', 15, 15, 100);
+  check(a, 'series-frost', 0, 15, 100);
+  check(a, 'series-forest', 0, 15, 100);
+  assert.equal(a.xp, twenty.xp + 75 + 100);
   assert.equal(a.xp, b.xp);
   assert.equal(a.wallet.balance, 1);
   assert.equal(a.wallet.earned, 0);
@@ -3665,6 +3676,7 @@ test('collection goals count discoveries, survive removal and pay exactly once p
   assert.equal(profile.progress.xp, a.xp);
   check(profile.progress, 'worlds', 0, 4, 25);
   check(profile.progress, 'museum', 30, 30, 75);
+  assert.doesNotMatch(JSON.stringify(profile), /byTheme|collected"/);
   assert.doesNotMatch(
     JSON.stringify(profile),
     /bestSeries|bestSet|owner_id|serial|collected_designs/,
@@ -3712,4 +3724,204 @@ test('a legendary pack unlocks the badge atomically and never combines unrelated
   assert.equal(after.achievements.find((a) => a.id === 'shelf').value, 3);
   assert.equal(after.wallet.balance, 0);
   assert.equal(draws.length, 0);
+});
+
+test('opening five packs is one atomic order and a retry cannot reissue anything', async (t) => {
+  const { id, request, accessToken } = await playerForProgress(
+    'multi-packs@example.org',
+    '192.0.2.141',
+  );
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+     SELECT $1,'cinema','film'||i,0 FROM generate_series(1,18)i`,
+    [id],
+  );
+  const before = await request();
+  const five = { count: 5, price: 75, opened: 0, order: randomUUID() };
+  const route = '/shop/open';
+  const session = await app
+    .get(require('../dist/auth.service').AuthService)
+    .session('Bearer ' + accessToken);
+  const { inventory } = require('../dist/shop');
+  t.mock.method(require('node:crypto'), 'randomInt', (max) => (max === 4 ? 3 : 0));
+  await assert.rejects(
+    db.tx(async (c) => {
+      const result = await inventory(c, session, five);
+      assert.equal(result.received.length, 15);
+      throw Error('abort five');
+    }),
+    /abort five/,
+  );
+  const empty = await request('/inventory');
+  assert.equal(empty.balance, 90);
+  assert.equal(empty.opened, 0);
+  assert.deepEqual(empty.collected, []);
+  assert.equal((await request()).xp, before.xp);
+  const [opened, retry] = await Promise.all([request(route, five), request(route, five)]);
+  assert.deepEqual(retry, opened);
+  assert.equal(opened.opened, 5);
+  assert.equal(opened.balance, 15);
+  assert.equal(opened.items.length, 15);
+  assert.equal(new Set(opened.received).size, 15);
+  assert.equal(opened.collected.length, 3);
+  for (let n = 0; n < 15; n += 3) {
+    const ids = opened.received.slice(n, n + 3);
+    assert.deepEqual(
+      opened.items
+        .filter((i) => ids.includes(i.id))
+        .map((i) => i.slot)
+        .sort(),
+      ['background', 'frame', 'nickname'],
+    );
+  }
+  const receipt = await db.pool.query(
+    'SELECT count(*)::int AS packs,sum(cost)::int AS total FROM crystal_purchases WHERE user_id=$1',
+    [id],
+  );
+  assert.deepEqual(receipt.rows[0], { packs: 5, total: 75 });
+  const next = await request();
+  assert.equal(next.wallet.balance, 15);
+  assert.equal(next.wallet.earned, before.wallet.earned);
+  assert.equal(next.xp, before.xp + 15 + 20 + 40 + 25);
+  assert.equal(next.achievements.find((a) => a.id === 'series-forest').value, 3);
+  assert.equal(next.notifications.filter((n) => n.id === 'five-packs').length, 1);
+  await request(route, { ...five, count: 1, price: 15 }, 409);
+  await request(route, { ...five, order: randomUUID() }, 409);
+  const again = await request(route, { order: randomUUID(), price: 15, opened: 5 });
+  assert.equal(again.received.length, 3);
+  assert.equal(again.opened, 6);
+  assert.equal(again.balance, 0);
+  const later = await request(route, five);
+  assert.deepEqual(later.received, opened.received);
+  assert.equal(later.balance, 0);
+  assert.equal((await request()).xp, next.xp);
+});
+
+test('the shop validates the whole batch and never opens a partial set on low balance', async () => {
+  const { id, request } = await playerForProgress('batch-invalid@example.org', '192.0.2.142');
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+     SELECT $1,'cinema','film'||i,0 FROM generate_series(1,14)i`,
+    [id],
+  );
+  const initial = await request('/inventory');
+  assert.equal(initial.balance, 70);
+  assert.equal((await api('/progress/shop', null, 200)).bulkSize, 5);
+  const order = { order: randomUUID(), price: 75, opened: 0, count: 5 };
+  for (const count of [0, 2, 6, '5', null]) await request('/shop/open', { ...order, count }, 400);
+  await request('/shop/open', { ...order, price: 15 }, 409);
+  await request('/shop/open', { ...order, theme: 'sun' }, 409);
+  assert.equal((await request('/shop/open', order, 409)).message, 'INSUFFICIENT_CRYSTALS');
+  assert.deepEqual(await request('/inventory'), initial);
+});
+
+test('full reset is confirmed, audited and atomic, with a fresh start for just one account', async () => {
+  const ip = '192.0.2.143',
+    confirm = 'reset-player@example.org';
+  const admin = await playerForProgress('reset-admin@example.org', ip);
+  const player = await playerForProgress(confirm, '192.0.2.144');
+  const { id, request, accessToken } = player;
+  const path = '/admin/users/' + id;
+  const call = (route, body = null, status = 200) =>
+    api(path + route, body, status, admin.accessToken, ip);
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
+  const query = (sql) => db.pool.query(sql, [id]);
+  await query('UPDATE users SET outfit_completed_at=now() WHERE id=$1');
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+    SELECT u,'cinema','reset'||i,3 FROM unnest($1::uuid[])u CROSS JOIN generate_series(1,18)i`,
+    [[id, admin.id]],
+  );
+  await query(`WITH p AS (INSERT INTO memory_players(user_id) VALUES($1) RETURNING id)
+    INSERT INTO memory_results(player_id,attempt_id,moves,ms) SELECT id,gen_random_uuid(),14,25000 FROM p`);
+  await query(`WITH p AS (INSERT INTO reaction_players(user_id) VALUES($1) RETURNING id)
+    INSERT INTO reaction_results(player_id,attempt_id,ms) SELECT id,gen_random_uuid(),211 FROM p`);
+  await query(
+    "INSERT INTO choice_questions(author_id,left_text,right_text,reviewed_at) VALUES($1,'reset left','reset right',now())",
+  );
+  await query('INSERT INTO choice_credits(user_id,votes) VALUES($1,8)');
+  await query('INSERT INTO privacy_checks(user_id) VALUES($1)');
+  const other = await admin.request();
+  const receipts = () =>
+    query('SELECT * FROM legal_receipts WHERE user_id=$1 ORDER BY id').then((r) => r.rows);
+  const legal = await receipts();
+  const order = { count: 5, price: 75, order: randomUUID(), opened: 0 };
+  await request('/shop/open', order);
+  const before = await call('/progress');
+  const data = {
+    xp: 1234,
+    balance: 222,
+    unlocked: [...earned(before), 'explorer'].filter((v, i, a) => a.indexOf(v) === i),
+    revision: before.revision,
+  };
+  await questionApi('PATCH', path + '/progress', admin.accessToken, 200, data);
+  const preview = await call('/reset');
+  assert.equal(preview.items, 15);
+  assert.equal(preview.xp, 1234);
+  assert.equal(preview.balance, 222);
+  assert.ok(preview.designs >= 3 && preview.achievements > 0);
+  const old = { revision: preview.revision, confirm };
+  await api(path + '/reset', null, 401);
+  await api(path + '/reset', old, 403, accessToken);
+  await call('/reset', { ...old, confirm: 'another@example.org' }, 400);
+  const inv = await call('/inventory');
+  await call('/inventory/grant', {
+    revision: inv.revision,
+    theme: 'forest',
+    slot: 'frame',
+    rarity: 'rare',
+  });
+  await call('/reset', old, 409);
+  const fresh = await call('/reset');
+  assert.equal(fresh.items, 16);
+  const body = { confirm, revision: fresh.revision };
+  const { resetProgress } = require('../dist/admin-reset');
+  await assert.rejects(
+    db.tx(async (c) => {
+      await resetProgress(c, admin.id, id, confirm, body);
+      throw Error('abort reset');
+    }),
+    /abort reset/,
+  );
+  assert.deepEqual(await call('/reset'), fresh);
+  assert.deepEqual(await call('/reset', body), { ok: true });
+  await call('/reset', body, 409);
+  const after = await request();
+  assert.equal(after.level, 1);
+  assert.equal(after.xp, 0);
+  assert.equal(after.wallet.balance, 0);
+  assert.equal(after.wallet.earned, 0);
+  assert.ok(after.wallet.resetVersion);
+  assert.deepEqual(earned(after), []);
+  assert.deepEqual(await receipts(), legal);
+  assert.deepEqual(await admin.request(), other);
+  const inventory = await request('/inventory');
+  assert.equal(inventory.opened, 0);
+  assert.deepEqual(inventory.items, []);
+  assert.deepEqual(inventory.collected, []);
+  await request('/shop/open', order, 409);
+  assert.deepEqual(await request(), after);
+  const history = await api('/admin/users/history', { kind: 'reset' }, 200, admin.accessToken, ip);
+  assert.equal(history.items[0].user.email, confirm);
+  assert.ok(
+    history.items[0].changes.some((c) => c.field === 'items' && c.before === 16 && c.after === 0),
+  );
+  assert.equal(JSON.stringify(history).includes(after.wallet.resetVersion), false);
+  await query(
+    "INSERT INTO activity_results(user_id,activity,item,best) VALUES($1,'cinema','reset1',3)",
+  );
+  const again = await request();
+  assert.ok(again.xp > 0 && earned(again).length > 0);
+  assert.equal(again.wallet.balance, 5);
+  assert.equal(again.wallet.resetVersion, after.wallet.resetVersion);
+  const self = '/admin/users/' + admin.id + '/reset';
+  const { revision } = await api(self, null, 200, admin.accessToken, ip);
+  await api(self, { revision, confirm: 'reset-admin@example.org' }, 200, admin.accessToken, ip);
+  assert.equal((await admin.request()).xp, 0);
+  assert.equal((await call('/reset')).xp, again.xp);
+  await db.pool.query(
+    "INSERT INTO choice_questions(author_id,left_text,right_text) VALUES($1,'new reset left','new reset right')",
+    [admin.id],
+  );
+  assert.ok(earned(await admin.request()).includes('author'));
 });

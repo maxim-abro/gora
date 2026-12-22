@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  collections, tiers, slotKeys, itemName, tint, nickAttrs, artPath, frameShape, stackInventory, isCollectionAchievement,
+  collections, tiers, slotKeys, itemName, tint, nickAttrs, artPath, frameShape, stackInventory, isCollectionAchievement, collectionAlbum,
 } from '../app/cosmetics.ts'
 
 test('the collection filter includes both pack and inventory achievements', () => {
@@ -92,4 +92,15 @@ test('numbered copies keep their serials and use the chosen ID for equipping', (
   const [remaining] = stackInventory(items.slice(1), { [group.key]: 'b' })
   assert.equal(remaining.item.id, 'a')
   assert.equal(remaining.copies.length, 1)
+})
+
+test('the album shows every design and counts each discovery only in its own series', () => {
+  const all = collectionAlbum([]).flatMap(series => series.designs)
+  assert.equal(new Set(all.map(d => d.key)).size, 60)
+  assert.equal(all.some(d => d.found), false)
+  const forest = all.filter(d => d.item.theme === 'forest').map(d => d.item)
+  const series = collectionAlbum([...forest, forest[0], all[0].item, all[0].item])
+  assert.deepEqual(series.map(s => s.count), [1, 0, 0, 15])
+  assert.equal(series[0].designs.filter(d => !d.found).length, 14)
+  assert.equal(series.at(-1).designs.every(d => d.found), true)
 })

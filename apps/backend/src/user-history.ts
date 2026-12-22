@@ -15,7 +15,7 @@ export class HistoryDto {
   @ValidateIf((_, v) => v !== undefined) @IsUUID('4') player?: string;
   @ValidateIf((_, v) => v !== undefined) @IsString() @MaxLength(254) search?: string;
   @ValidateIf((_, v) => v !== undefined)
-  @IsIn(['inventory', 'progress', 'role', 'block', 'unblock', 'revoke'])
+  @IsIn(['reset', 'inventory', 'progress', 'role', 'block', 'unblock', 'revoke'])
   kind?: UserChangeKind;
   @IsInt() @Min(1) @Max(50) limit = 15;
   @IsInt() @Min(0) @Max(1_000_000) offset = 0;
@@ -52,8 +52,10 @@ const titles = new Map(
 type Entry = Omit<UserChange, 'changes' | 'kind'> &
   (
     | {
-        kind: 'progress';
+        kind: 'progress' | 'reset';
         details: {
+          items: number;
+          designs: number;
           xpBefore: number;
           xpAfter: number;
           balanceBefore: number;
@@ -73,7 +75,7 @@ type Entry = Omit<UserChange, 'changes' | 'kind'> &
 function describe(row: Entry): UserChange {
   const { id, kind, createdAt, actor, user } = row;
   const changes: UserChangeField[] = [];
-  if (row.kind === 'progress') {
+  if (row.kind === 'progress' || row.kind === 'reset') {
     const { xpBefore, xpAfter, balanceBefore, balanceAfter, before, after } = row.details;
     if (xpBefore !== xpAfter) {
       changes.push({ field: 'xp', before: xpBefore, after: xpAfter });
@@ -84,17 +86,25 @@ function describe(row: Entry): UserChange {
     }
     if (balanceBefore !== balanceAfter)
       changes.push({ field: 'balance', before: balanceBefore, after: balanceAfter });
-    for (const key of new Set([...before, ...after])) {
-      const was = before.includes(key),
-        now = after.includes(key);
-      if (was !== now)
-        changes.push({
-          field: 'achievement',
-          id: key,
-          title: titles.get(key) ?? key,
-          before: was,
-          after: now,
-        });
+    if (row.kind === 'reset') {
+      changes.push(
+        { field: 'badges', before: before.length, after: 0 },
+        { field: 'items', before: row.details.items, after: 0 },
+        { field: 'designs', before: row.details.designs, after: 0 },
+      );
+    } else {
+      for (const key of new Set([...before, ...after])) {
+        const was = before.includes(key),
+          now = after.includes(key);
+        if (was !== now)
+          changes.push({
+            field: 'achievement',
+            id: key,
+            title: titles.get(key) ?? key,
+            before: was,
+            after: now,
+          });
+      }
     }
   } else if (row.kind === 'inventory') {
     changes.push({ field: 'inventory', ...row.details });
@@ -107,7 +117,7 @@ function describe(row: Entry): UserChange {
         before: row.kind === 'unblock',
         after: row.kind === 'block',
       });
-    if (row.kind === 'revoke' || row.details.sessions)
+    if ('sessions' in row.details && (row.kind === 'revoke' || row.details.sessions))
       changes.push({ field: 'sessions', before: row.details.sessions, after: 0 });
   }
   return { id, kind, createdAt, actor, user, changes };
@@ -127,7 +137,8 @@ export async function userHistory(db: Pool, filter: HistoryDto): Promise<UserHis
   const result = await db.query<{ total: number; items: Entry[] }>(
     `WITH events AS (
        SELECT id, created_at, actor_id, user_id, actor_nickname, user_nickname,
-         'progress' AS kind, jsonb_build_object('xpBefore',xp_before,'xpAfter',xp_after,
+         CASE WHEN reset_data IS NULL THEN 'progress' ELSE 'reset' END AS kind,
+         jsonb_build_object('items',reset_data->'items','designs',reset_data->'designs','xpBefore',xp_before,'xpAfter',xp_after,
            'balanceBefore',balance_before,'balanceAfter',balance_after,
            'before',unlocked_before,'after',unlocked_after) AS details
        FROM progress_changes

@@ -37,7 +37,11 @@ export type InventoryAction =
 async function snapshot(c: PoolClient, user: string): Promise<AdminInventory> {
   const { items } = await readItems(c, user);
   const { rows } = await c.query<{ version: string }>(
-    'SELECT version FROM inventory_changes WHERE user_id=$1 ORDER BY id DESC LIMIT 1',
+    `SELECT concat(
+       (SELECT version FROM inventory_changes WHERE user_id=$1 ORDER BY id DESC LIMIT 1),
+       (SELECT reset_data->>'version' FROM progress_changes WHERE user_id=$1 AND reset_data IS NOT NULL
+        ORDER BY id DESC LIMIT 1)
+     ) AS version`,
     [user],
   );
   return { items, revision: inventoryHash(items, user + (rows[0]?.version ?? '')) };

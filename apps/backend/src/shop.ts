@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import type {
+  CosmeticDesign,
   CosmeticItem,
   CosmeticSlot,
   Inventory,
@@ -10,7 +11,7 @@ import type {
   SellStack,
   ShopCatalog,
 } from '@gora/shared';
-import { createHash, randomInt } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Session } from './auth.service';
 import { lockProgress, recordMilestones } from './notifications';
@@ -27,7 +28,7 @@ export async function catalog(db: Pool): Promise<ShopCatalog> {
   const { rows } = await db.query<ShopCatalog['editions'][number]>(
     'SELECT theme,slot,capacity,capacity-issued AS remaining FROM legendary_editions ORDER BY theme,slot',
   );
-  return { pack: 'mixed', price, chances, editions: rows };
+  return { pack: 'mixed', bulkSize: 5, price, chances, editions: rows };
 }
 
 export function rarityFor(roll: number): Rarity {
@@ -89,7 +90,7 @@ async function sellDuplicates(
   if (!sale || sale.quote !== action.quote) {
     // Retrying a completed sale must never sell copies from a later pack.
     const previous = await c.query(
-      "SELECT 1 FROM crystal_purchases WHERE user_id=$1 AND product='buyback' AND item=$2",
+      "SELECT 1 FROM crystal_purchases WHERE user_id=$1 AND NOT archived AND product='buyback' AND item=$2",
       [user, receipt],
     );
     if (previous.rowCount) return items;
@@ -125,17 +126,92 @@ async function sellDuplicates(
   return items.filter((item) => !discard.has(item.id));
 }
 
-export async function readItems(c: PoolClient, user: string, order?: string) {
-  const { rows } = await c.query<CosmeticItem & { received: boolean }>(
+export async function readItems(c: PoolClient, user: string, orders?: string[]) {
+  const { rows } = await c.query<CosmeticItem & { pack: number | null }>(
     `SELECT id,theme,slot,rarity,serial,equipped,received_at AS "receivedAt",
-       (order_id=$2 AND buyer_id=$1) AS received
+       CASE WHEN buyer_id=$1 THEN array_position($2::uuid[],order_id) END AS pack
      FROM cosmetic_items WHERE owner_id=$1 ORDER BY received_at DESC,slot,id`,
-    [user, order ?? null],
+    [user, orders ?? null],
   );
   return {
-    items: rows.map(({ received: _, ...item }) => item),
-    received: order ? rows.filter((row) => row.received).map((row) => row.id) : undefined,
+    items: rows.map(({ pack: _, ...item }) => item),
+    received: orders
+      ? rows
+          .filter((row) => row.pack !== null)
+          .sort((a, b) => a.pack! - b.pack!)
+          .map((row) => row.id)
+      : undefined,
   };
+}
+
+// A batch keeps one receipt and order UUID per pack for the existing wallet,
+// analytics and inventory constraints. The shared product ties them to one retry key.
+async function openPacks(
+  c: PoolClient,
+  user: string,
+  action: OpenPack & { theme?: PackTheme },
+  balance: number,
+  opened: number,
+) {
+  const order = action.order.toLowerCase();
+  const count = action.count ?? 1;
+  const batch = count === 5;
+  if (batch && action.theme) throw new ConflictException('ORDER_CHANGED');
+  const product = batch ? 'pack:mixed:5:' + order : 'pack:' + (action.theme ?? 'mixed');
+  const {
+    rows: [previous],
+  } = await c.query<{ product: string; cost: number; archived: boolean }>(
+    "SELECT product,cost,archived FROM crystal_purchases WHERE user_id=$1 AND item=$2 AND product LIKE 'pack:%'",
+    [user, order],
+  );
+  if (previous) {
+    if (previous.archived || previous.product !== product || previous.cost * count !== action.price)
+      throw new ConflictException('ORDER_CHANGED');
+    const orders = batch
+      ? (
+          await c.query<{ item: string }>(
+            'SELECT item FROM crystal_purchases WHERE user_id=$1 AND product=$2 ORDER BY item',
+            [user, product],
+          )
+        ).rows.map((row) => row.item)
+      : [order];
+    return { orders, charged: 0 };
+  }
+  const total = price * count;
+  if (action.theme || action.price !== total || action.opened !== opened)
+    throw new ConflictException('ORDER_CHANGED');
+  if (balance < total) throw new ConflictException('INSUFFICIENT_CRYSTALS');
+
+  const orders = Array.from({ length: count }, (_, i) => (i ? randomUUID() : order)).sort();
+  await c.query(
+    `INSERT INTO crystal_purchases(user_id,product,item,cost)
+     SELECT $1,$2,id,$3 FROM unnest($4::text[]) AS id`,
+    [user, product, price, orders],
+  );
+  // Lock limited editions in the same slot/theme order across all buyers.
+  const rolls = orders.flatMap((id) =>
+    slots.map((slot) => ({
+      id,
+      slot,
+      theme: themes[randomInt(themes.length)],
+      roll: randomInt(100),
+    })),
+  );
+  rolls.sort(
+    (a, b) => slots.indexOf(a.slot) - slots.indexOf(b.slot) || a.theme.localeCompare(b.theme),
+  );
+  const entries = [];
+  for (const { id, slot, theme, roll } of rolls) {
+    const { rarity, serial } = await draw(c, theme, slot, roll);
+    entries.push({ id, theme, slot, rarity, serial });
+  }
+  await c.query(
+    `INSERT INTO cosmetic_items(owner_id,buyer_id,order_id,theme,slot,rarity,serial)
+     SELECT $1,$1,id,theme,slot,rarity,serial FROM jsonb_to_recordset($2::jsonb)
+       AS items(id uuid,theme text,slot text,rarity text,serial int)`,
+    [user, JSON.stringify(entries)],
+  );
+  return { orders, charged: total };
 }
 
 export async function inventory(
@@ -159,38 +235,14 @@ export async function inventory(
   if (!player) throw new NotFoundException();
   let { balance } = await accountWallet(c, user, progress(player));
   let opened = player.packs;
-  let order: string | undefined;
+  let orders: string[] | undefined;
   let changed = false;
   if (action && 'order' in action) {
-    order = action.order.toLowerCase();
-    const product = 'pack:' + (action.theme ?? 'mixed');
-    const {
-      rows: [previous],
-    } = await c.query<{ product: string }>(
-      "SELECT product FROM crystal_purchases WHERE user_id=$1 AND item=$2 AND product LIKE 'pack:%'",
-      [user, order],
-    );
-    if (previous) {
-      if (previous.product !== product) throw new ConflictException('ORDER_CHANGED');
-    } else {
-      if (action.theme || action.price !== price || action.opened !== opened)
-        throw new ConflictException('ORDER_CHANGED');
-      if (balance < price) throw new ConflictException('INSUFFICIENT_CRYSTALS');
-      await c.query(
-        'INSERT INTO crystal_purchases(user_id,product,item,cost) VALUES($1,$2,$3,$4)',
-        [user, product, order, price],
-      );
-      for (const slot of slots) {
-        const theme = themes[randomInt(themes.length)];
-        const { rarity, serial } = await draw(c, theme, slot, randomInt(100));
-        await c.query(
-          `INSERT INTO cosmetic_items(owner_id,buyer_id,order_id,theme,slot,rarity,serial)
-           VALUES($1,$1,$2,$3,$4,$5,$6)`,
-          [user, order, theme, slot, rarity, serial],
-        );
-      }
-      opened++;
-      balance -= price;
+    const result = await openPacks(c, user, action, balance, opened);
+    orders = result.orders;
+    if (result.charged) {
+      opened += orders.length;
+      balance -= result.charged;
       changed = true;
     }
   } else if (action && 'id' in action) {
@@ -222,7 +274,7 @@ export async function inventory(
       changed = true;
     }
   }
-  const snapshot = await readItems(c, user, order);
+  const snapshot = await readItems(c, user, orders);
   let items = snapshot.items;
   let duplicateSale = quoteDuplicates(items);
   let sold: number | undefined;
@@ -239,8 +291,13 @@ export async function inventory(
     await recordMilestones(c, user);
     await c.query("SELECT pg_notify('gora_inbox_changed',$1::text)", [user]);
   }
+  const { rows: collected } = await c.query<CosmeticDesign>(
+    'SELECT theme,slot,rarity FROM collected_designs WHERE user_id=$1 ORDER BY theme,slot,rarity',
+    [user],
+  );
   return {
     items,
+    collected,
     balance,
     opened,
     duplicateSale,

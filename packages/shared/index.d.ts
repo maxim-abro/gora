@@ -28,6 +28,7 @@ export type Wallet = {
   avatarOptions: string[]
   outfit?: Outfit
   inventoryVersion?: string
+  resetVersion?: string
 }
 
 export type Member = Profile & { blocked: boolean; sessions: number; createdAt: string }
@@ -77,7 +78,17 @@ export type AdminProgress = {
   }[]
 }
 
-export type UserChangeKind = 'inventory' | 'progress' | 'role' | 'block' | 'unblock' | 'revoke'
+export type AdminResetPreview = {
+  revision: string
+  xp: number
+  level: number
+  balance: number
+  achievements: number
+  items: number
+  designs: number
+}
+export type AdminResetRequest = { revision: string; confirm: string }
+export type UserChangeKind = 'reset' | 'inventory' | 'progress' | 'role' | 'block' | 'unblock' | 'revoke'
 export type HistoryAccount = {
   publicId: string | null
   nickname: string | null
@@ -85,7 +96,7 @@ export type HistoryAccount = {
 }
 export type UserChangeField =
   | { field: 'inventory'; action: 'grant' | 'remove' | 'clear'; before: number; after: number; item?: CosmeticDesign & { serial: number | null } }
-  | { field: 'xp' | 'level' | 'balance'; before: number; after: number }
+  | { field: 'xp' | 'level' | 'balance' | 'items' | 'designs' | 'badges'; before: number; after: number }
   | { field: 'sessions'; before: number | null; after: number }
   | { field: 'role'; before: Role; after: Role }
   | { field: 'blocked'; before: boolean; after: boolean }
@@ -118,15 +129,17 @@ export type CosmeticItem = CosmeticDesign & {
 }
 export type ShopCatalog = {
   pack?: 'mixed'
+  bulkSize?: 5
   price: number
   chances: Record<Rarity, number>
   editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number }[]
 }
-export type OpenPack = { order: string; price: number; opened: number }
+export type OpenPack = { order: string; price: number; opened: number; count?: 1 | 5 }
 export type SellDuplicates = { quote: string; keep: string[] }
 export type SellStack = { quote: string; keepId: string }
 export type Inventory = {
   items: CosmeticItem[]
+  collected?: CosmeticDesign[]
   opened: number
   balance: number
   received?: string[]

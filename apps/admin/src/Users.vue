@@ -6,6 +6,7 @@ import type { Member, Members } from '@gora/shared'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { errorText } from '@gora/web/client'
 import InventoryEditor from './InventoryEditor.vue'
+import ResetProgress from './ResetProgress.vue'
 import ProgressEditor from './ProgressEditor.vue'
 import { api, user } from './session'
 import { canManage, memberRequest, type UserAction } from './model'
@@ -20,7 +21,7 @@ const loading = ref(false)
 const error = ref('')
 const member = shallowRef<Member>()
 const action = ref<UserAction>()
-const editing = ref<'progress' | 'inventory'>()
+const editing = ref<'progress' | 'inventory' | 'reset'>()
 const saving = ref(false)
 const issue = ref('')
 const roles = [['admin','Администраторы'], ['user','Пользователи']]
@@ -188,12 +189,17 @@ async function apply() {
           <ElButton v-if="!member.blocked" :disabled="!member.sessions" @click="action='revoke'"><KeyRound :size="18" />Завершить сеансы</ElButton>
           <ElButton :type="member.blocked ? 'success' : 'danger'" plain @click="action='block'"><component :is="member.blocked ? LockOpen : Ban" :size="18" />{{ member.blocked ? 'Разблокировать' : 'Заблокировать' }}</ElButton>
         </div>
+        <ElButton v-if="member.emailVerified && !action" type="danger" plain class="open-progress reset-button" @click="editing = 'reset'">
+          Сбросить весь прогресс
+        </ElButton>
+        <ResetProgress v-if="editing === 'reset'" :key="member.id" :member="member" @close="editing = undefined" />
       </template>
     </ElDrawer>
   </section>
 </template>
 
 <style scoped>
+.reset-button { margin-top: 24px }
 .user-history { display: flex; align-items: center; gap: 8px; padding: 11px 15px; margin-bottom: 14px; border: 1px solid var(--el-border-color); border-radius: 9px; font-size: 13px; font-weight: 620 }
 .user-history svg:last-child { margin-left: auto }
 .user-history:hover { border-color: var(--lime) }

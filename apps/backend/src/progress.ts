@@ -24,6 +24,7 @@ export type Stats = {
   revoked?: string[];
   privacyCheck?: number;
   packs: number;
+  fivePacks?: boolean;
   styled: boolean;
   sold?: boolean;
   forest?: boolean;
@@ -32,6 +33,7 @@ export type Stats = {
     themes: number;
     rarities: number;
     bestSeries: number;
+    byTheme: Record<string, number>;
     bestSet: number;
     epic: boolean;
     legendary: boolean;
@@ -202,6 +204,31 @@ export function progress(s: Stats) {
       collection?.bestSeries ?? 0,
       15,
       100,
+    ),
+    ...[
+      ['frost', 'Хранитель Севера', 'Полярная ночь'],
+      ['neon', 'Город огней', 'Неон-сити'],
+      ['sun', 'Искатель реликвий', 'Затерянный храм'],
+      ['forest', 'Дух леса', 'Зачарованный лес'],
+    ].map(([theme, title, name]) =>
+      badge(
+        'series-' + theme,
+        title,
+        'Собери все 15 вещей из коллекции «' + name + '».',
+        'inventory',
+        collection?.byTheme[theme] ?? 0,
+        15,
+        100,
+      ),
+    ),
+    badge(
+      'five-packs',
+      'Дай пять!',
+      'Открой пять паков за один раз.',
+      'shop',
+      Number(!!s.fivePacks),
+      1,
+      25,
     ),
     badge(
       'first',

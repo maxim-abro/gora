@@ -26,7 +26,7 @@ import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
 import { accountWallet } from './wallet';
-import { inbox, markRead, recordMilestones } from './notifications';
+import { inbox, lockProgress, markRead, recordMilestones } from './notifications';
 import { accuracy, heroes } from './progress';
 import { leaderboard, playerStats, publicPlayer } from './player-stats';
 
@@ -170,6 +170,7 @@ export class ProgressController {
   ) {
     return this.db.tx(async (client) => {
       if (result && 'activity' in result) {
+        await lockProgress(client, userId);
         const conflict =
           result.activity === 'duel'
             ? 'ON CONFLICT DO NOTHING'

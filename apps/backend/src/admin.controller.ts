@@ -16,6 +16,8 @@ import { AccessLevel, Current } from './access';
 import { Session } from './auth.service';
 import { Db } from './db';
 import type { PoolClient } from 'pg';
+import { ResetProgressDto, resetProgress } from './admin-reset';
+import { lockAccountGames } from './game-player';
 import { EditProgressDto, editProgress, inspectProgress } from './admin-progress';
 import {
   adminInventory,
@@ -123,6 +125,30 @@ export class AdminController {
       await lockProgress(c, id.toLowerCase());
       const { actor, target } = await this.lockUsers(c, s, id);
       return editProgress(c, actor.id, target.id, dto);
+    });
+  }
+
+  @Get(':id/reset')
+  previewReset(@Current() s: Session, @Param('id', ParseUUIDPipe) id: string) {
+    return this.withReset(s, id);
+  }
+
+  @Post(':id/reset')
+  @HttpCode(200)
+  applyReset(
+    @Current() s: Session,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() data: ResetProgressDto,
+  ) {
+    return this.withReset(s, id, data);
+  }
+
+  private withReset(s: Session, id: string, edit?: ResetProgressDto) {
+    return this.db.tx(async (c) => {
+      await lockAccountGames(c, id.toLowerCase());
+      await lockProgress(c, id.toLowerCase());
+      const { actor, target } = await this.lockUsers(c, s, id);
+      return resetProgress(c, actor.id, target.id, target.email, edit);
     });
   }
 

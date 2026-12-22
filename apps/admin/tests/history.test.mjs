@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { displayValue, fieldLabel, moscowTime } from '../src/history.ts'
+import { actions, displayValue, fieldLabel, moscowTime } from '../src/history.ts'
 
 test('Show changed fields, keep unknown session counts distinct from zero', () => {
   const values = change => [displayValue(change, 'before'), displayValue(change, 'after')]
@@ -24,4 +24,10 @@ test('Inventory log identifies the specific design and serial or the whole inven
   assert.equal(fieldLabel({ field: 'inventory', action: 'remove', item }), 'Удаление · Рамка «Древо жизни» №17')
   assert.equal(fieldLabel({ field: 'inventory', action: 'clear' }), 'Очистка инвентаря')
   assert.equal(displayValue({ field: 'inventory', before: 12, after: 0 }, 'after'), '0')
+})
+
+test('Full reset has a separate filter and counts both owned copies and discoveries', () => {
+  assert.equal(actions.reset, 'Полный сброс')
+  assert.deepEqual(['items', 'designs', 'badges'].map(field => fieldLabel({ field })), ['Вещи', 'Дизайны', 'Достижения'])
+  assert.equal(displayValue({ field: 'level', before: 12, after: 1 }, 'after'), '1')
 })

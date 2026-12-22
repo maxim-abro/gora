@@ -44,13 +44,16 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
       : [colorLimit, 'userId' in filter ? filter.userId : filter.publicId];
   const { rows } = await db.query<PlayerRow>(
     `WITH eligible AS (
-       SELECT id, public_id, avatar_seed, nickname, outfit_completed_at FROM users
+       SELECT id, public_id, avatar_seed, nickname, outfit_completed_at,
+         (SELECT created_at FROM progress_changes WHERE user_id=users.id AND reset_data IS NOT NULL
+          ORDER BY id DESC LIMIT 1) AS reset_at FROM users
        WHERE verified_at IS NOT NULL ${active} ${target}
      ), votes AS (
        SELECT user_id,votes FROM choice_credits v JOIN eligible u ON u.id=v.user_id
      ), authored AS (
        SELECT author_id, count(*)::int AS published FROM choice_questions q JOIN eligible u ON u.id=q.author_id
-       WHERE reviewed_at IS NOT NULL AND status IN ('published','deleted') GROUP BY author_id
+       WHERE (u.reset_at IS NULL OR coalesce(q.reviewed_at,q.created_at) > u.reset_at)
+         AND status IN ('published','deleted') GROUP BY author_id
      ), race AS (
        SELECT user_id, count(*)::int AS starts, min(ms) AS best
        FROM reaction_players p JOIN eligible u ON u.id=p.user_id JOIN reaction_results r ON r.player_id=p.id
@@ -72,6 +75,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
          jsonb_build_object(
            'designs',count(*),'themes',count(DISTINCT theme),'rarities',count(DISTINCT rarity),
            'bestSeries',max(series_size),'bestSet',max(set_size),
+           'byTheme',jsonb_object_agg(theme,series_size),
            'epic',bool_or(rarity='epic'),'legendary',bool_or(rarity='legendary')
          ) AS collection
        FROM designs GROUP BY user_id
@@ -104,10 +108,11 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        u.outfit_completed_at IS NOT NULL AS styled,
        col.collection,
        (coalesce(col.forest,false)
-        OR EXISTS(SELECT 1 FROM inventory_changes WHERE user_id=u.id AND removed_forest)) AS forest,
-       EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND product='buyback') AS sold,
+        OR (u.reset_at IS NULL AND EXISTS(SELECT 1 FROM inventory_changes WHERE user_id=u.id AND removed_forest))) AS forest,
+       EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND NOT archived AND product='buyback') AS sold,
+       EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND NOT archived AND product LIKE 'pack:mixed:5:%') AS "fivePacks",
        (SELECT count(*)::int FROM crystal_purchases
-        WHERE user_id=u.id AND product LIKE 'pack:%') AS packs,
+        WHERE user_id=u.id AND NOT archived AND product LIKE 'pack:%') AS packs,
        coalesce(edit.id,0)::text AS revision, edit.granted, edit.revoked,
        coalesce(edit.xp_adjustment,0)::float8 AS "xpAdjustment",
        coalesce(edit.crystal_adjustment,0)::float8 AS "crystalAdjustment",

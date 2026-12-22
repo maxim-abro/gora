@@ -17,6 +17,8 @@ import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs, stack
 
 const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
 const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
+const route = useRoute()
+const album = computed(() => route.query.tab === 'collections')
 const catalog = shallowRef<ShopCatalog>()
 const inventory = shallowRef<Inventory>()
 const active = ref<PackTheme>()
@@ -71,7 +73,14 @@ const visible = computed(() =>
 )
 const equipped = computed(() => items.value.filter((item) => item.equipped))
 const outfit = computed<Outfit>(() => Object.fromEntries(equipped.value.map((i) => [i.slot, i])))
-const drops = computed(() => items.value.filter((i) => received.value.includes(i.id)))
+// The inventory has its own sorting. Preserve receipt order to display each pack together.
+const drops = computed(() => {
+  if (!received.value.length) return []
+  const byId = new Map(items.value.map(item => [item.id, item]))
+  return received.value.map(id => byId.get(id)).filter((item): item is CosmeticItem => !!item)
+})
+const bundles = computed(() => Array.from({ length: Math.ceil(drops.value.length / 3) },
+  (_, i) => drops.value.slice(i * 3, i * 3 + 3)))
 const stock = computed(() => catalog.value?.editions.filter((e) => e.theme === active.value) ?? [])
 const owner = computed(() => (ready.value ? account.value?.id : undefined))
 const short = computed(() => Math.max(0, (catalog.value?.price ?? 0) - (balance.value ?? 0)))
@@ -98,8 +107,10 @@ async function load() {
 onMounted(() => {
   if (ready.value) void load()
 })
-watch([ready, owner], () => {
+watch([ready, owner, () => progress.value?.wallet?.resetVersion], () => {
   if (inventory.value) dialog.value?.close()
+  received.value = []
+  revealing.value = false
   inventory.value = undefined
   selectedCopies.value = {}
   selling.value = false
@@ -151,8 +162,10 @@ function reset() {
   error.value = ''
   received.value = []
 }
-async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
-  if (busy.value || !inventory.value || !catalog.value || !owner.value || (!item && (!active.value || waitSeconds.value))) return
+async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem) {
+  if (busy.value || !inventory.value || !catalog.value || !owner.value) return
+  if (order.value && item !== (order.value.count ?? 1)) return
+  if (typeof item === 'number' && (!active.value || waitSeconds.value)) return
   const current = ++revision
   error.value = ''
   sold.value = undefined
@@ -174,10 +187,12 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
         const stack = stacks.value.find(({ keep }) => keep.id === keeper.id)
         if (stack) delete selectedCopies.value[stack.key]
       } else selectedCopies.value = {}
-    } else if (!item && active.value) {
-      if (catalog.value.pack !== 'mixed') return
+    } else if (typeof item === 'number') {
+      const count = item
+      if (catalog.value.pack !== 'mixed' || (count === 5 && catalog.value.bulkSize !== 5)) return
       order.value ??= {
-        price: catalog.value.price,
+        price: catalog.value.price * count,
+        ...(count === 5 && { count }),
         opened: inventory.value.opened,
         order: crypto.randomUUID(),
       }
@@ -185,7 +200,7 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
       if (current !== revision) return
       inventory.value = result
       received.value = result.received ?? []
-      revealing.value = drops.value.length === 3 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      revealing.value = drops.value.length === 3 * count && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       order.value = undefined
       dialog.value?.scrollTo(0, 0)
       void api<ShopCatalog>('/progress/shop')
@@ -193,7 +208,7 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
           if (current === revision) catalog.value = data
         })
         .catch(() => {})
-    } else if (item) {
+    } else {
       const result = await api<Inventory>('/progress/inventory/equip', {
         id: item.id,
         equipped: !item.equipped,
@@ -208,7 +223,7 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
       error.value = 'Инвентарь изменился. Проверь состав и сумму перед продажей.'
       busy.value = selling.value = false
       void load()
-    } else if (!item && e instanceof ApiError && e.status === 429) {
+    } else if (typeof item === 'number' && e instanceof ApiError && e.status === 429) {
       // Keep the original order ID in case an earlier response was lost.
       waitForPack(e.retryAfterSeconds ?? 5)
     } else if (e instanceof ApiError && ['ORDER_CHANGED', 'INSUFFICIENT_CRYSTALS'].includes(e.code)) {
@@ -289,104 +304,116 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
         <p>
           <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP, первая вещь из серии «Зачарованный лес» — 20 XP.
           Надень вещи всех трёх типов и получи ещё 25 XP.
+          За первое открытие пяти паков сразу получишь достижение «Дай пять!» и 25 XP.
         </p>
       </div>
     </template>
     <template v-else-if="inventory">
-      <div class="fitting">
-        <ShopScene v-if="outfit.background" class="scenery" :art="outfit.background" />
-        <StyledAvatar :id="seed" :frame="outfit.frame" class="size-20" />
-        <div class="min-w-0">
-          <small>Твой профиль</small>
-          <strong class="break-anywhere block text-2xl" v-bind="nickAttrs(outfit.nickname)">{{
-            nickname
-          }}</strong>
-          <NuxtLink v-if="account && legal?.visibility.profile" :to="'/players/' + account.publicId">Посмотреть профиль ↗</NuxtLink>
-        </div>
-      </div>
-      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <p role="status" class="text-muted">
-          Надето {{ equipped.length }} из 3 · Вещей {{ items.length }} · Дизайнов {{ stacks.length }}
-        </p>
-        <NuxtLink v-if="badges.length" to="/account?achievements=collections"
-          class="inline-flex items-center gap-1.5 py-1 font-semibold text-accent hover:underline">
-          <Trophy :size="16" />Достижения коллекций · {{ badges.filter(b => b.unlocked).length }} / {{ badges.length }}
-          <ChevronRight :size="16" />
+      <nav class="inventory-tabs" aria-label="Разделы инвентаря">
+        <NuxtLink to="/inventory" :class="{ selected: !album }" :aria-current="!album ? 'page' : 'false'">
+          <Backpack :size="17" />Мои вещи
         </NuxtLink>
-      </div>
-      <p v-if="!items.length" class="empty">
-        Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">В магазин →</NuxtLink>
-      </p>
+        <NuxtLink to="/inventory?tab=collections" :class="{ selected: album }" :aria-current="album ? 'page' : 'false'">
+          <Layers :size="17" />Коллекции
+        </NuxtLink>
+      </nav>
+      <CollectionAlbum v-if="album" :collected="inventory.collected ?? items" :name="nickname" :seed="seed" :badges="badges" />
       <template v-else>
-        <div v-if="sale" class="sale">
-          <div>
-            <h2 class="flex items-center gap-2 font-bold">
-              <Layers :size="18" class="shrink-0 text-accent" />Всего дубликатов · {{ sale.count }}
-            </h2>
-            <p>Каждая лишняя копия стоит 1 кристалл. Для продажи одного дизайна нажми «•••» на карточке.</p>
-            <p v-if="filter !== 'all' || rarity !== 'all'">Продажа действует на весь инвентарь.</p>
-            <p v-if="keptSerials.length" class="serials">
-              Сохраним {{ keptSerials.join(', ') }}.
-            </p>
+        <div class="fitting">
+          <ShopScene v-if="outfit.background" class="scenery" :art="outfit.background" />
+          <StyledAvatar :id="seed" :frame="outfit.frame" class="size-20" />
+          <div class="min-w-0">
+            <small>Твой профиль</small>
+            <strong class="break-anywhere block text-2xl" v-bind="nickAttrs(outfit.nickname)">{{
+              nickname
+            }}</strong>
+            <NuxtLink v-if="account && legal?.visibility.profile" :to="'/players/' + account.publicId">Посмотреть профиль ↗</NuxtLink>
           </div>
-          <button class="btn secondary" :disabled="busy || !!loadError" @click="change('sell')">
-            {{ selling ? 'Продаём…' : 'Продать все дубликаты' }}
-            <span class="payout">+{{ sale.count }} <CrystalIcon class="size-5" /></span>
-          </button>
         </div>
-        <p v-if="sold !== undefined" class="sale-result" role="status">
-          <Check :size="18" />
-          <template v-if="sold">
-            Продано дубликатов · {{ sold }}
-            <span class="price">+{{ sold }} <CrystalIcon class="size-5" /><span class="sr-only">к балансу</span></span>
-          </template>
-          <template v-else>Эти дубликаты уже проданы.</template>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <p role="status" class="text-muted">
+            Надето {{ equipped.length }} из 3 · Вещей {{ items.length }} · Дизайнов {{ stacks.length }}
+          </p>
+          <NuxtLink v-if="badges.length" to="/account?achievements=collections"
+            class="inline-flex items-center gap-1.5 py-1 font-semibold text-accent hover:underline">
+            <Trophy :size="16" />Достижения коллекций · {{ badges.filter(b => b.unlocked).length }} / {{ badges.length }}
+            <ChevronRight :size="16" />
+          </NuxtLink>
+        </div>
+        <p v-if="!items.length" class="empty">
+          Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">В магазин →</NuxtLink>
         </p>
-        <p v-if="error" role="alert" class="issue">{{ error }}</p>
-        <div class="filters">
-          <div class="pills">
-            <button
-              v-for="key in ['all', ...slotKeys] as const"
-              :key="key"
-              :aria-pressed="filter === key"
-              @click="filter = key"
-            >
-              {{ key === 'all' ? 'Все' : slots[key] }}
+        <template v-else>
+          <div v-if="sale" class="sale">
+            <div>
+              <h2 class="flex items-center gap-2 font-bold">
+                <Layers :size="18" class="shrink-0 text-accent" />Всего дубликатов · {{ sale.count }}
+              </h2>
+              <p>Каждая лишняя копия стоит 1 кристалл. Для продажи одного дизайна нажми «•••» на карточке.</p>
+              <p v-if="filter !== 'all' || rarity !== 'all'">Продажа действует на весь инвентарь.</p>
+              <p v-if="keptSerials.length" class="serials">
+                Сохраним {{ keptSerials.join(', ') }}.
+              </p>
+            </div>
+            <button class="btn secondary" :disabled="busy || !!loadError" @click="change('sell')">
+              {{ selling ? 'Продаём…' : 'Продать все дубликаты' }}
+              <span class="payout">+{{ sale.count }} <CrystalIcon class="size-5" /></span>
             </button>
           </div>
-          <select v-model="rarity" aria-label="Редкость">
-            <option value="all">Любая редкость</option>
-            <option v-for="key in tiers" :key="key" :value="key">{{ rarities[key].label }}</option>
-          </select>
-        </div>
-        <p v-if="!visible.length" class="empty">Таких предметов пока нет.</p>
-        <div class="grid-items">
-          <article v-for="{ key, item, copies, keep } in visible" :key="key" class="owned">
-            <InventoryActions
-              :keep="keep"
-              :count="copies.length - 1"
-              :disabled="busy || !sale || !!loadError"
-              @sell="change('sell', keep)"
-            />
-            <ShopItem :item="item" :seed="seed" :name="nickname" :count="copies.length" />
-            <small>{{ themes[item.theme].title }}</small>
-            <select
-              v-if="item.serial && copies.length > 1"
-              class="copy-picker"
-              :aria-label="`Номер экземпляра · ${slots[item.slot]} «${itemName(item)}»`"
-              :disabled="busy"
-              :value="item.id"
-              @change="selectedCopies[key] = ($event.target as HTMLSelectElement).value"
-            >
-              <option v-for="copy in copies" :key="copy.id" :value="copy.id">
-                №{{ copy.serial }}{{ copy.equipped ? ' · Надето' : '' }}
-              </option>
+          <p v-if="sold !== undefined" class="sale-result" role="status">
+            <Check :size="18" />
+            <template v-if="sold">
+              Продано дубликатов · {{ sold }}
+              <span class="price">+{{ sold }} <CrystalIcon class="size-5" /><span class="sr-only">к балансу</span></span>
+            </template>
+            <template v-else>Эти дубликаты уже проданы.</template>
+          </p>
+          <p v-if="error" role="alert" class="issue">{{ error }}</p>
+          <div class="filters">
+            <div class="pills">
+              <button
+                v-for="key in ['all', ...slotKeys] as const"
+                :key="key"
+                :aria-pressed="filter === key"
+                @click="filter = key"
+              >
+                {{ key === 'all' ? 'Все' : slots[key] }}
+              </button>
+            </div>
+            <select v-model="rarity" aria-label="Редкость">
+              <option value="all">Любая редкость</option>
+              <option v-for="key in tiers" :key="key" :value="key">{{ rarities[key].label }}</option>
             </select>
-            <button :disabled="busy" :aria-pressed="item.equipped" @click="change(item)">
-              <Check v-if="item.equipped" :size="16" />{{ item.equipped ? 'Снять' : 'Надеть' }}
-            </button>
-          </article>
-        </div>
+          </div>
+          <p v-if="!visible.length" class="empty">Таких предметов пока нет.</p>
+          <div class="grid-items">
+            <article v-for="{ key, item, copies, keep } in visible" :key="key" class="owned">
+              <InventoryActions
+                :keep="keep"
+                :count="copies.length - 1"
+                :disabled="busy || !sale || !!loadError"
+                @sell="change('sell', keep)"
+              />
+              <ShopItem :item="item" :seed="seed" :name="nickname" :count="copies.length" />
+              <small>{{ themes[item.theme].title }}</small>
+              <select
+                v-if="item.serial && copies.length > 1"
+                class="copy-picker"
+                :aria-label="`Номер экземпляра · ${slots[item.slot]} «${itemName(item)}»`"
+                :disabled="busy"
+                :value="item.id"
+                @change="selectedCopies[key] = ($event.target as HTMLSelectElement).value"
+              >
+                <option v-for="copy in copies" :key="copy.id" :value="copy.id">
+                  №{{ copy.serial }}{{ copy.equipped ? ' · Надето' : '' }}
+                </option>
+              </select>
+              <button :disabled="busy" :aria-pressed="item.equipped" @click="change(item)">
+                <Check v-if="item.equipped" :size="16" />{{ item.equipped ? 'Снять' : 'Надеть' }}
+              </button>
+            </article>
+          </div>
+        </template>
       </template>
     </template>
     <div v-else-if="ready && (!account || account.mustChangePassword)" class="empty">
@@ -403,25 +430,26 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
     >
       <div v-if="active" class="pack-content">
         <header class="shop-head">
-          <h2 id="pack-title">{{ revealing ? 'Пак открывается…' : drops.length ? 'Твои вещи' : 'Универсальный пак' }}</h2>
+          <h2 id="pack-title">{{ revealing ? 'Открываем…' : drops.length ? 'Твои вещи' : 'Универсальный пак' }}</h2>
           <button aria-label="Закрыть" class="icon-btn" :disabled="busy" @click="dismiss"><X /></button>
         </header>
         <PackReveal v-if="revealing" :drops="drops" @done="revealing = false" />
         <template v-else-if="drops.length">
-          <p class="muted" role="status">Пак открыт. Вещи уже в инвентаре.</p>
-          <div class="trio">
-            <article v-for="item in drops" :key="item.id" class="owned reveal">
-              <ShopItem :item="item" :seed="seed" :name="nickname" />
-              <small>{{ themes[item.theme].title }}</small>
-              <button :disabled="busy" :aria-pressed="item.equipped" @click="change(item)">
-                <Check v-if="item.equipped" :size="15" />{{ item.equipped ? 'Снять' : 'Надеть' }}
-              </button>
-            </article>
-          </div>
-          <div class="actions">
-            <span class="funds"><CrystalIcon class="size-5" />{{ balance }}</span>
-            <NuxtLink to="/inventory" class="btn primary" @click="dismiss">В инвентарь</NuxtLink>
-          </div>
+          <p class="muted" role="status">
+            {{ bundles.length > 1 ? 'Открыто 5 паков. Все 15 вещей в инвентаре.' : 'Пак открыт. Вещи уже в инвентаре.' }}
+          </p>
+          <section v-for="(bundle, index) in bundles" :key="index" class="bundle">
+            <h3 v-if="bundles.length > 1" class="mt-4 font-bold">Пак {{ index + 1 }}</h3>
+            <div class="trio">
+              <article v-for="item in bundle" :key="item.id" class="owned reveal">
+                <ShopItem :item="item" :seed="seed" :name="nickname" />
+                <small>{{ themes[item.theme].title }}</small>
+                <button :disabled="busy || !!order" :aria-pressed="item.equipped" @click="change(item)">
+                  <Check v-if="item.equipped" :size="15" />{{ item.equipped ? 'Снять' : 'Надеть' }}
+                </button>
+              </article>
+            </div>
+          </section>
         </template>
         <template v-else-if="catalog?.pack === 'mixed'">
           <p class="muted">Здесь можно примерить вещи. В паке коллекция и редкость выпадут случайно.</p>
@@ -467,22 +495,7 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
             </div>
             <p>Если тираж закончился, шанс 1% переходит к эпической вещи. Возможны повторы.</p>
           </div>
-          <div v-if="inventory" class="actions">
-            <span class="funds"
-              ><CrystalIcon class="size-5" />{{ balance
-              }}<template v-if="!short"> → {{ (balance || 0) - catalog.price }}</template></span
-            >
-            <NuxtLink v-if="short && !order" class="text-accent" to="/games"
-              >Не хватает {{ short }} · К играм →</NuxtLink
-            >
-            <button v-else class="btn primary" :disabled="busy || !!loadError || waitSeconds > 0" @click="change()">
-              <template v-if="waitSeconds">Повторить через {{ waitSeconds }} с</template>
-              <template v-else-if="busy">Открываем…</template>
-              <template v-else-if="order">Повторить запрос · {{ catalog.price }} <CrystalIcon class="size-5" /></template>
-              <template v-else>Купить и открыть за {{ catalog.price }} <CrystalIcon class="size-5" /></template>
-            </button>
-          </div>
-          <NuxtLink v-else-if="!account || account.mustChangePassword" :to="login" class="btn primary w-full">
+          <NuxtLink v-if="!account || account.mustChangePassword" :to="login" class="btn primary w-full">
             {{ account ? 'Сменить пароль' : 'Войти для покупки' }}
           </NuxtLink>
         </template>
@@ -490,8 +503,35 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
           Магазин обновляется. <button class="underline" @click="load">Обновить</button>
         </p>
         <p v-else-if="!loadError">Загружаем коллекцию…</p>
-        <p v-if="error || loadError" role="alert" class="issue">
-          {{ error || loadError }} <button v-if="loadError" class="underline" @click="load">Повторить</button>
+        <div v-if="!revealing && catalog?.pack === 'mixed' && inventory" class="actions">
+          <div class="funds-row">
+            <span class="funds" title="Баланс кристаллов"><CrystalIcon class="size-5" />{{ balance }}</span>
+            <NuxtLink v-if="short && !order" class="text-accent" to="/games">Не хватает {{ short }} · К играм →</NuxtLink>
+            <NuxtLink v-if="drops.length" class="text-accent" to="/inventory" @click="dismiss">В инвентарь →</NuxtLink>
+          </div>
+          <button v-if="waitSeconds" class="btn primary" disabled>Повторить через {{ waitSeconds }} с</button>
+          <button v-else-if="order" class="btn primary" :disabled="busy"
+            @click="change(order.count ?? 1)">
+            <template v-if="busy">Открываем…</template>
+            <template v-else>Повторить запрос · {{ order.price }} <CrystalIcon class="size-5" /></template>
+          </button>
+          <template v-else>
+            <button class="btn primary" :disabled="busy || !!loadError || !!short" @click="change(1)">
+              {{ drops.length ? 'Открыть ещё' : 'Купить и открыть' }}
+              <span class="cost">{{ catalog.price }} <CrystalIcon class="size-4" /></span>
+            </button>
+            <button v-if="catalog.bulkSize === 5" class="btn secondary"
+              :disabled="busy || !!loadError || inventory.balance < catalog.price * 5" @click="change(5)">
+              Открыть 5 шт.
+              <span class="cost">{{ catalog.price * 5 }} <CrystalIcon class="size-4" /></span>
+            </button>
+          </template>
+          <p v-if="error || loadError" role="alert" class="issue">
+            {{ error || loadError }} <button v-if="loadError" class="underline" @click="load">Повторить</button>
+          </p>
+        </div>
+        <p v-else-if="loadError" role="alert" class="issue">
+          {{ loadError }} <button class="underline" @click="load">Повторить</button>
         </p>
       </div>
     </dialog>
@@ -724,7 +764,38 @@ dialog::backdrop {
   z-index: 2;
   background: #10141d;
 }
+.inventory-tabs {
+  display: flex;
+  gap: clamp(0.7rem, 3vw, 2rem);
+  margin: 0.6rem 0 1.4rem;
+  border-bottom: 1px solid #ffffff20;
+}
+.inventory-tabs a {
+  display: flex;
+  gap: 0.42rem;
+  align-items: center;
+  font-weight: 650;
+  font-size: clamp(0.84rem, 3.3vw, 1rem);
+  padding-block: 0.85rem;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+}
+.inventory-tabs a:hover, .inventory-tabs .selected { color: var(--color-accent); border-color: currentColor }
+.funds-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.actions .btn { flex: 1 1 auto }
+.actions .issue, .funds-row { width: 100% }
+.actions .cost { color: inherit; margin: 0 }
+.bundle + .bundle { border-top: 1px solid #ffffff20 }
 .pack-content .actions {
+  gap: 0.6rem;
   position: sticky;
   bottom: 0;
   z-index: 2;

@@ -24,6 +24,9 @@ class OpenDto implements OpenPack {
   @ValidateIf((_, value) => value !== undefined)
   @IsIn(['frost', 'neon', 'sun'])
   theme?: 'frost' | 'neon' | 'sun';
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn([1, 5])
+  count?: 1 | 5;
   @IsUUID('4') order!: string;
   @IsInt() @Min(1) price!: number;
   @IsInt() @Min(0) opened!: number;

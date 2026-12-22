@@ -13,6 +13,7 @@ function wallet(
   avatarSeed: string,
   outfit: Wallet['outfit'],
   inventoryVersion: string | null,
+  resetVersion: string | null,
 ): Wallet {
   // A preview is bound to the current portrait and price. Neither clicking
   // twice nor retrying an old tab can buy the next set of portraits.
@@ -31,6 +32,7 @@ function wallet(
     avatarOptions,
     ...(outfit && { outfit }),
     ...(inventoryVersion && { inventoryVersion }),
+    ...(resetVersion && { resetVersion }),
   };
 }
 
@@ -47,15 +49,18 @@ export async function accountWallet(
     seed: string;
     outfit: Wallet['outfit'];
     inventoryVersion: string | null;
+    resetVersion: string | null;
     netSpent: number;
     adjustment: number;
   }>(
     `SELECT coalesce(avatar_seed, public_id::text) AS seed, (SELECT outfit FROM player_outfits WHERE owner_id=u.id) AS outfit,
        (SELECT version FROM inventory_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1) AS "inventoryVersion",
+       (SELECT reset_data->>'version' FROM progress_changes WHERE user_id=u.id AND reset_data IS NOT NULL
+        ORDER BY id DESC LIMIT 1) AS "resetVersion",
        coalesce((SELECT crystal_adjustment FROM progress_changes
          WHERE user_id=u.id ORDER BY id DESC LIMIT 1),0)::float8 AS adjustment,
        (SELECT coalesce(sum(CASE WHEN product='buyback' THEN -cost ELSE cost END),0)::float8
-        FROM crystal_purchases WHERE user_id=u.id) AS "netSpent"
+        FROM crystal_purchases WHERE user_id=u.id AND NOT archived) AS "netSpent"
      FROM users u WHERE id=$1 AND verified_at IS NOT NULL AND (blocked_at IS NULL OR $2)`,
     [userId, !!order && 'adminView' in order],
   );
@@ -68,6 +73,7 @@ export async function accountWallet(
     row.seed,
     row.outfit,
     row.inventoryVersion,
+    row.resetVersion,
   );
   if (!order || 'adminView' in order || order.seed === row.seed) return current;
   const selected = order.seed;
@@ -87,5 +93,12 @@ export async function accountWallet(
   );
   // Other sessions refresh their private progress only after commit.
   await client.query("SELECT pg_notify('gora_inbox_changed', $1::text)", [userId]);
-  return wallet(earned, current.balance - avatarPrice, selected, row.outfit, row.inventoryVersion);
+  return wallet(
+    earned,
+    current.balance - avatarPrice,
+    selected,
+    row.outfit,
+    row.inventoryVersion,
+    row.resetVersion,
+  );
 }

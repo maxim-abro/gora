@@ -38,6 +38,23 @@ export type Reward =
   | { state: 'failed'; retry: () => void }
   | { state: 'saved'; xp?: number; crystals?: number; level?: number; badges: string[]; daily: boolean }
 
+// Local game saves are scoped to this account. Each tab also has a separate
+// choices session, so clear the two stores independently once per full reset.
+function applyReset(id: string, version: string) {
+  const marker = 'gora.reset.' + id
+  try {
+    if (localStorage.getItem(marker) !== version) {
+      localStorage.removeItem('gora.choices.completed.v2.' + id)
+      localStorage.removeItem('gora.duel.v1.' + id)
+      localStorage.setItem(marker, version)
+    }
+    if (sessionStorage.getItem(marker) !== version) {
+      sessionStorage.removeItem('gora.choices.v3.' + id)
+      sessionStorage.setItem(marker, version)
+    }
+  } catch { /* Storage is optional. Server progress remains authoritative. */ }
+}
+
 export function createProgress(
   account: Ref<Profile | null>,
   api: <T>(path: string, data?: object) => Promise<T>,
@@ -75,14 +92,18 @@ export function createProgress(
     const current = generation
     const task = queue.then(async () => {
       if (current !== generation || !account.value) return
-      const before = progress.value
+      let before = progress.value
       const { type, ...data } = input ?? { type: '' }
       try {
         // For votes, starts and boards the game itself has already saved the result.
         const after = await api<PrivateProgress>(type ? '/progress/' + type : '/progress', type ? data : undefined)
         if (current !== generation) return
+        if (after.wallet?.resetVersion && after.wallet.resetVersion !== before?.wallet?.resetVersion) {
+          if (import.meta.client) applyReset(account.value.publicId, after.wallet.resetVersion)
+          before = undefined
+        }
         // An acknowledgement can finish while a game result is still in flight.
-        const read = new Set(progress.value?.notifications.filter(n => n.read).map(n => n.id))
+        const read = new Set(before && progress.value?.notifications.filter(n => n.read).map(n => n.id))
         after.notifications = (after.notifications ?? []).map(n => read.has(n.id) ? { ...n, read: true } : n)
         progress.value = after
         progressFailed.value = false

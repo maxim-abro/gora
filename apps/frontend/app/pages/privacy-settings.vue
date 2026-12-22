@@ -111,10 +111,11 @@ function remove() {
       const id = account.value?.publicId
       setAccount(null)
       try {
-        for (const key of ['gora.choices.browser.v1', 'gora.choices.completed.v1', 'gora.choices.completed.v2.' + id, 'gora.duel.v1.' + id])
+        for (const key of ['gora.choices.browser.v1', 'gora.choices.completed.v1', 'gora.choices.completed.v2.' + id, 'gora.duel.v1.' + id, 'gora.reset.' + id])
           localStorage.removeItem(key)
         sessionStorage.removeItem('gora.choices.v2')
         sessionStorage.removeItem('gora.choices.v3.' + id)
+        sessionStorage.removeItem('gora.reset.' + id)
       } catch {
         /* storage blocked */
       }

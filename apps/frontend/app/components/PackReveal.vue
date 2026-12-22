@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import type { CosmeticItem } from '@gora/shared'
-import { rarities } from '~/cosmetics'
+import { rarities, tiers } from '~/cosmetics'
 
-defineProps<{ drops: CosmeticItem[] }>()
+const { drops } = defineProps<{ drops: CosmeticItem[] }>()
+// For a batch each card hints at the rarest item in that pack.
+const backs = computed(() => drops.length <= 3 ? drops : Array.from({ length: 5 }, (_, i) =>
+  drops.slice(i * 3, i * 3 + 3).reduce((a, b) => tiers.indexOf(a.rarity) >= tiers.indexOf(b.rarity) ? a : b),
+))
 const emit = defineEmits<{ done: [] }>()
 let timer: number
 onMounted(() => {
@@ -13,10 +17,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
 
 <template>
   <div class="opening-stage">
-    <div class="stage" aria-hidden="true">
+    <div class="stage" :class="{ bulk: backs.length === 5 }" aria-hidden="true">
       <div class="burst"></div>
-      <div v-for="(item, i) in drops" :key="item.id" class="back"
-        :style="{ '--glow': rarities[item.rarity].color, '--n': i - 1 }">
+      <div v-for="(item, i) in backs" :key="item.id" class="back"
+        :style="{ '--glow': rarities[item.rarity].color, '--n': i - (backs.length - 1) / 2 }">
         <img src="/gora.svg" alt="" />
       </div>
       <div class="pouch"><ShopPack opening /></div>
@@ -59,6 +63,7 @@ onBeforeUnmount(() => window.clearTimeout(timer))
   box-shadow: 0 0 2rem color-mix(in srgb, var(--glow) 32%, transparent);
   animation: fan 1.28s 0.63s cubic-bezier(0.2,0.7,0.3,1) both;
 }
+.bulk .back { width: min(15%, 6rem); outline-offset: -0.3rem; }
 .back img { width: 75%; }
 i {
   width: 0.32rem;

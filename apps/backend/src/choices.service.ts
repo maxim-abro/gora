@@ -1,7 +1,7 @@
 import { Injectable, BadRequestException, ConflictException } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { Db } from './db';
-import { recordMilestones } from './notifications';
+import { lockProgress, recordMilestones } from './notifications';
 import { browserTag, participant, separateParticipants } from './vote-privacy';
 
 type Vote = { id: string; participant: Buffer | null };
@@ -68,6 +68,7 @@ export class ChoicesService {
       const options = [question.left_id, question.right_id];
       if (!options.includes(optionId)) throw new BadRequestException('INVALID_CHOICE');
       await lock(c, questionId);
+      if (userId) await lockProgress(c, userId);
       const { local, account } = await participation(c, questionId, b, person);
       // Two signed-in members sharing a browser may participate independently.
       let vote = account || (!person || !local?.participant ? local : undefined);

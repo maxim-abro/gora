@@ -3,13 +3,14 @@ import { itemName, slots } from '@gora/web/cosmetics'
 
 export const actions: Record<UserChangeKind, string> = {
   inventory: 'Инвентарь',
+  reset: 'Полный сброс',
   progress: 'Прогресс',
   role: 'Смена роли',
   block: 'Блокировка',
   unblock: 'Разблокировка',
   revoke: 'Завершение сеансов',
 }
-const fields = { xp: 'XP', balance: 'Гемы', level: 'Уровень', blocked: 'Доступ', role: 'Роль', sessions: 'Активные сеансы' }
+const fields = { items: 'Вещи', designs: 'Дизайны', badges: 'Достижения', xp: 'XP', balance: 'Гемы', level: 'Уровень', blocked: 'Доступ', role: 'Роль', sessions: 'Активные сеансы' }
 export function fieldLabel(change: UserChangeField) {
   if (change.field === 'inventory') {
     const { action, item } = change

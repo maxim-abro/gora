@@ -29,6 +29,13 @@ export async function gamePlayer(
   };
 }
 
+const playerLocks = { reaction: 501, memory: 503, interface: 511 };
+
+export async function lockAccountGames(c: PoolClient, userId: string) {
+  for (const lock of Object.values(playerLocks))
+    await c.query('SELECT pg_advisory_xact_lock($1::int, hashtext($2))', [lock + 1, userId]);
+}
+
 // Guests and accounts never share a player row, even on the same device.
 export async function resolvePlayer(
   c: PoolClient,
@@ -37,7 +44,7 @@ export async function resolvePlayer(
   create = false,
 ) {
   const table = game;
-  const lock = { reaction: 501, memory: 503, interface: 511 }[game];
+  const lock = playerLocks[game];
   const owner = userId ?? browser;
   const column = userId ? 'user_id' : 'browser_hash';
   if (userId) {

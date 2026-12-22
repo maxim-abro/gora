@@ -41,6 +41,8 @@ onMounted(reveal)
 watch([selected, fromInventory], reveal, { flush: 'post' })
 
 function target(item: Achievement) {
+  if (item.id.startsWith('series-')) return { path: '/inventory', query: { tab: 'collections', theme: item.id.slice(7) } }
+  if (item.id === 'series') return '/inventory?tab=collections'
   if (item.project === 'privacy-settings' || item.project === 'shop' || item.project === 'inventory') return '/' + item.project
   const project = projects.find(p => p.id === item.project)
   return project ? {
