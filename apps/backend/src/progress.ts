@@ -27,6 +27,15 @@ export type Stats = {
   styled: boolean;
   sold?: boolean;
   forest?: boolean;
+  collection?: {
+    designs: number;
+    themes: number;
+    rarities: number;
+    bestSeries: number;
+    bestSet: number;
+    epic: boolean;
+    legendary: boolean;
+  } | null;
   votes: number;
   published: number;
   starts: number;
@@ -100,6 +109,8 @@ export function progress(s: Stats) {
     bonus,
     unlocked: value >= target,
   });
+  const collection = s.collection;
+  const designs = collection?.designs ?? 0;
   const achievements = [
     badge(
       'collector',
@@ -134,6 +145,63 @@ export function progress(s: Stats) {
       Number(!!s.forest),
       1,
       20,
+    ),
+    badge('shelf', 'Первая полка', 'Собери 10 разных вещей.', 'inventory', designs, 10, 25),
+    badge('cabinet', 'Пора покупать шкаф', 'Собери 20 разных вещей.', 'inventory', designs, 20, 50),
+    badge('museum', 'Личный музей', 'Собери 30 разных вещей.', 'inventory', designs, 30, 75),
+    badge(
+      'epic',
+      'Фиолетовый дроп',
+      'Получи первую эпическую вещь.',
+      'inventory',
+      Number(!!collection?.epic),
+      1,
+      25,
+    ),
+    badge(
+      'legendary',
+      'Номерная легенда',
+      'Получи первую легендарную вещь с уникальным номером.',
+      'inventory',
+      Number(!!collection?.legendary),
+      1,
+      75,
+    ),
+    badge(
+      'worlds',
+      'Четыре мира',
+      'Собери хотя бы по одной вещи из каждой из четырёх серий.',
+      'inventory',
+      collection?.themes ?? 0,
+      4,
+      25,
+    ),
+    badge(
+      'matching',
+      'Всё в тон',
+      'Собери рамку, фон и цвет ника одной серии и одной редкости.',
+      'inventory',
+      collection?.bestSet ?? 0,
+      3,
+      40,
+    ),
+    badge(
+      'spectrum',
+      'От серого до золота',
+      'Собери вещи всех пяти редкостей.',
+      'inventory',
+      collection?.rarities ?? 0,
+      5,
+      50,
+    ),
+    badge(
+      'series',
+      'Полное собрание',
+      'Собери все 15 разных вещей одной серии.',
+      'inventory',
+      collection?.bestSeries ?? 0,
+      15,
+      100,
     ),
     badge(
       'first',

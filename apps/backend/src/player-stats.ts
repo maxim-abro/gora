@@ -62,6 +62,19 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
      ), interfaces AS (
        SELECT user_id,count(*)::int AS played,count(*) FILTER (WHERE correct)::int AS wins
        FROM interface_answers a JOIN eligible u ON u.id=a.user_id GROUP BY user_id
+     ), designs AS (
+       SELECT user_id,theme,rarity,
+         count(*) OVER (PARTITION BY user_id,theme) AS series_size,
+         count(*) OVER (PARTITION BY user_id,theme,rarity) AS set_size
+       FROM collected_designs d JOIN eligible u ON u.id=d.user_id
+     ), collections AS (
+       SELECT user_id,bool_or(theme='forest') AS forest,
+         jsonb_build_object(
+           'designs',count(*),'themes',count(DISTINCT theme),'rarities',count(DISTINCT rarity),
+           'bestSeries',max(series_size),'bestSet',max(set_size),
+           'epic',bool_or(rarity='epic'),'legendary',bool_or(rarity='legendary')
+         ) AS collection
+       FROM designs GROUP BY user_id
      ), rounds AS (
        SELECT user_id,activity,item,played_on,best FROM activity_results r JOIN eligible u ON u.id=r.user_id
      ), played AS (
@@ -89,7 +102,8 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        sp.profile,sp.ranking,sp.badges,sp.stats,
        EXISTS(SELECT 1 FROM privacy_checks pc WHERE pc.user_id=u.id)::int AS "privacyCheck",
        u.outfit_completed_at IS NOT NULL AS styled,
-       (EXISTS(SELECT 1 FROM cosmetic_items WHERE owner_id=u.id AND theme='forest')
+       col.collection,
+       (coalesce(col.forest,false)
         OR EXISTS(SELECT 1 FROM inventory_changes WHERE user_id=u.id AND removed_forest)) AS forest,
        EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND product='buyback') AS sold,
        (SELECT count(*)::int FROM crystal_purchases
@@ -115,6 +129,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
      FROM eligible u
      LEFT JOIN sharing_permissions sp ON sp.user_id=u.id
      LEFT JOIN player_outfits o ON o.owner_id=u.id
+     LEFT JOIN collections col ON col.user_id=u.id
      LEFT JOIN LATERAL (
        SELECT id, xp_adjustment, crystal_adjustment, granted, revoked
        FROM progress_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1

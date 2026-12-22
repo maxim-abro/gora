@@ -2096,11 +2096,15 @@ test('pack orders serialize purchases, protect ownership and award style XP only
   const equipped = await equip(fresh);
   assert.equal(equipped.items.filter((x) => x.equipped).length, 3);
   assert.equal((await request()).wallet.outfit.frame.theme, 'frost');
+  const secondPack = await request();
+  assert.ok(earned(secondPack).includes('epic'));
+  assert.ok(earned(secondPack).includes('worlds'));
+  assert.equal(secondPack.xp, after.xp + 25 + 25);
   await equip(fresh, false);
   await equip(fresh, false);
   assert.equal((await request()).wallet.outfit.frame, undefined);
   await equip(fresh);
-  assert.equal((await request()).xp, after.xp);
+  assert.equal((await request()).xp, secondPack.xp);
   const repeated = await open();
   assert.equal(repeated.balance, 0);
   assert.deepEqual(repeated.received, first.received);
@@ -3555,4 +3559,157 @@ test('inventory edits isolate owners, serialize grants and never recycle legenda
   ]);
   await db.pool.query("UPDATE users SET role='user' WHERE id=$1", [admin.id]);
   await request('', null, 403);
+});
+
+test('collection goals count discoveries, survive removal and pay exactly once per player', async () => {
+  const ip = '192.0.2.139';
+  const { id, request, accessToken } = await playerForProgress('curator@example.org', ip);
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [id]);
+  const path = '/admin/users/' + id + '/inventory';
+  const edit = (route = '', body = null) => api(path + route, body, 200, accessToken, ip);
+  const badge = (p, key) => p.achievements.find((a) => a.id === key);
+  const check = (p, key, value, target, bonus) => {
+    const b = badge(p, key);
+    assert.deepEqual(
+      [b.value, b.target, b.bonus, b.unlocked],
+      [value, target, bonus, value === target],
+      key,
+    );
+  };
+  // Two complete series, with duplicates at every boundary.
+  const insert = (start, end) =>
+    db.pool.query(
+      `INSERT INTO cosmetic_items(owner_id,order_id,theme,slot,rarity,serial)
+     SELECT $1,gen_random_uuid(),CASE WHEN i<15 THEN 'neon' ELSE 'sun' END,
+       (ARRAY['frame','background','nickname'])[i%3+1],
+       (ARRAY['common','uncommon','rare','epic','legendary'])[i%15/3+1],
+       CASE WHEN i%15>=12 THEN copy END
+     FROM generate_series($2::int,$3::int) i CROSS JOIN generate_series(38,39) copy`,
+      [id, start, end],
+    );
+  await insert(0, 8);
+  const nine = await request();
+  check(nine, 'shelf', 9, 10, 25);
+  check(nine, 'matching', 3, 3, 40);
+  check(nine, 'series', 9, 15, 100);
+  check(nine, 'spectrum', 3, 5, 50);
+  assert.equal(nine.xp, 40);
+  const payload = {
+    revision: (await edit()).revision,
+    slot: 'frame',
+    rarity: 'epic',
+    theme: 'neon',
+  };
+  await edit('/grant', payload);
+  const notices = await db.pool.query(
+    "SELECT achievement_id FROM achievement_notifications WHERE user_id=$1 AND achievement_id IN ('epic','shelf')",
+    [id],
+  );
+  assert.equal(notices.rowCount, 2);
+  const ten = await request();
+  check(ten, 'shelf', 10, 10, 25);
+  assert.equal(ten.xp, nine.xp + 25 + 25);
+  const inventory = await request('/inventory');
+  const sold = await request('/inventory/sell-stack', {
+    quote: inventory.duplicateSale.quote,
+    keepId: inventory.items.find((i) => i.rarity === 'common').id,
+  });
+  assert.equal(sold.sold, 1);
+  const afterSale = await request();
+  check(afterSale, 'shelf', 10, 10, 25);
+  assert.equal(afterSale.xp, ten.xp + 15);
+  await insert(10, 13);
+  const almost = await request();
+  check(almost, 'legendary', 1, 1, 75);
+  check(almost, 'spectrum', 5, 5, 50);
+  check(almost, 'series', 14, 15, 100);
+  assert.equal(almost.xp, afterSale.xp + 75 + 50);
+  await insert(14, 18);
+  const nineteen = await request();
+  check(nineteen, 'series', 15, 15, 100);
+  check(nineteen, 'cabinet', 19, 20, 50);
+  assert.equal(nineteen.xp, almost.xp + 100);
+  await insert(19, 19);
+  const twenty = await request();
+  check(twenty, 'cabinet', 20, 20, 50);
+  assert.equal(twenty.xp, nineteen.xp + 50);
+  await insert(20, 28);
+  const cut = await edit('/clear', { revision: (await edit()).revision });
+  assert.equal(cut.items.length, 0);
+  const cleared = await request();
+  check(cleared, 'museum', 29, 30, 75);
+  check(cleared, 'worlds', 2, 4, 25);
+  assert.equal(cleared.xp, twenty.xp);
+  await edit('/grant', { ...payload, revision: cut.revision });
+  await insert(29, 29);
+  const [a, b] = await Promise.all([request(), request()]);
+  check(a, 'museum', 30, 30, 75);
+  assert.equal(a.xp, twenty.xp + 75);
+  assert.equal(a.xp, b.xp);
+  assert.equal(a.wallet.balance, 1);
+  assert.equal(a.wallet.earned, 0);
+  for (const key of earned(a))
+    assert.equal(a.notifications.filter((n) => n.id === key).length, 1, key);
+  const state = await api('/legal/state', null, 200, accessToken, ip);
+  const sharing = {
+    version: state.versions.publication,
+    granted: true,
+    profile: true,
+    badges: true,
+    stats: false,
+    ranking: false,
+  };
+  await api('/legal/sharing', sharing, 201, accessToken, ip);
+  const page = '/progress/players/' + a.wallet.avatarSeed;
+  const profile = await api(page, null, 200);
+  assert.equal(profile.progress.xp, a.xp);
+  check(profile.progress, 'worlds', 0, 4, 25);
+  check(profile.progress, 'museum', 30, 30, 75);
+  assert.doesNotMatch(
+    JSON.stringify(profile),
+    /bestSeries|bestSet|owner_id|serial|collected_designs/,
+  );
+  await api('/legal/sharing', { ...sharing, badges: false }, 201, accessToken, ip);
+  assert.deepEqual((await api(page, null, 200)).progress.achievements, []);
+});
+
+test('a legendary pack unlocks the badge atomically and never combines unrelated pieces into a set', async (t) => {
+  const { id, request, accessToken } = await playerForProgress(
+    'legend-pack@example.org',
+    '192.0.2.140',
+  );
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+     SELECT $1,'cinema','film'||i,0 FROM generate_series(1,3)i`,
+    [id],
+  );
+  const order = { order: randomUUID(), price: 15, opened: 0 };
+  const { AuthService } = require('../dist/auth.service');
+  const { inventory } = require('../dist/shop');
+  const session = await app.get(AuthService).session('Bearer ' + accessToken);
+  const before = await request();
+  const draws = [1, 99, 1, 55, 2, 55, 1, 99, 1, 55, 2, 55];
+  t.mock.method(require('node:crypto'), 'randomInt', () => draws.shift());
+  await assert.rejects(
+    db.tx(async (c) => {
+      await inventory(c, session, order);
+      throw Error('undo pack');
+    }),
+    /undo pack/,
+  );
+  assert.equal(
+    (await db.pool.query('SELECT 1 FROM collected_designs WHERE user_id=$1', [id])).rowCount,
+    0,
+  );
+  assert.equal((await request()).xp, before.xp);
+  const opened = await request('/shop/open', order);
+  assert.deepEqual(await request('/shop/open', order), opened);
+  const after = await request();
+  assert.equal(after.xp, before.xp + 15 + 75);
+  assert.equal(after.notifications.filter((n) => n.id === 'legendary').length, 1);
+  assert.equal(after.achievements.find((a) => a.id === 'matching').value, 1);
+  assert.equal(after.achievements.find((a) => a.id === 'series').value, 2);
+  assert.equal(after.achievements.find((a) => a.id === 'shelf').value, 3);
+  assert.equal(after.wallet.balance, 0);
+  assert.equal(draws.length, 0);
 });

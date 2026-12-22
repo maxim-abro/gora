@@ -10,7 +10,7 @@ import { authPages } from '#shared/site'
 definePageMeta({
   layout: 'auth',
   // A notification focuses its card after mount. Keep Nuxt from scrolling back over it.
-  scrollToTop: to => !to.query.achievement && !to.query.level,
+  scrollToTop: to => !to.query.achievement && !to.query.level && to.query.achievements !== 'collections',
 })
 const { adminOrigin } = useRuntimeConfig().public
 const {state:legal}=useLegal()

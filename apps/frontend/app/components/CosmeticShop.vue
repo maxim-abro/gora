@@ -11,9 +11,9 @@ import type {
   SellStack,
   ShopCatalog,
 } from '@gora/shared'
-import { Backpack, Check, ChevronRight, Layers, ShoppingBag, Sparkles, X } from '@lucide/vue'
+import { Backpack, Check, ChevronRight, Layers, ShoppingBag, Sparkles, Trophy, X } from '@lucide/vue'
 import { useSession, ApiError, errorText } from '~/account'
-import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs, stackInventory, itemName } from '~/cosmetics'
+import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs, stackInventory, itemName, isCollectionAchievement } from '~/cosmetics'
 
 const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
 const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
@@ -55,6 +55,7 @@ const nickname = computed(
 const items = computed(() => inventory.value?.items ?? [])
 const selectedCopies = ref<Record<string, string>>({})
 const stacks = computed(() => stackInventory(items.value, selectedCopies.value))
+const badges = computed(() => progress.value?.achievements.filter(isCollectionAchievement) ?? [])
 const sale = computed(() => inventory.value?.duplicateSale)
 const keptSerials = computed(() =>
   stacks.value
@@ -303,9 +304,16 @@ async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
           <NuxtLink v-if="account && legal?.visibility.profile" :to="'/players/' + account.publicId">Посмотреть профиль ↗</NuxtLink>
         </div>
       </div>
-      <p role="status" class="mt-3 text-muted text-sm">
-        Надето {{ equipped.length }} из 3 · Вещей {{ items.length }} · Дизайнов {{ stacks.length }}
-      </p>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <p role="status" class="text-muted">
+          Надето {{ equipped.length }} из 3 · Вещей {{ items.length }} · Дизайнов {{ stacks.length }}
+        </p>
+        <NuxtLink v-if="badges.length" to="/account?achievements=collections"
+          class="inline-flex items-center gap-1.5 py-1 font-semibold text-accent hover:underline">
+          <Trophy :size="16" />Достижения коллекций · {{ badges.filter(b => b.unlocked).length }} / {{ badges.length }}
+          <ChevronRight :size="16" />
+        </NuxtLink>
+      </div>
       <p v-if="!items.length" class="empty">
         Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">В магазин →</NuxtLink>
       </p>

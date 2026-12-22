@@ -2,8 +2,13 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  collections, tiers, slotKeys, itemName, tint, nickAttrs, artPath, frameShape, stackInventory,
+  collections, tiers, slotKeys, itemName, tint, nickAttrs, artPath, frameShape, stackInventory, isCollectionAchievement,
 } from '../app/cosmetics.ts'
+
+test('the collection filter includes both pack and inventory achievements', () => {
+  const badges = ['shop', 'inventory', 'games', 'tests', 'inventory'].map(project => ({ project }))
+  assert.deepEqual(badges.filter(isCollectionAchievement), [badges[0], badges[1], badges[4]])
+})
 
 test('shop has a named, legible design for every rarity and slot', () => {
   assert.deepEqual(collections, ['frost', 'neon', 'sun', 'forest'])

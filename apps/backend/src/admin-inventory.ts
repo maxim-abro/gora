@@ -101,7 +101,7 @@ export async function adminInventory(
      FROM users a CROSS JOIN users u WHERE a.id=$1 AND u.id=$2`,
     [actor, user, edit.action, count, after, item ?? null, removedForest],
   );
-  if (edit.action === 'grant' && edit.data.theme === 'forest') await recordMilestones(c, user);
+  if (edit.action === 'grant') await recordMilestones(c, user);
   await c.query("SELECT pg_notify('gora_inbox_changed',$1::text)", [user]);
   return snapshot(c, user);
 }
