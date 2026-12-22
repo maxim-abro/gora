@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import"./BoIGozAS.js";import{At as e,Ct as t,Vt as n}from"#entry";import{t as r}from"./Ciutu-fv.js";var i=e({__name:`forgot-password`,setup(e){return(e,i)=>(n(),t(r,{type:`reset`}))}});export{i as default};
