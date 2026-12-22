@@ -26,6 +26,7 @@ export type Stats = {
   packs: number;
   styled: boolean;
   sold?: boolean;
+  forest?: boolean;
   votes: number;
   published: number;
   starts: number;
@@ -124,6 +125,15 @@ export function progress(s: Stats) {
       'Впервые продай дубликаты в инвентаре.',
       'inventory',
       Number(!!s.sold),
+    ),
+    badge(
+      'forest',
+      'Лесная находка',
+      'Получи вещь из серии «Зачарованный лес».',
+      'shop',
+      Number(!!s.forest),
+      1,
+      20,
     ),
     badge(
       'first',

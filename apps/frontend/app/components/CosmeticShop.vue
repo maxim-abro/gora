@@ -8,6 +8,7 @@ import type {
   PackTheme,
   Rarity,
   SellDuplicates,
+  SellStack,
   ShopCatalog,
 } from '@gora/shared'
 import { Backpack, Check, ChevronRight, Layers, ShoppingBag, Sparkles, X } from '@lucide/vue'
@@ -19,6 +20,7 @@ const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
 const catalog = shallowRef<ShopCatalog>()
 const inventory = shallowRef<Inventory>()
 const active = ref<PackTheme>()
+const revealing = ref(false)
 const tier = ref<Rarity>('rare')
 const filter = ref<CosmeticSlot | 'all'>('all')
 const rarity = ref<Rarity | 'all'>('all')
@@ -126,11 +128,11 @@ watch(
   },
 )
 
-function inspect(theme: PackTheme) {
-  active.value = theme
+function inspect() {
+  active.value = 'forest'
   received.value = []
   error.value = ''
-  tier.value = 'rare'
+  tier.value = 'legendary'
   order.value = undefined
   dialog.value?.showModal()
   if (dialog.value) dialog.value.scrollTop = 0
@@ -141,12 +143,13 @@ function dismiss() {
 }
 function reset() {
   if (order.value) void load()
+  revealing.value = false
   active.value = undefined
   order.value = undefined
   error.value = ''
   received.value = []
 }
-async function change(item?: CosmeticItem | 'sell') {
+async function change(item?: CosmeticItem | 'sell', keeper?: CosmeticItem) {
   if (busy.value || !inventory.value || !catalog.value || !owner.value || (!item && (!active.value || waitSeconds.value))) return
   const current = ++revision
   error.value = ''
@@ -155,19 +158,23 @@ async function change(item?: CosmeticItem | 'sell') {
   try {
     if (item === 'sell') {
       if (!sale.value) return
-      selling.value = true
-      const request: SellDuplicates = {
-        quote: sale.value.quote,
-        keep: stacks.value.map(({ keep }) => keep.id),
-      }
-      const result = await api<Inventory>('/progress/inventory/sell-duplicates', request)
+      selling.value = !keeper
+      const quote = sale.value.quote
+      const request: SellDuplicates | SellStack = keeper
+        ? { quote, keepId: keeper.id }
+        : { quote, keep: stacks.value.map(({ keep }) => keep.id) }
+      const route = keeper ? '/progress/inventory/sell-stack' : '/progress/inventory/sell-duplicates'
+      const result = await api<Inventory>(route, request)
       if (current !== revision) return
       inventory.value = result
       sold.value = result.sold
-      selectedCopies.value = {}
+      if (keeper) {
+        const stack = stacks.value.find(({ keep }) => keep.id === keeper.id)
+        if (stack) delete selectedCopies.value[stack.key]
+      } else selectedCopies.value = {}
     } else if (!item && active.value) {
+      if (catalog.value.pack !== 'mixed') return
       order.value ??= {
-        theme: active.value,
         price: catalog.value.price,
         opened: inventory.value.opened,
         order: crypto.randomUUID(),
@@ -176,11 +183,12 @@ async function change(item?: CosmeticItem | 'sell') {
       if (current !== revision) return
       inventory.value = result
       received.value = result.received ?? []
+      revealing.value = drops.value.length === 3 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       order.value = undefined
       dialog.value?.scrollTo(0, 0)
       void api<ShopCatalog>('/progress/shop')
         .then((data) => {
-          catalog.value = data
+          if (current === revision) catalog.value = data
         })
         .catch(() => {})
     } else if (item) {
@@ -241,43 +249,32 @@ async function change(item?: CosmeticItem | 'sell') {
       {{ loadError }} <button class="underline" @click="load">Повторить</button>
     </p>
     <template v-if="!wardrobe">
-      <p class="intro">В каждом паке три вещи одной коллекции — рамка аватара, фон профиля и цвет никнейма.</p>
-      <div class="packs">
-        <article v-for="(theme, index) in collections" :key="theme" :style="{ '--ink': themes[theme].ink }">
-          <ShopPack :theme="theme" />
-          <div class="copy">
-            <small>Серия 0{{ index + 1 }}</small>
-            <h2>{{ themes[theme].title }}</h2>
-            <button
-              class="view"
-              :aria-label="
-                'Посмотреть пак «' +
-                themes[theme].title +
-                '»' +
-                (catalog ? ' за ' + catalog.price + ' кристаллов' : '')
-              "
-              @click="inspect(theme)"
-            >
-              Посмотреть пак
-              <span v-if="catalog" class="price"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
-              <ChevronRight v-else :size="19" />
-            </button>
-          </div>
-        </article>
-      </div>
+      <article class="pack-hero">
+        <div class="showcase" aria-hidden="true">
+          <div class="orbit"></div>
+          <div class="featured-pack"><ShopPack /></div>
+        </div>
+        <div class="copy">
+          <small><Layers :size="16" />{{ collections.length }} коллекции · 3 предмета</small>
+          <h2>Универсальный пак</h2>
+          <p>Внутри рамка аватара, фон профиля и цвет ника. У каждой вещи своя случайная коллекция и редкость.</p>
+          <button class="btn primary" @click="inspect">
+            Посмотреть пак
+            <span v-if="catalog" class="cost"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
+            <ChevronRight :size="18" />
+          </button>
+        </div>
+      </article>
       <section class="info">
         <h2><Sparkles :size="19" class="text-accent" />Шансы выпадения</h2>
-        <p>
-          Редкость определяется отдельно для каждой вещи. В инвентаре одинаковые вещи собраны на одной карточке с указанием количества.
-        </p>
         <ul class="chance-row">
           <li v-for="key in tiers" :key="key" :style="{ color: rarities[key].color }">
             {{ rarities[key].label }} <b>{{ catalog ? catalog.chances[key] + '%' : '…' }}</b>
           </li>
         </ul>
         <p>
-          Тираж каждого легендарного дизайна ограничен. Когда экземпляры закончатся, вместо него выпадет
-          эпическая вещь.
+          У каждой коллекции шанс 25%. У каждого легендарного дизайна всего 50 экземпляров.
+          Когда они закончатся, вместо легендарной вещи выпадет эпическая.
         </p>
       </section>
       <div class="notes">
@@ -288,8 +285,8 @@ async function change(item?: CosmeticItem | 'sell') {
           >
         </p>
         <p>
-          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. Надень вещи всех трёх типов и получи
-          ещё 25 XP.
+          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP, первая вещь из серии «Зачарованный лес» — 20 XP.
+          Надень вещи всех трёх типов и получи ещё 25 XP.
         </p>
       </div>
     </template>
@@ -309,7 +306,7 @@ async function change(item?: CosmeticItem | 'sell') {
         Надето {{ equipped.length }} из 3 · Вещей {{ items.length }} · Дизайнов {{ stacks.length }}
       </p>
       <p v-if="!items.length" class="empty">
-        Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">Выбрать пак →</NuxtLink>
+        Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">В магазин →</NuxtLink>
       </p>
       <template v-else>
         <div v-if="sale" class="sale">
@@ -317,14 +314,14 @@ async function change(item?: CosmeticItem | 'sell') {
             <h2 class="flex items-center gap-2 font-bold">
               <Layers :size="18" class="shrink-0 text-accent" />Всего дубликатов · {{ sale.count }}
             </h2>
-            <p>За каждую копию получишь 1 кристалл. Останется по одной вещи каждого дизайна, включая надетые.</p>
+            <p>Каждая лишняя копия стоит 1 кристалл. Для продажи одного дизайна нажми «•••» на карточке.</p>
             <p v-if="filter !== 'all' || rarity !== 'all'">Продажа действует на весь инвентарь.</p>
             <p v-if="keptSerials.length" class="serials">
               Сохраним {{ keptSerials.join(', ') }}.
             </p>
           </div>
-          <button class="btn primary" :disabled="busy || !!loadError" @click="change('sell')">
-            {{ selling ? 'Продаём…' : 'Продать дубликаты' }}
+          <button class="btn secondary" :disabled="busy || !!loadError" @click="change('sell')">
+            {{ selling ? 'Продаём…' : 'Продать все дубликаты' }}
             <span class="payout">+{{ sale.count }} <CrystalIcon class="size-5" /></span>
           </button>
         </div>
@@ -355,7 +352,13 @@ async function change(item?: CosmeticItem | 'sell') {
         </div>
         <p v-if="!visible.length" class="empty">Таких предметов пока нет.</p>
         <div class="grid-items">
-          <article v-for="{ key, item, copies } in visible" :key="key" class="owned">
+          <article v-for="{ key, item, copies, keep } in visible" :key="key" class="owned">
+            <InventoryActions
+              :keep="keep"
+              :count="copies.length - 1"
+              :disabled="busy || !sale || !!loadError"
+              @sell="change('sell', keep)"
+            />
             <ShopItem :item="item" :seed="seed" :name="nickname" :count="copies.length" />
             <small>{{ themes[item.theme].title }}</small>
             <select
@@ -391,14 +394,16 @@ async function change(item?: CosmeticItem | 'sell') {
     >
       <div v-if="active" class="pack-content">
         <header class="shop-head">
-          <h2 id="pack-title">{{ drops.length ? 'Твои вещи' : themes[active].title }}</h2>
+          <h2 id="pack-title">{{ revealing ? 'Пак открывается…' : drops.length ? 'Твои вещи' : 'Универсальный пак' }}</h2>
           <button aria-label="Закрыть" class="icon-btn" :disabled="busy" @click="dismiss"><X /></button>
         </header>
-        <template v-if="drops.length">
-          <p class="muted" role="status">Пак «{{ themes[active].title }}» открыт. Все три вещи в инвентаре.</p>
+        <PackReveal v-if="revealing" :drops="drops" @done="revealing = false" />
+        <template v-else-if="drops.length">
+          <p class="muted" role="status">Пак открыт. Вещи уже в инвентаре.</p>
           <div class="trio">
             <article v-for="item in drops" :key="item.id" class="owned reveal">
               <ShopItem :item="item" :seed="seed" :name="nickname" />
+              <small>{{ themes[item.theme].title }}</small>
               <button :disabled="busy" :aria-pressed="item.equipped" @click="change(item)">
                 <Check v-if="item.equipped" :size="15" />{{ item.equipped ? 'Снять' : 'Надеть' }}
               </button>
@@ -409,11 +414,21 @@ async function change(item?: CosmeticItem | 'sell') {
             <NuxtLink to="/inventory" class="btn primary" @click="dismiss">В инвентарь</NuxtLink>
           </div>
         </template>
-        <template v-else-if="catalog">
-          <p class="muted">
-            Выбери редкость для просмотра. При открытии редкость каждой из трёх вещей выпадет случайно.
-          </p>
-          <div class="pills odds">
+        <template v-else-if="catalog?.pack === 'mixed'">
+          <p class="muted">Здесь можно примерить вещи. В паке коллекция и редкость выпадут случайно.</p>
+          <div class="pills odds" role="group" aria-label="Коллекция для просмотра">
+            <button
+              v-for="theme in collections"
+              :key="theme"
+              :style="{ color: themes[theme].ink }"
+              :disabled="busy"
+              :aria-pressed="active === theme"
+              @click="active = theme"
+            >
+              {{ themes[theme].title }}
+            </button>
+          </div>
+          <div class="pills odds" role="group" aria-label="Редкость для просмотра">
             <button
               v-for="key in tiers"
               :key="key"
@@ -435,7 +450,7 @@ async function change(item?: CosmeticItem | 'sell') {
             />
           </div>
           <div class="stock">
-            <b>Осталось легендарных вещей</b>
+            <b>Легендарные вещи · {{ themes[active].title }}</b>
             <div class="flex flex-wrap gap-x-4 gap-y-1">
               <span v-for="edition in stock" :key="edition.slot"
                 >{{ slots[edition.slot] }} · {{ edition.remaining }} из {{ edition.capacity }}</span
@@ -462,6 +477,9 @@ async function change(item?: CosmeticItem | 'sell') {
             {{ account ? 'Сменить пароль' : 'Войти для покупки' }}
           </NuxtLink>
         </template>
+        <p v-else-if="catalog && !loadError">
+          Магазин обновляется. <button class="underline" @click="load">Обновить</button>
+        </p>
         <p v-else-if="!loadError">Загружаем коллекцию…</p>
         <p v-if="error || loadError" role="alert" class="issue">
           {{ error || loadError }} <button v-if="loadError" class="underline" @click="load">Повторить</button>
@@ -478,7 +496,6 @@ async function change(item?: CosmeticItem | 'sell') {
 .shop-head,
 .filters,
 .actions,
-.view,
 .chance-row li {
   display: flex;
   align-items: center;
@@ -494,7 +511,7 @@ async function change(item?: CosmeticItem | 'sell') {
 .price,
 .info h2,
 .notes p,
-.owned button {
+.owned > button {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -507,7 +524,7 @@ async function change(item?: CosmeticItem | 'sell') {
 .funds {
   font-size: 1.1rem;
 }
-.intro,
+.copy p,
 .muted,
 .info p,
 .notes,
@@ -515,10 +532,6 @@ async function change(item?: CosmeticItem | 'sell') {
   color: #b5bdce;
   line-height: 1.65;
 }
-.intro {
-  margin: 0.85rem 0 1.8rem;
-}
-.packs,
 .trio,
 .grid-items,
 .chance-row {
@@ -526,7 +539,7 @@ async function change(item?: CosmeticItem | 'sell') {
   gap: 1.2rem;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.packs article,
+.pack-hero,
 .info,
 .owned,
 .empty {
@@ -535,44 +548,89 @@ async function change(item?: CosmeticItem | 'sell') {
   border-radius: 1.25rem;
   overflow: hidden;
 }
-.packs article {
-  border-color: color-mix(in srgb, var(--ink) 30%, transparent);
-  transition: border-color 0.2s;
+.pack-hero {
+  display: grid;
+  grid-template-columns: 46% 1fr;
+  align-items: center;
+  margin-top: 1.7rem;
+  background: radial-gradient(ellipse at 18% 0, #163538 0, transparent 56%), #10151e;
+  border-color: #9af9cb36;
 }
-.packs article:hover {
-  border-color: var(--ink);
+.showcase {
+  display: grid;
+  position: relative;
+  place-items: center;
+  height: 100%;
+  min-height: 23rem;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse closest-side, #97ffac46, #4ee6d517 75%, transparent);
 }
-.copy {
-  padding: 0 1.35rem 1.35rem;
+.showcase::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#a0ece99c 1px, transparent 1.2px) 0 0 / 19px 19px;
+  mask-image: radial-gradient(ellipse, #000 0, transparent 70%);
+}
+.orbit, .orbit::after {
+  position: absolute;
+  width: 87%;
+  height: 51%;
+  border-radius: 50%;
+  border: 1px solid #90efe852;
+  transform: rotate(-24deg);
+}
+.orbit::after {
+  content: '';
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(38deg);
+  border-color: #a4ff9530;
+}
+.orbit::before {
+  content: '';
+  position: absolute;
+  top: 17%;
+  left: 10%;
+  width: 0.44rem;
+  height: 0.44rem;
+  border-radius: 50%;
+  background: #d7ffe2;
+  box-shadow: 0 0 1rem 0.25rem #7bffc3;
+}
+.featured-pack {
+  height: 17.5rem;
+  transform: rotate(-8deg);
+  transition: transform 0.45s;
+}
+.copy { padding: 2rem clamp(1.5rem, 5vw, 4rem) 2rem 0.5rem; }
+.copy small, .cost {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
 }
 .copy small {
+  color: #97ffc7;
   text-transform: uppercase;
-  font-size: 0.67rem;
-  color: var(--ink);
-  font-weight: 800;
-  letter-spacing: 0.15em;
+  font-size: 0.74rem;
+  letter-spacing: 0.11em;
+  font-weight: 750;
 }
-.copy h2,
-.shop-head h2 {
+.copy h2, .shop-head h2 {
   font-weight: 750;
   font-size: clamp(1.1rem, 2vw, 1.42rem);
   letter-spacing: -0.04em;
 }
 .copy h2 {
-  margin: 0.25rem 0 1.1rem;
+  margin: 0.72rem 0 0.85rem;
+  font-size: clamp(1.7rem, 3.35vw, 2.8rem);
+  line-height: 1.1;
 }
-.view {
-  width: 100%;
-  background: color-mix(in srgb, var(--ink) 9%, #0e1320);
-  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
-  padding: 0.81rem 0.95rem;
-  border-radius: 0.78rem;
-  font-size: 0.9rem;
-  font-weight: 670;
-}
-.view:hover {
-  background: color-mix(in srgb, var(--ink) 18%, #0e1320);
-}
+.copy p { max-width: 29rem; }
+.copy .btn { margin-top: 1.45rem; }
+.cost { border-left: 1px solid #16221040; padding-left: 0.68rem; gap: 0.24rem; }
 .price {
   gap: 0.28rem;
   font-size: 0.96rem;
@@ -690,7 +748,7 @@ dialog::backdrop {
 }
 .pills button,
 select,
-.owned button {
+.owned > button {
   padding: 0.6rem 0.86rem;
   font-size: 0.84rem;
   font-weight: 630;
@@ -699,13 +757,13 @@ select,
   background: #181c27;
 }
 .pills button[aria-pressed='true'],
-.owned button[aria-pressed='true'] {
+.owned > button[aria-pressed='true'] {
   border-color: currentColor;
   color: var(--color-accent);
   background: #242c2d;
 }
 .pills button:hover,
-.owned button:hover {
+.owned > button:hover {
   border-color: currentColor;
 }
 .odds {
@@ -716,6 +774,7 @@ select,
   font-size: 0.75rem;
 }
 .owned {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.62rem;
@@ -735,7 +794,7 @@ select,
   font-size: 0.78rem;
   color: #ffce76;
 }
-.owned button {
+.owned > button {
   width: 100%;
   margin-top: auto;
   justify-content: center;
@@ -743,7 +802,7 @@ select,
 .owned:has(button[aria-pressed='true']) {
   border-color: #80ed4588;
 }
-.owned button:disabled,
+.owned > button:disabled,
 .actions button:disabled {
   opacity: 0.63;
 }
@@ -815,59 +874,56 @@ select,
   align-items: center;
   gap: 0.28rem;
   padding-left: 0.68rem;
-  border-left: 1px solid #15210a44;
+  color: #9deeff;
+  border-left: 1px solid #ffffff38;
 }
 .sale-result { color: var(--color-accent); font-weight: 650 }
 @media (max-width: 720px) {
   .sale { padding: 0.9rem }
   .sale button { width: 100%; padding-inline: 0.5rem }
 }
+.grid-items .owned {
+  background: linear-gradient(165deg, #1a1f2c, #0e121b 75%);
+  box-shadow: 0 0.45rem 1rem #0002;
+}
+.grid-items :deep(.example) { height: 8.5rem; }
+.grid-items :deep(.example > :is(b,.styled-avatar)) { margin-top: 1rem; }
+.grid-items :deep(.caption) { padding: 0.75rem; }
 .grid-items {
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   gap: 1rem;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .reveal {
-    animation: pop 0.35s both;
-  }
-  .reveal:nth-child(2) {
-    animation-delay: 0.1s;
-  }
-  .reveal:nth-child(3) {
-    animation-delay: 0.2s;
-  }
-  @keyframes pop {
-    from {
-      opacity: 0;
-      transform: translateY(10px) scale(0.96);
-    }
+  .pack-hero:has(button:hover) .featured-pack { transform: translateY(-0.4rem) rotate(-3deg) scale(1.04); }
+  .reveal { animation: flip 0.38s ease-out both; }
+  .reveal:nth-child(2) { animation-delay: 0.09s; }
+  .reveal:nth-child(3) { animation-delay: 0.18s; }
+  @keyframes flip {
+    from { opacity: 0; transform: perspective(45rem) rotateY(-88deg) scale(0.9); }
   }
 }
 @media (max-width: 1120px) {
-  .chance-row li {
-    flex-direction: column;
-    gap: 0.3rem;
-  }
-  .packs {
-    gap: 0.75rem;
-  }
-  .copy {
-    padding: 0 1rem 1rem;
-  }
+  .chance-row li { flex-direction: column; gap: 0.3rem; }
 }
 @media (max-width: 850px) {
-  .packs {
-    grid-template-columns: 1fr;
-  }
   .chance-row {
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
   }
   .chance-row li {
     flex-direction: row;
   }
-  .copy {
-    padding: 0 1.25rem 1.25rem;
-  }
+  .copy { padding-right: 1.3rem; }
+  .copy p { font-size: 0.9rem; }
+}
+@media (max-width: 690px) {
+  .pack-hero { grid-template-columns: 1fr; text-align: center; }
+  .featured-pack { height: 12.5rem; }
+  .showcase { min-height: 16.5rem; }
+  .orbit { max-width: 23rem; }
+  .copy { padding: 0 1rem 1.25rem; }
+  .copy small { justify-content: center; }
+  .copy p { margin-inline: auto; }
+  .copy .btn { max-width: 20rem; width: 100%; margin-top: 1rem; padding-inline: 0.4rem; }
 }
 @media (max-width: 540px) {
   .chance-row li:last-child {
@@ -893,10 +949,7 @@ select,
   .trio :deep(.example b) {
     font-size: 0.8rem;
   }
-  .trio .owned {
-    position: relative;
-  }
-  .trio .owned button {
+  .trio .owned > button {
     font-size: 0.74rem;
     padding: 0.38rem 0.4rem;
   }
@@ -907,6 +960,7 @@ select,
   .grid-items .owned {
     padding: 0.3rem;
   }
+  .grid-items :deep(.example) { height: 7.5rem; }
   .grid-items :deep(.example b) {
     font-size: 0.9rem;
   }
@@ -922,12 +976,24 @@ select,
   }
   .actions .btn {
     width: 100%;
+    font-size: 0.88rem;
+    padding-inline: 0.5rem;
   }
+  .pack-content .odds { gap: 0.3rem; margin-top: 0.65rem; }
+  .odds button { padding: 0.48rem 0.42rem; }
+  .pack-content .muted { font-size: 0.82rem; }
   .chance-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .chance-row li {
     flex-direction: column;
   }
+}
+@media (max-width: 360px) {
+  .grid-items :deep(.caption) { padding: 0.52rem; }
+  .grid-items :deep(.caption strong) { font-size: 0.81rem; letter-spacing: -0.02em; }
+  .sale button { font-size: 0.8rem; }
+  .copy h2 { font-size: 1.5rem; }
+  .odds button { font-size: 0.71rem; }
 }
 </style>

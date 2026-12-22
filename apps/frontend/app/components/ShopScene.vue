@@ -27,6 +27,9 @@ const particles = Array.from({ length: 36 }, (_, i) =>
           <circle class="halo" r="47" fill="none" stroke="#fff69b" stroke-width="4" stroke-dasharray="1 4" pathLength="120" />
           <circle class="pulse" r="22" fill="#fffdd5" />
         </g>
+        <g v-else-if="art.theme === 'forest'" transform="translate(156 69)">
+          <path class="pulse" d="M-92 5h3v3h-3zM-35-32h2v2h-2zM47 24h3v3h-3zM102-7h2v2h-2z" />
+        </g>
         <g v-else transform="translate(178 59)">
           <path class="pulse" d="M0-36 4-5 29 0 4 5 0 36-4 5-29 0-4-5Z" />
         </g>
@@ -58,6 +61,7 @@ svg {
   color: white;
 }
 .sun { color: #fff59a; }
+.forest { color: #fffca8; filter: drop-shadow(0 0 2px #ffd700); }
 @media (prefers-reduced-motion: no-preference) {
   svg { display: block; }
   .pulse {
@@ -67,7 +71,8 @@ svg {
   }
   .halo { animation: turn 32s linear infinite; }
   .dust { animation: drift 6s linear infinite; }
-  .sun .dust { animation-direction: reverse; }
+  .sun .dust, .forest .dust { animation-direction: reverse; }
+  .forest .far { color: #8dffc0; }
   .far { animation-delay: -4s; animation-duration: 9s; }
   .plasma { animation: transit 6s linear infinite; }
   .plasma + .plasma { animation-duration: 9s; }

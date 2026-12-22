@@ -1,132 +1,97 @@
 <script setup lang="ts">
-import type { PackTheme } from '@gora/shared'
-import { themes } from '~/cosmetics'
-const { theme } = defineProps<{ theme: PackTheme }>()
+import { collections } from '~/cosmetics'
+
+defineProps<{ opening?: boolean }>()
 </script>
 
 <template>
-  <div
-    class="showcase"
-    :style="{ '--glow': themes[theme].ink, '--shade': themes[theme].deep }"
-    aria-hidden="true"
-  >
-    <ShopScene
-      still class="panorama"
-      :art="{ theme, rarity: theme === 'frost' ? 'rare' : theme === 'neon' ? 'epic' : 'legendary' }"
-    />
+  <div aria-hidden="true" class="pack" :class="{ opening }">
+    <div class="seal"></div>
     <div class="foil">
-      <ShopScene still class="cover" :art="{ theme, rarity: 'legendary' }" />
-      <div class="insignia">
-        <svg viewBox="0 0 32 32" fill="currentColor" shape-rendering="crispEdges">
-          <path
-            v-if="theme === 'frost'"
-            d="M14 1h4v5h3V3h3v5h-3v2h-3v4h4v-3h2V8h5v3h-3v3h5v4h-5v3h3v3h-5v-3h-2v-3h-4v4h3v2h3v5h-3v-3h-3v5h-4v-5h-3v3H8v-5h3v-2h3v-4h-4v3H8v3H3v-3h3v-3H1v-4h5v-3H3V8h5v3h2v3h4v-4h-3V8H8V3h3v3h3z"
-          />
-          <path
-            v-else-if="theme === 'neon'"
-            d="M16 1h11v3h-3v4h-3v4h-3v1h10v3h-4v3h-4v3h-4v3h-4v3H8v3H4v-3h3v-5h3v-5H3v-3h3v-4h3V8h3V4h4z"
-          />
-          <path
-            v-else
-            fill-rule="evenodd"
-            d="M14 0h4v5h-4zM14 27h4v5h-4zM0 14h5v4H0zm27 0h5v4h-5zM4 4h4v4H4zm20 0h4v4h-4zM4 24h4v4H4zm20 0h4v4h-4zM12 7h8v3h3v3h2v7h-3v3h-3v2h-7v-2H9v-3H7v-8h3v-2h2zm2 5v2h-2v4h2v2h4v-2h2v-4h-2v-2z"
-          />
+      <div class="worlds">
+        <ShopScene v-for="theme in collections" :key="theme" still class="strip" :art="{ theme, rarity: 'legendary' }" />
+      </div>
+      <div class="brand">
+        <img src="/gora.svg" alt="" />
+        <svg viewBox="0 0 56 24" fill="currentColor">
+          <path d="M28 0 31 9 40 12 31 15 28 24 25 15 16 12 25 9Z M6 6 8 10 12 12 8 14 6 18 4 14 0 12 4 10Z M50 6 52 10 56 12 52 14 50 18 48 14 44 12 48 10Z" />
         </svg>
       </div>
-      <b>GORA</b>
     </div>
+    <div class="seal"></div>
   </div>
 </template>
 
 <style scoped>
-.showcase {
-  isolation: isolate;
+.pack {
   position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  height: clamp(13rem, 18vw, 16rem);
-  background: #090b15;
-}
-.panorama,
-.cover,
-.showcase::after,
-.foil::after {
-  position: absolute;
-  inset: 0;
-  width: 100%;
   height: 100%;
-  z-index: -1;
+  aspect-ratio: 0.705;
+  display: grid;
+  grid-template-rows: 7% 86% 7%;
+  grid-template-columns: minmax(0, 1fr);
+  filter: drop-shadow(0 1.4rem 1rem #0008);
+  --metal: linear-gradient(112deg, #5ef798, #bffedf 13%, #35a866 25%, #eefff5 47%, #6df185 58%, #145750 80%, #a1ffb6);
 }
-.panorama {
-  opacity: 0.78;
-}
-.showcase::after {
-  content: '';
-  background:
-    radial-gradient(ellipse at center, var(--shade), transparent 67%), linear-gradient(transparent 65%, #10131b);
+.seal {
+  background: repeating-linear-gradient(90deg, #03192c88 0 1px, transparent 2px 4px), var(--metal);
+  box-shadow: inset 0 2px 2px #fff9, inset 0 -3px 4px #062e27a8;
+  border-radius: 2px;
 }
 .foil {
+  margin-inline: 1.5%;
   position: relative;
-  isolation: isolate;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: linear-gradient(#0b1521, #0b1521) padding-box, var(--metal) border-box;
+}
+.worlds {
+  position: absolute;
+  inset: -19% -2%;
+  display: grid;
+  grid-template-rows: 1fr 1fr 1fr 1fr;
+  transform: skewY(-21deg);
+}
+.strip {
+  position: relative;
+  border-bottom: 2px solid #afffee;
+}
+.strip :deep(img) { transform: skewY(21deg) scale(1.86); }
+.brand {
+  position: absolute;
+  inset: 34% -3% 29%;
+  transform: skewY(-10deg);
   display: grid;
   place-items: center;
   align-content: center;
-  gap: 1.2rem;
-  color: var(--glow);
-  height: clamp(9.7rem, 13.6vw, 12.3rem);
-  width: clamp(7rem, 9.9vw, 9rem);
-  grid-template-columns: 100%;
-  grid-template-rows: auto auto;
-  background: var(--shade);
-  transform: rotate(-9deg) perspective(450px) rotateY(14deg);
-  border-inline: 3px solid;
-  box-shadow:
-    inset 0 0 14px var(--glow),
-    0 10px 18px #040515b3,
-    0 0 34px color-mix(in srgb, var(--glow) 46%, transparent);
-  transition: transform 0.25s;
+  gap: 10%;
+  background: linear-gradient(120deg, #040b1e, #12403c 48%, #09121f 82%);
+  border-block: 2px solid #b8ffdc;
+  box-shadow: 0 0 0 3px #09151c, 0 0 22px 4px #000b;
 }
-.foil::before {
+.brand img { width: 78%; }
+.brand svg { width: 23%; color: #b4ff81; }
+.foil::before, .foil::after {
   content: '';
   position: absolute;
-  inset: -4px -5px;
-  background: repeating-linear-gradient(90deg, var(--glow) 0 2px, var(--shade) 3px 5px);
-  clip-path: polygon(0 0, 100% 0, 100% 7%, 0 7%, 0 93%, 100% 93%, 100% 100%, 0 100%);
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, #030c24a1, #ffffff50 4%, transparent 9%, transparent 87%, #fff3 96%, #090818cc);
+  box-shadow: inset 0 0 8px #000a;
 }
 .foil::after {
-  content: '';
-  background:
-    linear-gradient(115deg, #fff6, transparent 22% 60%, #fff2 61% 68%, transparent 69%),
-    linear-gradient(0deg, #000a, transparent 60%);
+  box-shadow: none;
+  background: linear-gradient(117deg, transparent 33%, #fff6 43%, #96d9ff30 47%, transparent 48%, #fff4 51%, transparent 59%) 100% 0 / 310% 100%;
 }
-.insignia {
-  display: grid;
-  place-items: center;
-  width: 52%;
-  aspect-ratio: 1;
-  transform: rotate(45deg);
-  border: 2px solid;
-  background: #11142d;
-  box-shadow:
-    0 0 0 4px #0009,
-    0 0 0 5px var(--glow);
+@media (prefers-reduced-motion: no-preference) {
+  .foil::after { animation: glint 5s ease-in-out infinite; }
+  .opening .seal:first-child { animation: tear 0.52s 0.4s ease-in both; }
+  .opening .foil::after { animation-duration: 1.1s; }
 }
-.insignia svg {
-  width: 75%;
-  height: auto;
-  transform: rotate(-45deg);
-  filter: drop-shadow(0 0 5px var(--glow));
+@keyframes glint {
+  45%, 100% { background-position: 0 0; }
 }
-b {
-  color: white;
-  font: 0.78rem var(--font-pixel);
-  letter-spacing: 0.12em;
-  text-shadow: 2px 2px 0 #121330;
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .showcase:hover .foil {
-    transform: rotate(-3deg) scale(1.06);
-  }
+@keyframes tear {
+  to { transform: translate(60%, -460%) rotate(54deg); opacity: 0; }
 }
 </style>

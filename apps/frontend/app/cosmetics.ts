@@ -25,6 +25,14 @@ export const themes = {
     names: ['Кварц', 'Нефрит', 'Лазурит', 'Аметист', 'Сердце солнца'],
     colors: ['#fff2d8', '#c0ff78', '#63e0ff', '#e1a3ff', '#ffaf53'],
   },
+  forest: {
+    title: 'Зачарованный лес',
+    frames: ['cut', 'square', 'oct', 'circle', 'circle'],
+    ink: '#82f6af',
+    deep: '#075c43',
+    names: ['Утренний туман', 'Грибная поляна', 'Водопад', 'Глициния', 'Древо жизни'],
+    colors: ['#c5ded0', '#a0f451', '#42efff', '#f6a0ff', '#ffe879'],
+  },
 } satisfies Record<PackTheme, object>
 export const rarities = {
   common: { label: 'Обычный', color: '#e5ecf6' },

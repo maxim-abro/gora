@@ -98,7 +98,7 @@ export type UserChange = {
 }
 export type UserHistory = { items: UserChange[]; total: number; player: HistoryAccount | null }
 
-export type PackTheme = 'frost' | 'neon' | 'sun'
+export type PackTheme = 'frost' | 'neon' | 'sun' | 'forest'
 export type CosmeticSlot = 'frame' | 'background' | 'nickname'
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }
@@ -111,12 +111,14 @@ export type CosmeticItem = CosmeticStyle & {
   receivedAt: string
 }
 export type ShopCatalog = {
+  pack?: 'mixed'
   price: number
   chances: Record<Rarity, number>
   editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number }[]
 }
-export type OpenPack = { theme: PackTheme; order: string; price: number; opened: number }
+export type OpenPack = { order: string; price: number; opened: number }
 export type SellDuplicates = { quote: string; keep: string[] }
+export type SellStack = { quote: string; keepId: string }
 export type Inventory = {
   items: CosmeticItem[]
   opened: number

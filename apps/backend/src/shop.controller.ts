@@ -11,15 +11,19 @@ import {
   IsUUID,
   Matches,
   Min,
+  ValidateIf,
 } from 'class-validator';
-import type { OpenPack, PackTheme, SellDuplicates } from '@gora/shared';
+import type { OpenPack, SellDuplicates, SellStack } from '@gora/shared';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
-import { catalog, inventory, themes } from './shop';
+import { catalog, inventory } from './shop';
 
 class OpenDto implements OpenPack {
-  @IsIn(themes) theme!: PackTheme;
+  // Old clients may still retry an order placed before the switch to mixed packs.
+  @ValidateIf((_, value) => value !== undefined)
+  @IsIn(['frost', 'neon', 'sun'])
+  theme?: 'frost' | 'neon' | 'sun';
   @IsUUID('4') order!: string;
   @IsInt() @Min(1) price!: number;
   @IsInt() @Min(0) opened!: number;
@@ -34,10 +38,15 @@ class SellDuplicatesDto implements SellDuplicates {
   @Matches(/^[0-9a-f]{64}$/) quote!: string;
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(45)
+  @ArrayMaxSize(60)
   @ArrayUnique()
   @IsUUID('4', { each: true })
   keep!: string[];
+}
+
+class SellStackDto implements SellStack {
+  @Matches(/^[0-9a-f]{64}$/) quote!: string;
+  @IsUUID('4') keepId!: string;
 }
 
 @AccessLevel('account')
@@ -75,6 +84,13 @@ export class ShopController {
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 20 } })
   sell(@Current() session: Session, @Body() dto: SellDuplicatesDto) {
+    return this.db.tx((c) => inventory(c, session, dto));
+  }
+
+  @Post('inventory/sell-stack')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 45 } })
+  sellStack(@Current() session: Session, @Body() dto: SellStackDto) {
     return this.db.tx((c) => inventory(c, session, dto));
   }
 }

@@ -7,6 +7,7 @@ import type {
   PackTheme,
   Rarity,
   SellDuplicates,
+  SellStack,
   ShopCatalog,
 } from '@gora/shared';
 import { createHash, randomInt } from 'node:crypto';
@@ -17,7 +18,7 @@ import { playerStats } from './player-stats';
 import { progress } from './progress';
 import { accountWallet } from './wallet';
 
-export const themes: PackTheme[] = ['frost', 'neon', 'sun'];
+const themes: PackTheme[] = ['frost', 'neon', 'sun', 'forest'];
 const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
 const price = 15;
 const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary: 1 };
@@ -26,7 +27,7 @@ export async function catalog(db: Pool): Promise<ShopCatalog> {
   const { rows } = await db.query<ShopCatalog['editions'][number]>(
     'SELECT theme,slot,capacity,capacity-issued AS remaining FROM legendary_editions ORDER BY theme,slot',
   );
-  return { price, chances, editions: rows };
+  return { pack: 'mixed', price, chances, editions: rows };
 }
 
 export function rarityFor(roll: number): Rarity {
@@ -50,7 +51,11 @@ export async function draw(client: PoolClient, theme: PackTheme, slot: CosmeticS
   return rows.length ? { rarity, serial: rows[0].issued } : { rarity: 'epic', serial: null };
 }
 
-type Action = OpenPack | SellDuplicates | { id: string; equipped: boolean };
+type Action =
+  | (OpenPack & { theme?: PackTheme })
+  | SellDuplicates
+  | SellStack
+  | { id: string; equipped: boolean };
 
 const design = (item: CosmeticItem) => `${item.theme}:${item.slot}:${item.rarity}`;
 
@@ -68,38 +73,47 @@ async function sellDuplicates(
   user: string,
   items: CosmeticItem[],
   sale: Inventory['duplicateSale'],
-  action: SellDuplicates,
+  action: SellDuplicates | SellStack,
 ) {
+  const single = 'keepId' in action;
+  const receipt = single ? action.quote + ':' + action.keepId : action.quote;
   if (!sale || sale.quote !== action.quote) {
     // Retrying a completed sale must never sell copies from a later pack.
     const previous = await c.query(
       "SELECT 1 FROM crystal_purchases WHERE user_id=$1 AND product='buyback' AND item=$2",
-      [user, action.quote],
+      [user, receipt],
     );
     if (previous.rowCount) return items;
     throw new ConflictException('INVENTORY_CHANGED');
   }
-  const keep = new Set(action.keep);
-  const survivors = items.filter((item) => keep.has(item.id));
+  // Derive the target group from the owner's copy; a missing ID must never fall back to a bulk sale.
+  const target = single ? items.find((item) => item.id === action.keepId) : undefined;
+  if (single && !target) throw new ConflictException('INVENTORY_CHANGED');
+  const group = target ? items.filter((item) => design(item) === design(target)) : items;
+  const keep = new Set(single ? [action.keepId] : action.keep);
+  const survivors = group.filter((item) => keep.has(item.id));
+  const count = single ? group.length - 1 : sale.count;
   if (
+    count < 1 ||
     survivors.length !== keep.size ||
-    survivors.length !== items.length - sale.count ||
+    survivors.length !== group.length - count ||
     new Set(survivors.map(design)).size !== survivors.length ||
-    items.some((item) => item.equipped && !keep.has(item.id))
+    group.some((item) => item.equipped && !keep.has(item.id))
   )
     throw new ConflictException('INVENTORY_CHANGED');
 
+  const discard = new Set(group.filter((item) => !keep.has(item.id)).map((item) => item.id));
   const removed = await c.query(
-    'DELETE FROM cosmetic_items WHERE owner_id=$1 AND NOT equipped AND NOT (id=ANY($2::uuid[]))',
-    [user, action.keep],
+    'DELETE FROM cosmetic_items WHERE owner_id=$1 AND NOT equipped AND id=ANY($2::uuid[])',
+    [user, [...discard]],
   );
-  if (removed.rowCount !== sale.count) throw new ConflictException('INVENTORY_CHANGED');
+  if (removed.rowCount !== count) throw new ConflictException('INVENTORY_CHANGED');
   // The shop is the buyer. Each removed copy pays exactly one crystal.
   await c.query(
     "INSERT INTO crystal_purchases(user_id,product,item,cost) VALUES($1,'buyback',$2,$3)",
-    [user, sale.quote, removed.rowCount],
+    [user, receipt, removed.rowCount],
   );
-  return survivors;
+  return items.filter((item) => !discard.has(item.id));
 }
 
 export async function inventory(
@@ -127,7 +141,7 @@ export async function inventory(
   let changed = false;
   if (action && 'order' in action) {
     order = action.order.toLowerCase();
-    const product = 'pack:' + action.theme;
+    const product = 'pack:' + (action.theme ?? 'mixed');
     const {
       rows: [previous],
     } = await c.query<{ product: string }>(
@@ -137,7 +151,7 @@ export async function inventory(
     if (previous) {
       if (previous.product !== product) throw new ConflictException('ORDER_CHANGED');
     } else {
-      if (action.price !== price || action.opened !== opened)
+      if (action.theme || action.price !== price || action.opened !== opened)
         throw new ConflictException('ORDER_CHANGED');
       if (balance < price) throw new ConflictException('INSUFFICIENT_CRYSTALS');
       await c.query(
@@ -145,11 +159,12 @@ export async function inventory(
         [user, product, order, price],
       );
       for (const slot of slots) {
-        const { rarity, serial } = await draw(c, action.theme, slot, randomInt(100));
+        const theme = themes[randomInt(themes.length)];
+        const { rarity, serial } = await draw(c, theme, slot, randomInt(100));
         await c.query(
           `INSERT INTO cosmetic_items(owner_id,buyer_id,order_id,theme,slot,rarity,serial)
            VALUES($1,$1,$2,$3,$4,$5,$6)`,
-          [user, order, action.theme, slot, rarity, serial],
+          [user, order, theme, slot, rarity, serial],
         );
       }
       opened++;
@@ -199,7 +214,7 @@ export async function inventory(
     sold = rows.length - items.length;
     if (sold) {
       balance += sold;
-      duplicateSale = undefined;
+      duplicateSale = quoteDuplicates(items);
       changed = true;
     }
   }

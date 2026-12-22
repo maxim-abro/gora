@@ -278,6 +278,9 @@ footer :is(a,button):hover { color: white; }
     [data-legendary-nick='sun'] {
       --gleam: #ff9546, #ffcb44 18%, #ffffb5 32%, #fff 40%, #ffe574 48%, #ff9546 70%;
     }
+    [data-legendary-nick='forest'] {
+      --gleam: #ffe879, #7dffbe 18%, #ffe879 35%, #fffef1 45%, #ffe879 55%, #81ffbe 70%, #ffe879 90%;
+    }
     [data-legendary-nick] {
       background: linear-gradient(105deg, var(--gleam)) 50% 0 / 200% 100%;
       -webkit-background-clip: text;

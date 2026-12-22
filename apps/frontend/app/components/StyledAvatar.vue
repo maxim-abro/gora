@@ -23,6 +23,10 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
         </template>
         <path v-else-if="frame.theme === 'neon'" fill="none" stroke="currentColor" stroke-width="2"
           pathLength="100" stroke-dasharray="8 42" d="M25 15H71L81 25V71L71 81H25L15 71V25Z" />
+        <template v-else-if="frame.theme === 'forest'">
+          <path fill="#beffac" d="M16 33q-10-4-7-13 9 2 7 13M80 63q10 4 7 13-9-2-7-13" />
+          <path fill="#fffaac" d="M79 32q-1-11 9-12 0 10-9 12M17 64q1 11-9 12 0-10 9-12" />
+        </template>
         <path v-else d="M48 1l2 5-2 5-2-5zM48 85l2 5-2 5-2-5zM1 48l5-2 5 2-5 2zM85 48l5-2 5 2-5 2z" />
       </svg>
     </span>
@@ -84,8 +88,8 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
     background: linear-gradient(115deg, transparent 42%, #ffffffe0 50%, transparent 58%) 100% 0 / 320% 100%;
     animation: shine 4.2s ease-in-out infinite;
   }
-  .frost path { animation: glint 2.6s ease-in-out infinite; }
-  .frost path:nth-child(2) { animation-delay: -0.8s; }
+  .frost path, .forest path { animation: glint 2.6s ease-in-out infinite; }
+  .frost path:nth-child(2), .forest path:nth-child(2) { animation-delay: -0.8s; }
   .frost path:nth-child(3) { animation-delay: -1.6s; }
   .neon path { animation: current 2.2s linear infinite; }
   .sun { animation: orbit 10s linear infinite; }

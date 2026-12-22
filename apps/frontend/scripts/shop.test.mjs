@@ -6,7 +6,7 @@ import {
 } from '../app/cosmetics.ts'
 
 test('shop has a named, legible design for every rarity and slot', () => {
-  assert.deepEqual(collections, ['frost', 'neon', 'sun'])
+  assert.deepEqual(collections, ['frost', 'neon', 'sun', 'forest'])
   assert.deepEqual(slotKeys, ['frame', 'background', 'nickname'])
   assert.deepEqual(tiers, ['common', 'uncommon', 'rare', 'epic', 'legendary'])
   const names = new Set()
@@ -22,8 +22,8 @@ test('shop has a named, legible design for every rarity and slot', () => {
       colors.add(tint(style))
     }
   }
-  assert.equal(colors.size, 15)
-  assert.equal(names.size, 15)
+  assert.equal(colors.size, 20)
+  assert.equal(names.size, 20)
   assert.equal(nickAttrs(undefined), undefined)
 })
 
@@ -43,7 +43,7 @@ test('each style has its own pixel art for the avatar and profile', () => {
       }
     }
   }
-  assert.equal(designs.size, 30)
+  assert.equal(designs.size, 40)
 })
 
 test('inventory shows one card per theme, slot and rarity without changing the pack receipt', () => {

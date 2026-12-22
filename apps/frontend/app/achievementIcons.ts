@@ -1,12 +1,12 @@
 import {
   ShieldCheck, Backpack, ShoppingBag, Clapperboard, Flag, FlaskConical, Footprints, Gamepad2, Gauge,
-  GraduationCap, HandCoins, Layers, MessagesSquare, Palette, PenLine, ScanEye,
+  GraduationCap, HandCoins, Layers, Leaf, MessagesSquare, Palette, PenLine, ScanEye,
   Film, Pickaxe, Popcorn, Sparkles, Swords, Target, Tickets, Trophy, Zap,
 } from '@lucide/vue'
 
 const icons: Record<string, typeof Trophy> = {
   privacy: ShieldCheck, collector: ShoppingBag, stylist: Backpack, first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
-  buyback: HandCoins, cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
+  buyback: HandCoins, forest: Leaf, cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
   portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
   interface: ScanEye, memory: Layers, sharp: Sparkles, explorer: Gamepad2,
   duel: Popcorn, festival: Tickets, marathon: Film, miner: Pickaxe,
