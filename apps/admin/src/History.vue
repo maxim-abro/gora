@@ -143,6 +143,7 @@ ol { list-style: none; padding: 0; margin: 0 }
 .event { display: grid; grid-template-columns: minmax(295px, .87fr) minmax(0, 1.25fr); gap: 28px; padding: 24px; border-bottom: 1px solid var(--line); align-items: start }
 .when { margin-bottom: 16px; row-gap: 6px }
 .kind { background: #b095ff18; color: #c3adff; padding: 4px 9px; font-size: 12px; border-radius: 8px; line-height: 1.4 }
+.inventory { background: #5ae1c018; color: #82eac7 }
 .role { background: #75adff16; color: #90bfff }
 .block { background: #fe758414; color: #ff8e97 }
 .unblock { background: #2fbe861a; color: #6adbac }

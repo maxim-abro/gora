@@ -15,7 +15,7 @@ export class HistoryDto {
   @ValidateIf((_, v) => v !== undefined) @IsUUID('4') player?: string;
   @ValidateIf((_, v) => v !== undefined) @IsString() @MaxLength(254) search?: string;
   @ValidateIf((_, v) => v !== undefined)
-  @IsIn(['progress', 'role', 'block', 'unblock', 'revoke'])
+  @IsIn(['inventory', 'progress', 'role', 'block', 'unblock', 'revoke'])
   kind?: UserChangeKind;
   @IsInt() @Min(1) @Max(50) limit = 15;
   @IsInt() @Min(0) @Max(1_000_000) offset = 0;
@@ -62,6 +62,10 @@ type Entry = Omit<UserChange, 'changes' | 'kind'> &
           after: string[];
         };
       }
+    | {
+        kind: 'inventory';
+        details: Omit<Extract<UserChangeField, { field: 'inventory' }>, 'field'>;
+      }
     | { kind: 'role'; details: { before: Role; after: Role; sessions: number | null } }
     | { kind: 'block' | 'unblock' | 'revoke'; details: { sessions: number | null } }
   );
@@ -92,6 +96,8 @@ function describe(row: Entry): UserChange {
           after: now,
         });
     }
+  } else if (row.kind === 'inventory') {
+    changes.push({ field: 'inventory', ...row.details });
   } else {
     if (row.kind === 'role')
       changes.push({ field: 'role', before: row.details.before, after: row.details.after });
@@ -133,6 +139,11 @@ export async function userHistory(db: Pool, filter: HistoryDto): Promise<UserHis
        SELECT id, created_at, actor_id, user_id, actor_nickname, user_nickname, action,
          jsonb_build_object('sessions',sessions_before)
        FROM access_changes
+       UNION ALL
+       SELECT id, created_at, actor_id, user_id, actor_nickname, user_nickname, 'inventory',
+         jsonb_build_object('action',action,'before',before_count,'after',after_count)
+           || CASE WHEN item IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('item',item) END
+       FROM inventory_changes
      ), filtered AS (
        SELECT e.*, a.email AS actor_email, u.email AS user_email,
          a.public_id AS actor_public, u.public_id AS user_public

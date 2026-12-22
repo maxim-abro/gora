@@ -3385,3 +3385,174 @@ test('only admins generate interface hints for a visible catalog game, without c
   assert.equal(ai.mock.callCount(), 6);
   assert.deepEqual(await snapshot(), initial);
 });
+
+test('admins can reset their own inventory without selling items, losing XP or reopening paid orders', async () => {
+  const ip = '192.0.2.135';
+  const self = await playerForProgress('inventory-admin@example.org', ip);
+  const player = await playerForProgress('inventory-owner@example.org', '192.0.2.136');
+  const {
+    rows: [editor],
+  } = await db.pool.query(
+    "UPDATE users SET role='admin',nickname='Лесник' WHERE id=$1 RETURNING public_id",
+    [self.id],
+  );
+  const url = '/admin/users/' + self.id + '/inventory';
+  const request = (route = '', body = null, status = 200) =>
+    api(url + route, body, status, self.accessToken, ip);
+  const history = () =>
+    api(
+      '/admin/users/history',
+      { player: editor.public_id, kind: 'inventory' },
+      200,
+      self.accessToken,
+      ip,
+    );
+  const empty = await request();
+  const offer = { revision: empty.revision, theme: 'forest', slot: 'frame', rarity: 'rare' };
+  const clear = { revision: empty.revision };
+  assert.deepEqual(empty.items, []);
+  assert.deepEqual(await request('/clear', clear), empty);
+  await api(url, null, 401);
+  await api(url, null, 403, player.accessToken);
+  for (const [route, body] of [
+    ['clear', clear],
+    ['remove', { ...clear, id: randomUUID() }],
+    ['grant', offer],
+  ]) {
+    await api(url + '/' + route, body, 403, player.accessToken);
+    await request('/' + route, {}, 400);
+  }
+  await request('/clear', { ...clear, id: player.id }, 400);
+  for (const invalid of [
+    { theme: 'other' },
+    { slot: 'other' },
+    { rarity: 'other' },
+    { serial: 5 },
+    { count: 10 },
+  ])
+    await request('/grant', { ...offer, ...invalid }, 400);
+  assert.equal((await history()).total, 0);
+  const start = await self.request();
+  const granted = await request('/grant', offer);
+  assert.equal(granted.items.length, 1);
+  assert.equal((await self.request()).xp, start.xp + 20);
+  assert.equal((await self.request('/inventory')).opened, 0);
+  await request('/grant', offer, 409);
+  await self.request('/inventory/equip', { id: granted.items[0].id, equipped: true });
+  await request('/clear', { revision: granted.revision }, 409);
+  const worn = await request();
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+     SELECT $1,'cinema','film'||i,0 FROM generate_series(1,6)i`,
+    [self.id],
+  );
+  const order = { order: randomUUID(), price: 15, opened: 0 };
+  const pack = await self.request('/shop/open', order);
+  assert.equal(pack.items.length, 4);
+  await request('/clear', { revision: worn.revision }, 409);
+  const before = await self.request();
+  const snapshot = await request();
+  assert.equal(snapshot.items.length, 4);
+  const reset = { revision: snapshot.revision };
+  const { adminInventory } = require('../dist/admin-inventory');
+  await assert.rejects(
+    db.tx(async (c) => {
+      await adminInventory(c, self.id, self.id, { action: 'clear', data: reset });
+      throw Error('abort inventory edit');
+    }),
+    /abort inventory edit/,
+  );
+  assert.deepEqual(await request(), snapshot);
+  const cleared = await request('/clear', reset);
+  assert.deepEqual(cleared.items, []);
+  assert.notEqual(cleared.revision, empty.revision);
+  await request('/grant', offer, 409);
+  await request('/clear', reset, 409);
+  const after = await self.request();
+  assert.equal(after.wallet.outfit, undefined);
+  assert.equal(after.wallet.balance, before.wallet.balance);
+  assert.equal(after.wallet.balance, 15);
+  assert.equal(after.xp, before.xp);
+  assert.deepEqual(earned(after), earned(before));
+  assert.notEqual(after.wallet.inventoryVersion, before.wallet.inventoryVersion);
+  const retry = await self.request('/shop/open', order);
+  assert.equal(retry.opened, 1);
+  assert.equal(retry.balance, 15);
+  assert.deepEqual(retry.items, []);
+  assert.deepEqual(retry.received, []);
+  const log = await history();
+  assert.equal(log.total, 2);
+  assert.equal(log.items[0].actor.nickname, 'Лесник');
+  assert.deepEqual(log.items[0].changes, [
+    { field: 'inventory', action: 'clear', before: 4, after: 0 },
+  ]);
+  assert.doesNotMatch(JSON.stringify(log), /revision|buyer_id|order_id|inventoryVersion/);
+  await request('/grant', { ...offer, revision: cleared.revision });
+  await request('/clear', reset, 409);
+  assert.equal((await request()).items.length, 1);
+  const again = await self.request();
+  assert.equal(again.xp, after.xp);
+  assert.equal(again.notifications.filter((n) => n.id === 'forest').length, 1);
+  assert.ok(!earned(again).includes('buyback'));
+});
+
+test('inventory edits isolate owners, serialize grants and never recycle legendary copies', async () => {
+  const admin = await playerForProgress('grant-admin@example.org', '192.0.2.137');
+  const player = await playerForProgress('grant-player@example.org', '192.0.2.138');
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
+  const path = (id) => '/admin/users/' + id + '/inventory';
+  const request = (route = '', body = null, status = 200) =>
+    api(path(player.id) + route, body, status, admin.accessToken, '192.0.2.137');
+  const own = await api(path(admin.id), null, 200, admin.accessToken);
+  const grant = { slot: 'nickname', theme: 'forest', rarity: 'legendary' };
+  const other = await api(
+    path(admin.id) + '/grant',
+    { ...grant, rarity: 'rare', revision: own.revision },
+    200,
+    admin.accessToken,
+  );
+  const initial = await request();
+  await request('/clear', { revision: own.revision }, 409);
+  await request('/remove', { revision: initial.revision, id: other.items[0].id }, 404);
+  const edition = "WHERE theme='forest' AND slot='nickname'";
+  await db.pool.query('UPDATE legendary_editions SET issued=capacity-1 ' + edition);
+  const draw = async () => {
+    const response = await fetch(base + path(player.id) + '/grant', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin.accessToken },
+      body: JSON.stringify({ ...grant, revision: initial.revision }),
+    });
+    return response.status;
+  };
+  assert.deepEqual((await Promise.all([draw(), draw()])).sort(), [200, 409]);
+  const one = await request();
+  assert.equal(one.items.length, 1);
+  assert.equal(one.items[0].serial, 50);
+  assert.equal(
+    (await request('/grant', { ...grant, revision: one.revision }, 409)).message,
+    'EDITION_EMPTY',
+  );
+  const before = await player.request();
+  const removal = { revision: one.revision, id: one.items[0].id };
+  assert.deepEqual((await request('/remove', removal)).items, []);
+  await request('/remove', removal, 409);
+  assert.equal(
+    (await db.pool.query('SELECT issued FROM legendary_editions ' + edition)).rows[0].issued,
+    50,
+  );
+  assert.equal((await player.request()).xp, before.xp);
+  assert.equal((await player.request()).wallet.balance, 0);
+  assert.deepEqual((await admin.request('/inventory')).items, other.items);
+  const log = await api(
+    '/admin/users/history',
+    { kind: 'inventory', player: before.wallet.avatarSeed },
+    200,
+    admin.accessToken,
+  );
+  assert.equal(log.total, 2);
+  assert.deepEqual(log.items[0].changes, [
+    { field: 'inventory', action: 'remove', before: 1, after: 0, item: { ...grant, serial: 50 } },
+  ]);
+  await db.pool.query("UPDATE users SET role='user' WHERE id=$1", [admin.id]);
+  await request('', null, 403);
+});

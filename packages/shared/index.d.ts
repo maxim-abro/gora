@@ -27,6 +27,7 @@ export type Wallet = {
   avatarSeed: string
   avatarOptions: string[]
   outfit?: Outfit
+  inventoryVersion?: string
 }
 
 export type Member = Profile & { blocked: boolean; sessions: number; createdAt: string }
@@ -76,13 +77,14 @@ export type AdminProgress = {
   }[]
 }
 
-export type UserChangeKind = 'progress' | 'role' | 'block' | 'unblock' | 'revoke'
+export type UserChangeKind = 'inventory' | 'progress' | 'role' | 'block' | 'unblock' | 'revoke'
 export type HistoryAccount = {
   publicId: string | null
   nickname: string | null
   email: string | null
 }
 export type UserChangeField =
+  | { field: 'inventory'; action: 'grant' | 'remove' | 'clear'; before: number; after: number; item?: CosmeticDesign & { serial: number | null } }
   | { field: 'xp' | 'level' | 'balance'; before: number; after: number }
   | { field: 'sessions'; before: number | null; after: number }
   | { field: 'role'; before: Role; after: Role }
@@ -103,9 +105,13 @@ export type CosmeticSlot = 'frame' | 'background' | 'nickname'
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }
 export type Outfit = Partial<Record<CosmeticSlot, CosmeticStyle>>
-export type CosmeticItem = CosmeticStyle & {
+export type CosmeticDesign = CosmeticStyle & { slot: CosmeticSlot }
+export type AdminInventory = { revision: string; items: CosmeticItem[] }
+export type InventoryRevision = { revision: string }
+export type AdminInventoryGrant = InventoryRevision & CosmeticDesign
+export type AdminInventoryRemove = InventoryRevision & { id: string }
+export type CosmeticItem = CosmeticDesign & {
   id: string
-  slot: CosmeticSlot
   serial: number | null
   equipped: boolean
   receivedAt: string

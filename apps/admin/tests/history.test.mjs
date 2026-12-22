@@ -17,3 +17,11 @@ test('History uses Moscow time including seconds and handles midnight', () => {
   assert.match(stamp, /^20 /)
   assert.match(stamp, /00:05:04$/)
 })
+
+test('Inventory log identifies the specific design and serial or the whole inventory', () => {
+  const item = { slot: 'frame', theme: 'forest', rarity: 'legendary', serial: 17 }
+  assert.equal(fieldLabel({ field: 'inventory', action: 'grant', item }), 'Выдача · Рамка «Древо жизни» №17')
+  assert.equal(fieldLabel({ field: 'inventory', action: 'remove', item }), 'Удаление · Рамка «Древо жизни» №17')
+  assert.equal(fieldLabel({ field: 'inventory', action: 'clear' }), 'Очистка инвентаря')
+  assert.equal(displayValue({ field: 'inventory', before: 12, after: 0 }, 'after'), '0')
+})

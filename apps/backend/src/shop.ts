@@ -18,10 +18,10 @@ import { playerStats } from './player-stats';
 import { progress } from './progress';
 import { accountWallet } from './wallet';
 
-const themes: PackTheme[] = ['frost', 'neon', 'sun', 'forest'];
-const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
+export const themes: PackTheme[] = ['frost', 'neon', 'sun', 'forest'];
+export const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
 const price = 15;
-const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary: 1 };
+export const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary: 1 };
 
 export async function catalog(db: Pool): Promise<ShopCatalog> {
   const { rows } = await db.query<ShopCatalog['editions'][number]>(
@@ -43,12 +43,17 @@ export function rarityFor(roll: number): Rarity {
 export async function draw(client: PoolClient, theme: PackTheme, slot: CosmeticSlot, roll: number) {
   const rarity = rarityFor(roll);
   if (rarity !== 'legendary') return { rarity, serial: null };
+  const serial = await issueSerial(client, theme, slot);
+  return serial === null ? { rarity: 'epic', serial: null } : { rarity, serial };
+}
+
+export async function issueSerial(client: PoolClient, theme: PackTheme, slot: CosmeticSlot) {
   const { rows } = await client.query<{ issued: number }>(
     `UPDATE legendary_editions SET issued=issued+1
      WHERE theme=$1 AND slot=$2 AND issued<capacity RETURNING issued`,
     [theme, slot],
   );
-  return rows.length ? { rarity, serial: rows[0].issued } : { rarity: 'epic', serial: null };
+  return rows[0]?.issued ?? null;
 }
 
 type Action =
@@ -63,9 +68,13 @@ const design = (item: CosmeticItem) => `${item.theme}:${item.slot}:${item.rarity
 function quoteDuplicates(items: CosmeticItem[]) {
   const count = items.length - new Set(items.map(design)).size;
   if (!count) return;
-  const hash = createHash('sha256');
+  return { quote: inventoryHash(items), count };
+}
+
+export function inventoryHash(items: CosmeticItem[], context = '') {
+  const hash = createHash('sha256').update(context);
   for (const item of items) hash.update(item.id + Number(item.equipped));
-  return { quote: hash.digest('hex'), count };
+  return hash.digest('hex');
 }
 
 async function sellDuplicates(
@@ -114,6 +123,19 @@ async function sellDuplicates(
     [user, receipt, removed.rowCount],
   );
   return items.filter((item) => !discard.has(item.id));
+}
+
+export async function readItems(c: PoolClient, user: string, order?: string) {
+  const { rows } = await c.query<CosmeticItem & { received: boolean }>(
+    `SELECT id,theme,slot,rarity,serial,equipped,received_at AS "receivedAt",
+       (order_id=$2 AND buyer_id=$1) AS received
+     FROM cosmetic_items WHERE owner_id=$1 ORDER BY received_at DESC,slot,id`,
+    [user, order ?? null],
+  );
+  return {
+    items: rows.map(({ received: _, ...item }) => item),
+    received: order ? rows.filter((row) => row.received).map((row) => row.id) : undefined,
+  };
 }
 
 export async function inventory(
@@ -200,18 +222,13 @@ export async function inventory(
       changed = true;
     }
   }
-  const { rows } = await c.query<CosmeticItem & { received: boolean }>(
-    `SELECT id,theme,slot,rarity,serial,equipped,received_at AS "receivedAt",
-       (order_id=$2 AND buyer_id=$1) AS received
-     FROM cosmetic_items WHERE owner_id=$1 ORDER BY received_at DESC,slot,id`,
-    [user, order ?? null],
-  );
-  let items = rows.map(({ received: _, ...item }) => item);
+  const snapshot = await readItems(c, user, order);
+  let items = snapshot.items;
   let duplicateSale = quoteDuplicates(items);
   let sold: number | undefined;
   if (action && 'quote' in action) {
     items = await sellDuplicates(c, user, items, duplicateSale, action);
-    sold = rows.length - items.length;
+    sold = snapshot.items.length - items.length;
     if (sold) {
       balance += sold;
       duplicateSale = quoteDuplicates(items);
@@ -228,6 +245,6 @@ export async function inventory(
     opened,
     duplicateSale,
     sold,
-    ...(order && { received: rows.filter((row) => row.received).map((row) => row.id) }),
+    received: snapshot.received,
   };
 }

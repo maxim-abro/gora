@@ -89,7 +89,8 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        sp.profile,sp.ranking,sp.badges,sp.stats,
        EXISTS(SELECT 1 FROM privacy_checks pc WHERE pc.user_id=u.id)::int AS "privacyCheck",
        u.outfit_completed_at IS NOT NULL AS styled,
-       EXISTS(SELECT 1 FROM cosmetic_items WHERE owner_id=u.id AND theme='forest') AS forest,
+       (EXISTS(SELECT 1 FROM cosmetic_items WHERE owner_id=u.id AND theme='forest')
+        OR EXISTS(SELECT 1 FROM inventory_changes WHERE user_id=u.id AND removed_forest)) AS forest,
        EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND product='buyback') AS sold,
        (SELECT count(*)::int FROM crystal_purchases
         WHERE user_id=u.id AND product LIKE 'pack:%') AS packs,

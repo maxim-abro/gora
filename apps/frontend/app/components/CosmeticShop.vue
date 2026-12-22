@@ -117,6 +117,7 @@ watch(
   (wallet, old) => {
     if (!wallet || !old || busy.value || !owner.value || order.value) return
     if (
+      wallet.inventoryVersion !== old.inventoryVersion ||
       wallet.balance !== inventory.value?.balance ||
       slotKeys.some((slot) => {
         const equipped = outfit.value[slot]

@@ -11,7 +11,8 @@ function wallet(
   earned: number,
   balance: number,
   avatarSeed: string,
-  outfit?: Wallet['outfit'],
+  outfit: Wallet['outfit'],
+  inventoryVersion: string | null,
 ): Wallet {
   // A preview is bound to the current portrait and price. Neither clicking
   // twice nor retrying an old tab can buy the next set of portraits.
@@ -29,6 +30,7 @@ function wallet(
     avatarSeed,
     avatarOptions,
     ...(outfit && { outfit }),
+    ...(inventoryVersion && { inventoryVersion }),
   };
 }
 
@@ -44,10 +46,12 @@ export async function accountWallet(
   } = await client.query<{
     seed: string;
     outfit: Wallet['outfit'];
+    inventoryVersion: string | null;
     netSpent: number;
     adjustment: number;
   }>(
     `SELECT coalesce(avatar_seed, public_id::text) AS seed, (SELECT outfit FROM player_outfits WHERE owner_id=u.id) AS outfit,
+       (SELECT version FROM inventory_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1) AS "inventoryVersion",
        coalesce((SELECT crystal_adjustment FROM progress_changes
          WHERE user_id=u.id ORDER BY id DESC LIMIT 1),0)::float8 AS adjustment,
        (SELECT coalesce(sum(CASE WHEN product='buyback' THEN -cost ELSE cost END),0)::float8
@@ -58,7 +62,13 @@ export async function accountWallet(
   if (!row) throw new NotFoundException();
   // Only gameplay earns crystals. Editing XP never changes the wallet.
   const earned = gameplayGems(summary);
-  const current = wallet(earned, earned - row.netSpent + row.adjustment, row.seed, row.outfit);
+  const current = wallet(
+    earned,
+    earned - row.netSpent + row.adjustment,
+    row.seed,
+    row.outfit,
+    row.inventoryVersion,
+  );
   if (!order || 'adminView' in order || order.seed === row.seed) return current;
   const selected = order.seed;
   if (!current.avatarOptions.includes(selected)) throw new ConflictException('AVATAR_CHANGED');
@@ -77,5 +87,5 @@ export async function accountWallet(
   );
   // Other sessions refresh their private progress only after commit.
   await client.query("SELECT pg_notify('gora_inbox_changed', $1::text)", [userId]);
-  return wallet(earned, current.balance - avatarPrice, selected, row.outfit);
+  return wallet(earned, current.balance - avatarPrice, selected, row.outfit, row.inventoryVersion);
 }

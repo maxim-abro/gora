@@ -4,6 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "exports": {
+    "./cosmetics": "./cosmetics.ts",
     "./client": "./client.ts",
     "./notificationStream": "./notificationStream.ts",
     "./avatar": "./avatar.ts",

@@ -17,6 +17,13 @@ import { Session } from './auth.service';
 import { Db } from './db';
 import type { PoolClient } from 'pg';
 import { EditProgressDto, editProgress, inspectProgress } from './admin-progress';
+import {
+  adminInventory,
+  GrantItemDto,
+  RemoveItemDto,
+  InventoryRevisionDto,
+  type InventoryAction,
+} from './admin-inventory';
 import { HistoryDto, userHistory } from './user-history';
 import { lockProgress } from './notifications';
 import { RoleDto, PageDto, BlockDto } from './dto';
@@ -116,6 +123,49 @@ export class AdminController {
       await lockProgress(c, id.toLowerCase());
       const { actor, target } = await this.lockUsers(c, s, id);
       return editProgress(c, actor.id, target.id, dto);
+    });
+  }
+
+  @Get(':id/inventory')
+  getInventory(@Current() s: Session, @Param('id', ParseUUIDPipe) id: string) {
+    return this.withInventory(s, id);
+  }
+
+  @Post(':id/inventory/grant')
+  @HttpCode(200)
+  grantItem(
+    @Current() s: Session,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() data: GrantItemDto,
+  ) {
+    return this.withInventory(s, id, { action: 'grant', data });
+  }
+
+  @Post(':id/inventory/remove')
+  @HttpCode(200)
+  removeItem(
+    @Current() s: Session,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() data: RemoveItemDto,
+  ) {
+    return this.withInventory(s, id, { action: 'remove', data });
+  }
+
+  @Post(':id/inventory/clear')
+  @HttpCode(200)
+  clearInventory(
+    @Current() s: Session,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() data: InventoryRevisionDto,
+  ) {
+    return this.withInventory(s, id, { action: 'clear', data });
+  }
+
+  private withInventory(s: Session, id: string, edit?: InventoryAction) {
+    return this.db.tx(async (c) => {
+      await lockProgress(c, id.toLowerCase());
+      const { actor, target } = await this.lockUsers(c, s, id);
+      return adminInventory(c, actor.id, target.id, edit);
     });
   }
 

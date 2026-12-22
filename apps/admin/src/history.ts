@@ -1,6 +1,8 @@
 import type { UserChangeField, UserChangeKind } from '@gora/shared'
+import { itemName, slots } from '@gora/web/cosmetics'
 
 export const actions: Record<UserChangeKind, string> = {
+  inventory: 'Инвентарь',
   progress: 'Прогресс',
   role: 'Смена роли',
   block: 'Блокировка',
@@ -9,6 +11,12 @@ export const actions: Record<UserChangeKind, string> = {
 }
 const fields = { xp: 'XP', balance: 'Гемы', level: 'Уровень', blocked: 'Доступ', role: 'Роль', sessions: 'Активные сеансы' }
 export function fieldLabel(change: UserChangeField) {
+  if (change.field === 'inventory') {
+    const { action, item } = change
+    if (action === 'clear' || !item) return 'Очистка инвентаря'
+    const label = action === 'grant' ? 'Выдача' : 'Удаление'
+    return label + ' · ' + slots[item.slot] + ' «' + itemName(item) + '»' + (item.serial ? ' №' + item.serial : '')
+  }
   return change.field === 'achievement' ? '«' + change.title + '»' : fields[change.field]
 }
 export function displayValue(change: UserChangeField, side: 'before' | 'after') {
