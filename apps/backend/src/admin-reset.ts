@@ -3,7 +3,7 @@ import type { AdminResetPreview, AdminResetRequest } from '@gora/shared';
 import { IsString, Matches, MaxLength } from 'class-validator';
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
-import { adminInventory } from './admin-inventory';
+import { adminInventory, removeAdminItems } from './admin-inventory';
 import { inspectProgress } from './admin-progress';
 import { deleteParticipation } from './vote-privacy';
 
@@ -36,6 +36,7 @@ export async function resetProgress(
       level,
       balance,
       achievements: badges.length,
+      legendaryReturns: inventory.legendaryReturns,
       items,
       designs,
     } satisfies AdminResetPreview;
@@ -59,7 +60,7 @@ export async function resetProgress(
     await c.query('DELETE FROM ' + table + ' WHERE user_id=$1', [user]);
   await deleteParticipation(c, user);
   await c.query("DELETE FROM account_events WHERE user_id=$1 AND kind<>'suggested'", [user]);
-  await c.query('DELETE FROM cosmetic_items WHERE owner_id=$1', [user]);
+  await removeAdminItems(c, user, null, items);
   await c.query('UPDATE users SET outfit_completed_at=NULL WHERE id=$1', [user]);
   // Keep old order IDs reserved so a delayed retry cannot spend a new balance.
   await c.query('UPDATE crystal_purchases SET archived=true WHERE user_id=$1 AND NOT archived', [

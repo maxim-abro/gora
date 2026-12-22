@@ -63,6 +63,7 @@ onMounted(load)
           </div>
         </dl>
         <p>Удалятся рекорды, статистика, история находок, инвентарь и игровые уведомления. Отменить сброс нельзя.</p>
+        <p v-if="preview.legendaryReturns">В тираж вернутся номера легендарных вещей ({{ preview.legendaryReturns }} шт.). Проданные дубликаты не вернутся.</p>
         <p>Аккаунт, роль, настройки, аватар и опубликованные вопросы сохранятся.</p>
         <label for="confirm-reset">Для подтверждения введи почту <strong>{{ member.email }}</strong></label>
         <ElInput id="confirm-reset" v-model="confirm" autocomplete="off" :disabled="saving" placeholder="Почта пользователя" />

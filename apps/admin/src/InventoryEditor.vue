@@ -160,7 +160,7 @@ onUnmounted(() => controller.abort())
           </div>
           <InventoryItem class="summary" :item="grant" />
           <p>Игрок получит вещь без открытия пака и списания гемов. Новая находка может открыть достижения и принести XP.</p>
-          <p v-if="grant.rarity === 'legendary'" class="warning">Выдача займёт один номер из общего тиража. Вернуть его в тираж нельзя.</p>
+          <p v-if="grant.rarity === 'legendary'" class="warning">Выдача займёт один номер из общего тиража.<template v-if="data?.legendaryReturns !== undefined"> Сначала выдаются освободившиеся номера.</template></p>
         </template>
         <template v-else>
           <template v-if="pending.action === 'remove'">
@@ -168,7 +168,9 @@ onUnmounted(() => controller.abort())
             <p>Удалится только этот экземпляр.<template v-if="pending.item.equipped"> Он сейчас надет и исчезнет из оформления профиля.</template></p>
           </template>
           <p v-else class="summary">Будут удалены все предметы из инвентаря ({{ items.length }}), включая надетые ({{ equipped }}). Фильтр списка не учитывается.</p>
-          <p>Прогресс коллекций, достижения, XP, баланс и покупки сохранятся. Номера легендарных вещей не вернутся в тираж.</p>
+          <p>Прогресс коллекций, достижения, XP, баланс и покупки сохранятся.</p>
+          <p v-if="data?.legendaryReturns && pending.action === 'remove' && pending.item.serial">Экземпляр №{{ pending.item.serial }} вернётся в тираж.</p>
+          <p v-else-if="data?.legendaryReturns && pending.action === 'clear'">В тираж вернутся номера легендарных вещей ({{ data.legendaryReturns }} шт.).</p>
           <p class="warning">Отменить удаление нельзя.</p>
         </template>
       </template>

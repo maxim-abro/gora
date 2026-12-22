@@ -86,6 +86,7 @@ export type AdminResetPreview = {
   achievements: number
   items: number
   designs: number
+  legendaryReturns?: number
 }
 export type AdminResetRequest = { revision: string; confirm: string }
 export type UserChangeKind = 'reset' | 'inventory' | 'progress' | 'role' | 'block' | 'unblock' | 'revoke'
@@ -117,7 +118,7 @@ export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }
 export type Outfit = Partial<Record<CosmeticSlot, CosmeticStyle>>
 export type CosmeticDesign = CosmeticStyle & { slot: CosmeticSlot }
-export type AdminInventory = { revision: string; items: CosmeticItem[] }
+export type AdminInventory = { revision: string; items: CosmeticItem[]; legendaryReturns?: number }
 export type InventoryRevision = { revision: string }
 export type AdminInventoryGrant = InventoryRevision & CosmeticDesign
 export type AdminInventoryRemove = InventoryRevision & { id: string }
@@ -132,7 +133,7 @@ export type ShopCatalog = {
   bulkSize?: 5
   price: number
   chances: Record<Rarity, number>
-  editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number }[]
+  editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number; returned?: number }[]
 }
 export type OpenPack = { order: string; price: number; opened: number; count?: 1 | 5 }
 export type SellDuplicates = { quote: string; keep: string[] }

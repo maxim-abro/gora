@@ -55,7 +55,7 @@ function sell() {
         <span v-if="count" class="reward">+{{ count }} <CrystalIcon class="size-4" /></span>
       </button>
       <p v-if="!count">Нет дубликатов</p>
-      <p v-else-if="keep.serial">Останется №{{ keep.serial }}{{ keep.equipped ? ' · Надето' : '' }}</p>
+      <p v-else-if="keep.serial">Останется №{{ keep.serial }}{{ keep.equipped ? ' · Надето' : '' }}. Остальные номера сгорят.</p>
       <p v-else>{{ keep.equipped ? 'Надетая вещь останется' : 'Останется 1 шт.' }}</p>
     </div>
   </div>

@@ -44,11 +44,38 @@ async function snapshot(c: PoolClient, user: string): Promise<AdminInventory> {
      ) AS version`,
     [user],
   );
-  return { items, revision: inventoryHash(items, user + (rows[0]?.version ?? '')) };
+  return {
+    items,
+    legendaryReturns: items.filter((item) => item.serial !== null).length,
+    revision: inventoryHash(items, user + (rows[0]?.version ?? '')),
+  };
 }
 
 function description({ theme, slot, rarity, serial }: CosmeticItem) {
   return { theme, slot, rarity, serial };
+}
+
+// Only these explicit admin actions return numbers. Buyback and account deletion
+// intentionally leave gaps. Never derive the serial to release from client input.
+export async function removeAdminItems(
+  c: PoolClient,
+  owner: string,
+  itemId: string | null,
+  expected: number,
+) {
+  const { rows } = await c.query<{ removed: number }>(
+    `WITH removed AS (
+       DELETE FROM cosmetic_items WHERE owner_id=$1 AND ($2::uuid IS NULL OR id=$2)
+       RETURNING theme,slot,serial
+     ), released AS (
+       INSERT INTO legendary_returns(theme,slot,serial)
+       SELECT theme,slot,serial FROM removed JOIN legendary_editions USING(theme,slot)
+       WHERE serial IS NOT NULL AND serial<=issued
+     )
+     SELECT count(*)::int AS removed FROM removed`,
+    [owner, itemId],
+  );
+  if (rows[0].removed !== expected) throw new ConflictException('INVENTORY_CHANGED');
 }
 
 export async function adminInventory(
@@ -81,18 +108,13 @@ export async function adminInventory(
     const id = edit.data.id.toLowerCase();
     const copy = before.items.find((i) => i.id === id);
     if (!copy) throw new NotFoundException();
-    const result = await c.query('DELETE FROM cosmetic_items WHERE owner_id=$1 AND id=$2', [
-      user,
-      id,
-    ]);
-    if (result.rowCount !== 1) throw new ConflictException('INVENTORY_CHANGED');
+    await removeAdminItems(c, user, id, 1);
     item = description(copy);
     removedForest = copy.theme === 'forest';
     after = count - 1;
   } else if (edit.action === 'clear') {
     if (!count) return before;
-    const result = await c.query('DELETE FROM cosmetic_items WHERE owner_id=$1', [user]);
-    if (result.rowCount !== count) throw new ConflictException('INVENTORY_CHANGED');
+    await removeAdminItems(c, user, null, count);
     removedForest = before.items.some((i) => i.theme === 'forest');
     after = 0;
   } else {

@@ -26,7 +26,10 @@ export const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary:
 
 export async function catalog(db: Pool): Promise<ShopCatalog> {
   const { rows } = await db.query<ShopCatalog['editions'][number]>(
-    'SELECT theme,slot,capacity,capacity-issued AS remaining FROM legendary_editions ORDER BY theme,slot',
+    `SELECT theme,slot,capacity,count(r.serial)::int AS returned,
+       capacity-issued+count(r.serial)::int AS remaining
+     FROM legendary_editions e LEFT JOIN legendary_returns r USING(theme,slot)
+     GROUP BY e.theme,e.slot ORDER BY theme,slot`,
   );
   return { pack: 'mixed', bulkSize: 5, price, chances, editions: rows };
 }
@@ -39,8 +42,6 @@ export function rarityFor(roll: number): Rarity {
   throw new RangeError('Invalid rarity roll');
 }
 
-// The conditional UPDATE locks one edition, including its last serial number.
-// All purchases visit slots in the same order to avoid deadlocks across buyers.
 export async function draw(client: PoolClient, theme: PackTheme, slot: CosmeticSlot, roll: number) {
   const rarity = rarityFor(roll);
   if (rarity !== 'legendary') return { rarity, serial: null };
@@ -49,6 +50,19 @@ export async function draw(client: PoolClient, theme: PackTheme, slot: CosmeticS
 }
 
 export async function issueSerial(client: PoolClient, theme: PackTheme, slot: CosmeticSlot) {
+  // Serialize grants and draws for this design before checking the free list.
+  // A concurrent buyer must see the previous transaction's commit or rollback.
+  await client.query(
+    'SELECT 1 FROM legendary_editions WHERE theme=$1 AND slot=$2 FOR NO KEY UPDATE',
+    [theme, slot],
+  );
+  const returned = await client.query<{ serial: number }>(
+    `DELETE FROM legendary_returns WHERE theme=$1 AND slot=$2 AND serial=(
+       SELECT min(serial) FROM legendary_returns WHERE theme=$1 AND slot=$2
+     ) RETURNING serial`,
+    [theme, slot],
+  );
+  if (returned.rows.length) return returned.rows[0].serial;
   const { rows } = await client.query<{ issued: number }>(
     `UPDATE legendary_editions SET issued=issued+1
      WHERE theme=$1 AND slot=$2 AND issued<capacity RETURNING issued`,

@@ -3500,7 +3500,7 @@ test('admins can reset their own inventory without selling items, losing XP or r
   assert.ok(!earned(again).includes('buyback'));
 });
 
-test('inventory edits isolate owners, serialize grants and never recycle legendary copies', async () => {
+test('inventory edits isolate owners and return the last legendary serial exactly once', async () => {
   const admin = await playerForProgress('grant-admin@example.org', '192.0.2.137');
   const player = await playerForProgress('grant-player@example.org', '192.0.2.138');
   await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
@@ -3557,6 +3557,31 @@ test('inventory edits isolate owners, serialize grants and never recycle legenda
   assert.deepEqual(log.items[0].changes, [
     { field: 'inventory', action: 'remove', before: 1, after: 0, item: { ...grant, serial: 50 } },
   ]);
+  const stock = async () =>
+    (await api('/progress/shop', null, 200)).editions.find(
+      (e) => e.theme === grant.theme && e.slot === grant.slot,
+    ).remaining;
+  assert.equal(await stock(), 1);
+  assert.equal(
+    (await api('/progress/shop', null, 200)).editions.find(
+      (e) => e.theme === grant.theme && e.slot === grant.slot,
+    ).returned,
+    1,
+  );
+  const { draw: roll } = require('../dist/shop');
+  const last = (c) => roll(c, grant.theme, grant.slot, 99);
+  await assert.rejects(
+    db.tx(async (c) => {
+      assert.equal((await last(c)).serial, 50);
+      throw Error('abort reuse');
+    }),
+    /abort reuse/,
+  );
+  assert.equal(await stock(), 1);
+  const race = await Promise.all([db.tx(last), db.tx(last)]);
+  assert.deepEqual(race.map((r) => r.rarity).sort(), ['epic', 'legendary']);
+  assert.equal(race.find((r) => r.serial).serial, 50);
+  assert.equal(await stock(), 0);
   await db.pool.query("UPDATE users SET role='user' WHERE id=$1", [admin.id]);
   await request('', null, 403);
 });
@@ -3924,4 +3949,102 @@ test('full reset is confirmed, audited and atomic, with a fresh start for just o
     [admin.id],
   );
   assert.ok(earned(await admin.request()).includes('author'));
+});
+
+test('admin removal, clear and reset recycle exact serials while both kinds of sales burn them', async (t) => {
+  const confirm = 'serials@example.org',
+    ip = '192.0.2.145';
+  const { id, accessToken, request } = await playerForProgress(confirm, ip);
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [id]);
+  const call = (route, body = null, status = 200) =>
+    api('/admin/users/' + id + '/' + route, body, status, accessToken, ip);
+  const design = { theme: 'forest', slot: 'background', rarity: 'legendary' };
+  const stock = async () =>
+    (await api('/progress/shop', null, 200)).editions.find(
+      (e) => e.theme === design.theme && e.slot === design.slot,
+    ).remaining;
+  const serials = (items) =>
+    items
+      .filter((i) => i.theme === design.theme && i.slot === design.slot && i.serial)
+      .map((i) => i.serial)
+      .sort((a, b) => a - b);
+  // Five new numbers left, including no inferred returns for previous gaps.
+  await db.pool.query("DELETE FROM legendary_returns WHERE theme='forest' AND slot='background'");
+  await db.pool.query(
+    "UPDATE legendary_editions SET issued=45 WHERE theme='forest' AND slot='background'",
+  );
+  let view = await call('inventory');
+  const grant = async (slot = design.slot) => {
+    view = await call('inventory/grant', { ...design, slot, revision: view.revision });
+  };
+  await grant();
+  await grant();
+  await grant();
+  assert.deepEqual(serials(view.items), [46, 47, 48]);
+  const middle = view.items.find((i) => i.serial === 47);
+  view = await call('inventory/remove', { revision: view.revision, id: middle.id });
+  assert.equal(await stock(), 3);
+  await grant();
+  assert.deepEqual(serials(view.items), [46, 47, 48]);
+  assert.ok(!view.items.some((i) => i.id === middle.id));
+  assert.equal(await stock(), 2);
+  const keepId = view.items.find((i) => i.serial === 48).id;
+  const first = await request('/inventory');
+  const sold = await request('/inventory/sell-stack', { quote: first.duplicateSale.quote, keepId });
+  assert.equal(sold.sold, 2);
+  assert.equal(await stock(), 2);
+  view = await call('inventory');
+  await grant();
+  assert.deepEqual(serials(view.items), [48, 49]);
+  const second = await request('/inventory');
+  const sale = await request('/inventory/sell-duplicates', {
+    quote: second.duplicateSale.quote,
+    keep: [keepId],
+  });
+  assert.equal(sale.sold, 1);
+  assert.equal(sale.balance, 3);
+  assert.equal(await stock(), 1);
+  view = await call('inventory');
+  await grant();
+  assert.deepEqual(serials(view.items), [48, 50]);
+  assert.equal(await stock(), 0);
+  assert.equal(view.legendaryReturns, 2);
+  const clear = { revision: view.revision };
+  const { adminInventory } = require('../dist/admin-inventory');
+  await assert.rejects(
+    db.tx(async (c) => {
+      await adminInventory(c, id, id, { action: 'clear', data: clear });
+      throw Error('abort clear');
+    }),
+    /abort clear/,
+  );
+  assert.equal(await stock(), 0);
+  view = await call('inventory/clear', clear);
+  await call('inventory/clear', clear, 409);
+  assert.equal(await stock(), 2);
+  await grant();
+  await grant();
+  await grant('frame');
+  const frame = view.items.find((i) => i.slot === 'frame').serial;
+  assert.deepEqual(serials(view.items), [48, 50]);
+  const { revision, legendaryReturns } = await call('reset');
+  assert.equal(legendaryReturns, 3);
+  await call('reset', { revision, confirm });
+  await call('reset', { revision, confirm }, 409);
+  assert.equal(await stock(), 2);
+  assert.equal((await request()).wallet.balance, 0);
+  // A five-pack can consume each free serial once, then falls back to epic.
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+    SELECT $1,'cinema','recycled'||i,0 FROM generate_series(1,15)i`,
+    [id],
+  );
+  t.mock.method(require('node:crypto'), 'randomInt', (max) => (max === 4 ? 3 : 99));
+  const order = { price: 75, opened: 0, count: 5, order: randomUUID() };
+  const pack = await request('/shop/open', order);
+  assert.deepEqual(serials(pack.items), [48, 50]);
+  assert.ok(pack.items.some((i) => i.slot === 'frame' && i.serial === frame));
+  assert.equal(pack.items.filter((i) => i.slot === 'background' && i.rarity === 'epic').length, 3);
+  assert.deepEqual(await request('/shop/open', order), pack);
+  assert.equal(await stock(), 0);
 });

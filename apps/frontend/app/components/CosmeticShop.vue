@@ -141,7 +141,18 @@ watch(
   },
 )
 
+// An admin may have returned a number since this page was opened.
+function refreshStock() {
+  const current = revision
+  void api<ShopCatalog>('/progress/shop')
+    .then((data) => {
+      if (current === revision) catalog.value = data
+    })
+    .catch(() => {})
+}
+
 function inspect() {
+  if (catalog.value) refreshStock()
   active.value = 'forest'
   received.value = []
   error.value = ''
@@ -203,11 +214,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
       revealing.value = drops.value.length === 3 * count && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       order.value = undefined
       dialog.value?.scrollTo(0, 0)
-      void api<ShopCatalog>('/progress/shop')
-        .then((data) => {
-          if (current === revision) catalog.value = data
-        })
-        .catch(() => {})
+      refreshStock()
     } else {
       const result = await api<Inventory>('/progress/inventory/equip', {
         id: item.id,
@@ -352,7 +359,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
               <p>Каждая лишняя копия стоит 1 кристалл. Для продажи одного дизайна нажми «•••» на карточке.</p>
               <p v-if="filter !== 'all' || rarity !== 'all'">Продажа действует на весь инвентарь.</p>
               <p v-if="keptSerials.length" class="serials">
-                Сохраним {{ keptSerials.join(', ') }}.
+                Сохраним {{ keptSerials.join(', ') }}. Номера проданных дубликатов сгорят навсегда.
               </p>
             </div>
             <button class="btn secondary" :disabled="busy || !!loadError" @click="change('sell')">
@@ -489,9 +496,10 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           <div class="stock">
             <b>Легендарные вещи · {{ themes[active].title }}</b>
             <div class="flex flex-wrap gap-x-4 gap-y-1">
-              <span v-for="edition in stock" :key="edition.slot"
-                >{{ slots[edition.slot] }} · {{ edition.remaining }} из {{ edition.capacity }}</span
-              >
+              <span v-for="edition in stock" :key="edition.slot">
+                {{ slots[edition.slot] }} · {{ edition.remaining }} из {{ edition.capacity }}
+                <template v-if="edition.returned"> (включая возвращённые — {{ edition.returned }})</template>
+              </span>
             </div>
             <p>Если тираж закончился, шанс 1% переходит к эпической вещи. Возможны повторы.</p>
           </div>
