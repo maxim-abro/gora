@@ -59,8 +59,6 @@ export const slotKeys = Object.keys(slots) as CosmeticSlot[]
 export const tier = (style: CosmeticStyle) => tiers.indexOf(style.rarity)
 export const itemName = (style: CosmeticStyle) => themes[style.theme].names[tier(style)]
 export const tint = (style: CosmeticStyle) => themes[style.theme].colors[tier(style)]
-export const designColor = (style: CosmeticStyle) =>
-  style.theme === 'racing' ? tint(style) : rarities[style.rarity].color
 export const frameShape = (style: CosmeticStyle) => themes[style.theme].frames[tier(style)]
 export const artPath = (style: CosmeticStyle, kind: 'frame' | 'scene') =>
   `/cosmetics/${style.theme}-${style.rarity}-${kind}.png`

@@ -138,7 +138,6 @@ export type CosmeticItem = CosmeticDesign & {
 }
 export type ShopCatalog = {
   pack?: 'mixed'
-  racing?: boolean
   bulkSize?: 5
   price: number
   chances: Record<Rarity, number>
@@ -149,8 +148,6 @@ export type OpenPack = {
   price: number
   opened: number
   count?: 1 | 5
-  // Omit for mixed packs. The original three themes are accepted on retries only.
-  theme?: 'racing' | 'frost' | 'neon' | 'sun'
 }
 export type SellDuplicates = { quote: string; keep: string[] }
 export type SellStack = { quote: string; keepId: string }

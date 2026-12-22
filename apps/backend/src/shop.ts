@@ -31,7 +31,7 @@ export async function catalog(db: Pool): Promise<ShopCatalog> {
      FROM legendary_editions e LEFT JOIN legendary_returns r USING(theme,slot)
      GROUP BY e.theme,e.slot ORDER BY theme,slot`,
   );
-  return { pack: 'mixed', racing: true, bulkSize: 5, price, chances, editions: rows };
+  return { pack: 'mixed', bulkSize: 5, price, chances, editions: rows };
 }
 
 export function rarityFor(roll: number): Rarity {
@@ -71,7 +71,9 @@ export async function issueSerial(client: PoolClient, theme: PackTheme, slot: Co
   return rows[0]?.issued ?? null;
 }
 
-type Action = OpenPack | SellDuplicates | SellStack | { id: string; equipped: boolean };
+// A retired theme can only identify a receipt for a retry.
+export type PackRequest = OpenPack & { theme?: 'frost' | 'neon' | 'sun' | 'racing' };
+type Action = PackRequest | SellDuplicates | SellStack | { id: string; equipped: boolean };
 
 const design = (item: CosmeticItem) => `${item.theme}:${item.slot}:${item.rarity}`;
 
@@ -159,7 +161,7 @@ export async function readItems(c: PoolClient, user: string, orders?: string[]) 
 async function openPacks(
   c: PoolClient,
   user: string,
-  action: OpenPack,
+  action: PackRequest,
   balance: number,
   opened: number,
 ) {
@@ -188,7 +190,7 @@ async function openPacks(
     return { orders, charged: 0 };
   }
   const total = price * count;
-  if ((pack !== 'mixed' && pack !== 'racing') || action.price !== total || action.opened !== opened)
+  if (action.theme !== undefined || action.price !== total || action.opened !== opened)
     throw new ConflictException('ORDER_CHANGED');
   if (balance < total) throw new ConflictException('INSUFFICIENT_CRYSTALS');
 
@@ -203,7 +205,7 @@ async function openPacks(
     slots.map((slot) => ({
       id,
       slot,
-      theme: pack === 'racing' ? pack : themes[randomInt(themes.length)],
+      theme: themes[randomInt(themes.length)],
       roll: randomInt(100),
     })),
   );

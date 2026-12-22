@@ -13,17 +13,17 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import type { OpenPack, SellDuplicates, SellStack } from '@gora/shared';
+import type { SellDuplicates, SellStack } from '@gora/shared';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
-import { catalog, chances, inventory, slots, themes } from './shop';
+import { catalog, chances, inventory, slots, themes, type PackRequest } from './shop';
 
-class OpenDto implements OpenPack {
-  // Old clients may still retry an order placed before the switch to mixed packs.
+class OpenDto implements PackRequest {
+  // Retired single-series packs are accepted only for retries of paid orders.
   @ValidateIf((_, value) => value !== undefined)
   @IsIn(['frost', 'neon', 'sun', 'racing'])
-  theme?: OpenPack['theme'];
+  theme?: PackRequest['theme'];
   @ValidateIf((_, value) => value !== undefined)
   @IsIn([1, 5])
   count?: 1 | 5;

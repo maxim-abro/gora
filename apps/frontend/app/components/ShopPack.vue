@@ -1,24 +1,19 @@
 <script setup lang="ts">
 import { collections } from '~/cosmetics'
 
-defineProps<{ opening?: boolean; racing?: boolean }>()
+defineProps<{ opening?: boolean }>()
 </script>
 
 <template>
-  <div aria-hidden="true" class="pack" :class="{ opening, racing }">
+  <div aria-hidden="true" class="pack" :class="{ opening }">
     <div class="seal"></div>
     <div class="foil">
-      <template v-if="racing">
-        <ShopScene still class="track" :art="{ theme: 'racing', rarity: 'common' }" />
-        <ShopScene still class="finish" :art="{ theme: 'racing', rarity: 'legendary' }" />
-      </template>
-      <div v-else class="worlds">
+      <div class="worlds">
         <ShopScene v-for="theme in collections" :key="theme" still class="strip" :art="{ theme, rarity: 'legendary' }" />
       </div>
       <div class="pack-brand">
         <img src="/gora.svg" alt="" />
-        <strong v-if="racing">ГРАН-ПРИ</strong>
-        <svg v-else viewBox="0 0 56 24" fill="currentColor">
+        <svg viewBox="0 0 56 24" fill="currentColor">
           <path d="M28 0 31 9 40 12 31 15 28 24 25 15 16 12 25 9Z M6 6 8 10 12 12 8 14 6 18 4 14 0 12 4 10Z M50 6 52 10 56 12 52 14 50 18 48 14 44 12 48 10Z" />
         </svg>
       </div>
@@ -37,33 +32,6 @@ defineProps<{ opening?: boolean; racing?: boolean }>()
   grid-template-columns: minmax(0, 1fr);
   filter: drop-shadow(0 1.4rem 1rem #0008);
   --metal: linear-gradient(112deg, #5ef798, #bffedf 13%, #35a866 25%, #eefff5 47%, #6df185 58%, #145750 80%, #a1ffb6);
-}
-.pack.racing {
-  --metal: linear-gradient(112deg, #27e5ff, #d6ffff 14%, #0879ce 30%, #fff 47%, #5cf8ff 60%, #09296c 84%, #aeffff);
-  container-type: inline-size;
-}
-.track, .finish { position: absolute; inset: 0 0 55%; }
-.finish { inset: 47% 0 0; }
-.racing .pack-brand {
-  inset: 32% -3% 37%;
-  transform: skewY(-12deg);
-  background: linear-gradient(120deg, #051226, #174882 48%, #071538 82%);
-  border-color: #75edff;
-}
-.racing .pack-brand::after {
-  content: '';
-  position: absolute;
-  inset: 100% 0 auto;
-  height: 10cqw;
-  background: repeating-conic-gradient(#fff 0 25%, #0c1625 0 50%) 0 0 / 10cqw 10cqw;
-}
-.racing .pack-brand strong {
-  font-size: 10cqw;
-  letter-spacing: 0.12em;
-  line-height: 1;
-  font-weight: 900;
-  font-style: italic;
-  color: #78f6ff;
 }
 .seal {
   background: repeating-linear-gradient(90deg, #03192c88 0 1px, transparent 2px 4px), var(--metal);

@@ -1998,7 +1998,7 @@ test('shop rejects invalid orders and insufficient funds without granting items'
   const catalog = await api('/progress/shop', null, 200);
   assert.equal(catalog.pack, 'mixed');
   assert.equal(catalog.editions.length, 15);
-  assert.equal(catalog.racing, true);
+  assert.ok(!('racing' in catalog));
   assert.equal((await db.pool.query('SELECT * FROM legendary_editions_before_030')).rowCount, 12);
   const added = catalog.editions.filter((e) => e.theme === 'racing');
   assert.deepEqual(added.map((e) => e.slot), ['background', 'frame', 'nickname']);
@@ -4073,7 +4073,42 @@ test('admin removal, clear and reset recycle exact serials while both kinds of s
   assert.ok(!/owner|nickname":|publicId|copies/.test(JSON.stringify(await api('/progress/shop', null, 200))));
 });
 
-test('Grand Prix packs only draw racing items and award discovery and series XP once', async (t) => {
+test('retired Grand Prix packs reject new orders and preserve paid single and five-pack retries', async () => {
+  const { id, request } = await playerForProgress('grid-replay@example.org', '192.0.2.148');
+  await db.pool.query(
+    `INSERT INTO activity_results(user_id,activity,item,best)
+     SELECT $1,'cinema','race'||i,0 FROM generate_series(1,36)i`,
+    [id],
+  );
+  for (const count of [1, 5]) {
+    const before = await request('/inventory');
+    const order = { order: randomUUID(), price: 15 * count, theme: 'racing', count, opened: before.opened };
+    const rejected = await request('/shop/open', order, 409);
+    assert.equal(rejected.message, 'ORDER_CHANGED');
+    assert.deepEqual(await request('/inventory'), before);
+
+    const orders = Array.from({ length: count }, (_, i) => (i ? randomUUID() : order.order));
+    await db.pool.query(
+      `INSERT INTO crystal_purchases(user_id,product,item,cost)
+       SELECT $1,$2,key,15 FROM unnest($3::text[]) AS key`,
+      [id, count === 5 ? 'pack:racing:5:' + order.order : 'pack:racing', orders],
+    );
+    await db.pool.query(
+      `INSERT INTO cosmetic_items(owner_id,buyer_id,order_id,theme,slot,rarity)
+       SELECT $1,$1,key,'racing',slot,'rare' FROM unnest($2::uuid[]) AS key
+       CROSS JOIN unnest(ARRAY['frame','background','nickname']) AS slot`,
+      [id, orders],
+    );
+    const paid = await request('/inventory');
+    const retry = await request('/shop/open', order);
+    assert.equal(retry.received.length, 3 * count);
+    assert.ok(retry.received.every(key => paid.items.some(item => item.id === key)));
+    await request('/shop/open', { ...order, theme: undefined }, 409);
+    assert.deepEqual(await request('/inventory'), paid);
+  }
+});
+
+test('mixed packs can complete Grand Prix and award discovery and series XP once', async (t) => {
   const { id, request } = await playerForProgress('grid@example.org', '192.0.2.146');
   await db.pool.query(
     `INSERT INTO activity_results(user_id,activity,item,best)
@@ -4083,15 +4118,15 @@ test('Grand Prix packs only draw racing items and award discovery and series XP 
   const before = await request();
   const rolls = [0, 55, 82, ...[0,55,82,95,99].flatMap(n => [n,n,n])];
   t.mock.method(require('node:crypto'), 'randomInt', (max) => max === 5 ? 4 : rolls.shift() ?? 0);
-  const single = { order: randomUUID(), price: 15, theme: 'racing', opened: 0 };
+  const single = { order: randomUUID(), price: 15, opened: 0 };
   const route = '/shop/open';
   const first = await request(route, single);
   assert.equal(first.balance, 90);
   assert.deepEqual(await request(route, single), first);
   assert.ok(first.items.every(i => i.theme === 'racing'));
   assert.equal((await request()).xp, before.xp + 15 + 20);
-  await request(route, { ...single, theme: undefined }, 409);
-  const batch = { order: randomUUID(), price: 75, theme: 'racing', count: 5, opened: 1 };
+  await request(route, { ...single, theme: 'racing' }, 409);
+  const batch = { order: randomUUID(), price: 75, count: 5, opened: 1 };
   const result = await request(route, batch);
   assert.equal(result.received.length, 15);
   assert.equal(result.balance, 15);
@@ -4099,7 +4134,7 @@ test('Grand Prix packs only draw racing items and award discovery and series XP 
   assert.ok(result.items.every(i => i.theme === 'racing'));
   assert.equal(result.items.filter(i => i.serial !== null).length, 3);
   assert.deepEqual(await request(route, batch), result);
-  await request(route, { ...batch, theme: undefined }, 409);
+  await request(route, { ...batch, theme: 'racing' }, 409);
   const full = await request();
   for (const [badge, bonus] of [['racing', 20], ['series-racing', 100], ['five-packs', 25]]) {
     assert.equal(full.achievements.find(a => a.id === badge && a.unlocked)?.bonus, bonus);

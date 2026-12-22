@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { CosmeticDesign } from '@gora/shared'
-import { artPath, designColor, itemName, rarities, slots, themes, tint } from '@gora/web/cosmetics'
+import { artPath, itemName, rarities, slots, themes, tint } from '@gora/web/cosmetics'
 import { site } from './session'
 
 defineProps<{ item: CosmeticDesign & { serial?: number | null }; count?: number }>()
@@ -16,7 +16,7 @@ defineProps<{ item: CosmeticDesign & { serial?: number | null }; count?: number 
       <strong>{{ itemName(item) }}<template v-if="item.serial"> №{{ item.serial }}</template></strong>
       <span v-if="count && count > 1" class="quantity">×{{ count }}</span>
       <small>{{ slots[item.slot] }} · {{ themes[item.theme].title }}</small>
-      <small :style="{color: designColor(item)}">{{ rarities[item.rarity].label }}</small>
+      <small :style="{color: rarities[item.rarity].color}">{{ rarities[item.rarity].label }}</small>
     </div>
   </div>
 </template>

@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { CosmeticItem } from '@gora/shared'
-import { designColor, tiers } from '~/cosmetics'
+import { rarities, tiers } from '~/cosmetics'
 
-const { drops } = defineProps<{ drops: CosmeticItem[]; racing?: boolean }>()
+const { drops } = defineProps<{ drops: CosmeticItem[] }>()
 // For a batch each card hints at the rarest item in that pack.
 const backs = computed(() => drops.length <= 3 ? drops : Array.from({ length: 5 }, (_, i) =>
   drops.slice(i * 3, i * 3 + 3).reduce((a, b) => tiers.indexOf(a.rarity) >= tiers.indexOf(b.rarity) ? a : b),
@@ -20,10 +20,10 @@ onBeforeUnmount(() => window.clearTimeout(timer))
     <div class="stage" :class="{ bulk: backs.length === 5 }" aria-hidden="true">
       <div class="burst"></div>
       <div v-for="(item, i) in backs" :key="item.id" class="back"
-        :style="{ '--glow': designColor(item), '--n': i - (backs.length - 1) / 2 }">
+        :style="{ '--glow': rarities[item.rarity].color, '--n': i - (backs.length - 1) / 2 }">
         <img src="/gora.svg" alt="" />
       </div>
-      <div class="pouch"><ShopPack :racing="racing" opening /></div>
+      <div class="pouch"><ShopPack opening /></div>
       <i v-for="n in 24" :key="n" :style="{ '--angle': n * 15 + 'deg', '--distance': (8 + (n % 3) * 2) + 'rem' }"></i>
     </div>
     <button class="btn secondary" @click="emit('done')">Пропустить</button>
