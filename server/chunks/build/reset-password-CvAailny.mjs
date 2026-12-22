@@ -1,7 +1,7 @@
 import { a as useSession, f as useRouter } from '../virtual/entry.mjs';
 import { F as Form_default } from './Form-TrSVS7xI.mjs';
 import { R as RequestLink_default } from './RequestLink-C3Bpd9jA.mjs';
-import { c as authPages } from '../_/site.mjs';
+import { d as authPages } from '../_/site.mjs';
 import { q as defineComponent, u as unref, g as ssrRenderComponent, y as withCtx, j as createVNode, w as mergeProps, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';

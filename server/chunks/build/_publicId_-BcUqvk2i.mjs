@@ -10,7 +10,7 @@ import { p as playerName, a as playerPath } from './players-CfRbK2_I.mjs';
 import { o as origin } from '../_/site.mjs';
 import { m as moveUnit, a as memoryTime } from './useMemory-tw395chO.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, U as createTextVNode, x as ssrInterpolate, h as renderVNode, k as resolveDynamicComponent, D as ref, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, U as createTextVNode, x as ssrInterpolate, h as renderVNode, k as resolveDynamicComponent, E as ref, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

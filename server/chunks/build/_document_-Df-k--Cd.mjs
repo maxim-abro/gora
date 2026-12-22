@@ -4,7 +4,7 @@ import { u as useFetch } from './fetch-CXqU2cdZ.mjs';
 import { s as ssrRenderList } from './render-list-DpRJaGLA.mjs';
 import { l as legalTitles } from '../_/site.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, y as withCtx, x as ssrInterpolate, U as createTextVNode, _ as toDisplayString, u as unref, V as ssrRenderAttr, Y as includeBooleanAttr, $ as ssrLooseContain, a0 as ssrLooseEqual, X as ssrRenderDynamicModel, E as computed, D as ref, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, y as withCtx, x as ssrInterpolate, U as createTextVNode, _ as toDisplayString, u as unref, V as ssrRenderAttr, Y as includeBooleanAttr, $ as ssrLooseContain, a0 as ssrLooseEqual, X as ssrRenderDynamicModel, F as computed, E as ref, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

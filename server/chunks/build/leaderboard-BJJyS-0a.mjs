@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Crown, Award, Zap, ArrowUpRight, Flag } from '@lucid
 import { p as playerName, a as playerPath } from './players-CfRbK2_I.mjs';
 import { m as moveUnit, a as memoryTime } from './useMemory-tw395chO.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, Y as includeBooleanAttr, y as withCtx, x as ssrInterpolate, U as createTextVNode, _ as toDisplayString, h as renderVNode, j as createVNode, a1 as openBlock, a2 as createBlock, N as createCommentVNode, k as resolveDynamicComponent, E as computed, W as ssrRenderClass, V as ssrRenderAttr, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, Y as includeBooleanAttr, y as withCtx, x as ssrInterpolate, U as createTextVNode, _ as toDisplayString, h as renderVNode, j as createVNode, a1 as openBlock, a2 as createBlock, N as createCommentVNode, k as resolveDynamicComponent, F as computed, W as ssrRenderClass, V as ssrRenderAttr, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

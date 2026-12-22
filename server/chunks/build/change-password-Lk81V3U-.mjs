@@ -1,6 +1,6 @@
 import { F as Form_default } from './Form-TrSVS7xI.mjs';
 import { a as useSession } from '../virtual/entry.mjs';
-import { c as authPages } from '../_/site.mjs';
+import { d as authPages } from '../_/site.mjs';
 import { q as defineComponent, g as ssrRenderComponent, y as withCtx, x as ssrInterpolate, u as unref, j as createVNode, _ as toDisplayString, w as mergeProps, R as useSSRContext } from '../_/vue.mjs';
 import './nuxt-link-C7lyHbVu.mjs';
 import '../nitro/nitro.mjs';

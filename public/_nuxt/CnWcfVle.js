@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import{At as e,Dt as t,Ft as n,Kt as r,Mt as i,Nt as a,T as o,U as s,W as c,dn as l,gn as u}from"#entry";import{t as d}from"./bDj65ST-.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=n({__name:`index`,setup(n){let h=c(`games`);return(n,c)=>(r(),e(`section`,f,[t(`div`,p,[t(`h1`,m,[a(l(o)),i(u(l(s).games),1)])]),a(d,{projects:l(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};

@@ -1,11 +1,11 @@
-import { u as useRoute, i as achievementIcon } from '../virtual/entry.mjs';
+import { u as useRoute, j as achievementIcon } from '../virtual/entry.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-C7lyHbVu.mjs';
 import { s as ssrRenderList } from './render-list-DpRJaGLA.mjs';
 import { i as isCollectionAchievement } from './StyledAvatar-CISLaGJ1.mjs';
 import { Zap, ChevronDown, Check, LockKeyhole, ArrowUpRight } from '@lucide/vue';
 import { a as projects, b as projectPath } from '../_/site.mjs';
-import { q as defineComponent, T as watch, v as ssrRenderAttrs, w as mergeProps, u as unref, x as ssrInterpolate, g as ssrRenderComponent, V as ssrRenderAttr, a5 as ssrRenderStyle, E as computed, D as ref, y as withCtx, h as renderVNode, j as createVNode, k as resolveDynamicComponent, a1 as openBlock, a2 as createBlock, _ as toDisplayString, Q as Fragment, U as createTextVNode, P as nextTick, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, T as watch, v as ssrRenderAttrs, w as mergeProps, u as unref, x as ssrInterpolate, g as ssrRenderComponent, V as ssrRenderAttr, a5 as ssrRenderStyle, F as computed, E as ref, y as withCtx, h as renderVNode, j as createVNode, k as resolveDynamicComponent, a1 as openBlock, a2 as createBlock, _ as toDisplayString, Q as Fragment, U as createTextVNode, P as nextTick, R as useSSRContext } from '../_/vue.mjs';
 
 // app/components/AccountLevel.vue?vue&type=script&setup=true&lang.ts
 var AccountLevel_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({

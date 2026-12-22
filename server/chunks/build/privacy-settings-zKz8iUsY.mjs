@@ -4,7 +4,7 @@ import { s as ssrRenderList } from './render-list-DpRJaGLA.mjs';
 import { ArrowLeft, ShieldCheck, Eye, ArrowUpRight, Check, Trash2, Cookie } from '@lucide/vue';
 import { a as playerPath } from './players-CfRbK2_I.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, T as watch, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, U as createTextVNode, x as ssrInterpolate, X as ssrRenderDynamicModel, Y as includeBooleanAttr, V as ssrRenderAttr, D as ref, E as computed, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, T as watch, v as ssrRenderAttrs, w as mergeProps, y as withCtx, g as ssrRenderComponent, u as unref, j as createVNode, U as createTextVNode, x as ssrInterpolate, X as ssrRenderDynamicModel, Y as includeBooleanAttr, V as ssrRenderAttr, E as ref, F as computed, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

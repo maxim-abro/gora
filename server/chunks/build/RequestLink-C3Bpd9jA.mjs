@@ -1,6 +1,6 @@
 import { F as Form_default } from './Form-TrSVS7xI.mjs';
 import { a as useSession } from '../virtual/entry.mjs';
-import { c as authPages } from '../_/site.mjs';
+import { d as authPages } from '../_/site.mjs';
 import { q as defineComponent, g as ssrRenderComponent, y as withCtx, x as ssrInterpolate, j as createVNode, _ as toDisplayString, w as mergeProps, u as unref, R as useSSRContext } from '../_/vue.mjs';
 
 // app/components/auth/RequestLink.vue?vue&type=script&setup=true&lang.ts

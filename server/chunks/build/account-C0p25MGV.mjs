@@ -1,5 +1,5 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-C7lyHbVu.mjs';
-import { d as useRuntimeConfig, b as useLegal, a as useSession, A as ApiError, h as errorText } from '../virtual/entry.mjs';
+import { d as useRuntimeConfig, b as useLegal, a as useSession, A as ApiError, i as errorText } from '../virtual/entry.mjs';
 import { N as Nickname_default, P as Panel_default } from './Nickname-LsEnFZjf.mjs';
 import { S as ShopScene_default } from './ShopScene-BIZW7qJg.mjs';
 import { S as StyledAvatar_default, n as nickAttrs, d as downloadAvatar, P as PlayerAvatar_default } from './StyledAvatar-CISLaGJ1.mjs';
@@ -9,8 +9,8 @@ import { C as CrystalIcon_default } from './CrystalIcon-o8cW9N1o.mjs';
 import { Download, BadgeCheck, Pencil, ShieldCheck, UserRound, KeyRound, Shuffle, X, Check, ArrowRight } from '@lucide/vue';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { a as playerPath } from './players-CfRbK2_I.mjs';
-import { c as authPages } from '../_/site.mjs';
-import { q as defineComponent, T as watch, g as ssrRenderComponent, y as withCtx, u as unref, W as ssrRenderClass, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, V as ssrRenderAttr, J as isRef, Y as includeBooleanAttr, j as createVNode, U as createTextVNode, a1 as openBlock, a2 as createBlock, Q as Fragment, N as createCommentVNode, _ as toDisplayString, a3 as withKeys, a4 as withModifiers, E as computed, D as ref, P as nextTick, a0 as ssrLooseEqual, R as useSSRContext } from '../_/vue.mjs';
+import { d as authPages } from '../_/site.mjs';
+import { q as defineComponent, T as watch, g as ssrRenderComponent, y as withCtx, u as unref, W as ssrRenderClass, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, V as ssrRenderAttr, J as isRef, Y as includeBooleanAttr, j as createVNode, U as createTextVNode, a1 as openBlock, a2 as createBlock, Q as Fragment, N as createCommentVNode, _ as toDisplayString, a3 as withKeys, a4 as withModifiers, F as computed, E as ref, P as nextTick, a0 as ssrLooseEqual, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

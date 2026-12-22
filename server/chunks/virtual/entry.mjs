@@ -3,11 +3,11 @@ import { c as createHooks, b as baseURL } from '../routes/renderer.mjs';
 import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
 import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
-import { a as projects, b as projectPath, o as origin, p as publicPaths, l as legalTitles, c as authPages, e as eras, m as museumPath } from '../_/site.mjs';
+import { a as projects, b as projectPath, o as origin, c as catalogProjects, p as publicPaths, s as sections, l as legalTitles, d as authPages, e as eras, m as museumPath } from '../_/site.mjs';
 import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Gauge, Zap, FlaskConical, Target, Hand, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Flag, Leaf, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
-import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as cloneVNode, H as createElementBlock, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
+import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as createElementBlock, D as h, E as ref, F as computed, G as shallowRef, H as cloneVNode, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
 
 function _getAsyncLocalStorage() {
 	return globalThis.AsyncLocalStorage || globalThis.process?.getBuiltinModule?.("node:async_hooks")?.AsyncLocalStorage;
@@ -129,7 +129,7 @@ function adminLink(origin, next, review, player) {
 
 const details = {
   "hero-rgb": {
-    title: "\u0423\u0433\u0430\u0434\u0430\u0439 \u0446\u0432\u0435\u0442 \u2014 \u0438\u0433\u0440\u0430 \u043D\u0430 \u043F\u0430\u043C\u044F\u0442\u044C \u0441 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430\u043C\u0438 \u0438 \u043F\u0430\u043B\u0438\u0442\u0440\u043E\u0439 RGB",
+    title: "\u0423\u0433\u0430\u0434\u0430\u0439 \u0446\u0432\u0435\u0442 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0430 \u2014 \u0438\u0433\u0440\u0430 \u0441 \u043F\u0430\u043B\u0438\u0442\u0440\u043E\u0439 RGB",
     description: "\u0412\u044B\u0431\u0435\u0440\u0438 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044E \u0438 \u0432\u0441\u043F\u043E\u043C\u043D\u0438, \u043A\u0430\u043A\u043E\u0433\u043E \u0446\u0432\u0435\u0442\u0430 \u0434\u0435\u0442\u0430\u043B\u044C \u043D\u0430 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u0436\u0435. \u0421\u043C\u0435\u0448\u0430\u0439 \u043A\u0440\u0430\u0441\u043D\u044B\u0439, \u0437\u0435\u043B\u0451\u043D\u044B\u0439 \u0438 \u0441\u0438\u043D\u0438\u0439, \u0430 \u043F\u043E\u0442\u043E\u043C \u0441\u0440\u0430\u0432\u043D\u0438 \u0441\u0432\u043E\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0441 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u043E\u043C.",
     how: "\u0412\u044B\u0431\u0435\u0440\u0438 \xAB\u0412\u0441\u0435\xBB \u0438\u043B\u0438 \u043E\u0434\u043D\u0443 \u0438\u0437 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u0445 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0439. \u041D\u0430\u0441\u0442\u0440\u043E\u0439 \u0442\u0440\u0438 \u043A\u0430\u043D\u0430\u043B\u0430 RGB \u0438 \u0437\u0430\u0444\u0438\u043A\u0441\u0438\u0440\u0443\u0439 \u043E\u0442\u0432\u0435\u0442. \u041D\u0430 \u043A\u0430\u0436\u0434\u043E\u0433\u043E \u0433\u0435\u0440\u043E\u044F \u0434\u0430\u0451\u0442\u0441\u044F \u043E\u0434\u043D\u0430 \u043F\u043E\u043F\u044B\u0442\u043A\u0430. \u041F\u043E\u0441\u043B\u0435 \u043E\u0442\u0432\u0435\u0442\u0430 \u043F\u0435\u0440\u0435\u043A\u043B\u044E\u0447\u0430\u0439 \u0446\u0432\u0435\u0442\u0430 \u043D\u0430 \u043F\u043E\u0440\u0442\u0440\u0435\u0442\u0435, \u0447\u0442\u043E\u0431\u044B \u0437\u0430\u043C\u0435\u0442\u0438\u0442\u044C \u0440\u0430\u0437\u043D\u0438\u0446\u0443.",
     art: "color"
@@ -183,7 +183,7 @@ const pages = {
   "/games": { title: "\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u043C\u0438\u043D\u0438-\u0438\u0433\u0440\u044B \u043E\u043D\u043B\u0430\u0439\u043D \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435", description: "\u041F\u0440\u043E\u0432\u0435\u0434\u0438 \u043A\u0438\u043D\u043E\u0434\u0443\u044D\u043B\u044C, \u0442\u0440\u0435\u043D\u0438\u0440\u0443\u0439 \u0440\u0435\u0430\u043A\u0446\u0438\u044E \u0438 \u043F\u0430\u043C\u044F\u0442\u044C, \u043F\u043E\u0434\u0431\u0438\u0440\u0430\u0439 \u043E\u0442\u0442\u0435\u043D\u043A\u0438 RGB. \u041A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u0438\u0433\u0440\u044B GORA Labs \u0434\u043B\u044F \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430 \u0438 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0430 \u0431\u0435\u0437 \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u044F.", art: "memory" },
   "/tests": { title: "\u041E\u043D\u043B\u0430\u0439\u043D-\u0442\u0435\u0441\u0442\u044B \u043F\u0440\u043E \u043A\u0438\u043D\u043E \u0438 \u0438\u0433\u0440\u044B", description: "\u0423\u0433\u0430\u0434\u0430\u0439 \u0444\u0438\u043B\u044C\u043C \u043F\u043E \u043D\u0435\u043E\u0431\u044B\u0447\u043D\u043E\u043C\u0443 \u043F\u0435\u0440\u0435\u0441\u043A\u0430\u0437\u0443 \u0438\u043B\u0438 \u0443\u0437\u043D\u0430\u0439, \u043A\u0442\u043E \u0442\u044B \u0432 \u0440\u0435\u0439\u0434\u0435 World of Warcraft. \u041F\u0440\u043E\u0439\u0434\u0438 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u0442\u0435\u0441\u0442\u044B \u0438 \u0441\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0438 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442.", art: "cinema" },
   "/museum": { title: "\u041C\u0443\u0437\u0435\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430 \u2014 \u043C\u043E\u0434\u0435\u043C\u044B, ICQ \u0438 \u0433\u043E\u0441\u0442\u0435\u0432\u044B\u0435 \u043A\u043D\u0438\u0433\u0438 2000-\u0445", description: "\u041E\u0442\u043A\u0440\u043E\u0439 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u0443\u044E \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0420\u0443\u043D\u0435\u0442\u0430 \u0441 1990 \u043F\u043E 2000 \u0433\u043E\u0434. \u0412\u0441\u043F\u043E\u043C\u043D\u0438 \u043C\u043E\u0434\u0435\u043C, \u0410\u0441\u044C\u043A\u0443 \u0438 \u0433\u043E\u0441\u0442\u0435\u0432\u044B\u0435 \u043A\u043D\u0438\u0433\u0438 \u0438\u043B\u0438 \u0437\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \u0441\u043E\u0441\u0435\u0434\u043D\u0438\u0435 \u0437\u0430\u043B\u044B \u043C\u0443\u0437\u0435\u044F.", art: "museum" },
-  "/museum/history": { title: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0420\u0443\u043D\u0435\u0442\u0430 \u0441 1990 \u043F\u043E 2000 \u0433\u043E\u0434 \u2014 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u0430\u044F \u0445\u0440\u043E\u043D\u0438\u043A\u0430", description: "\u041F\u0440\u043E\u0441\u043B\u0435\u0434\u0438 \u043F\u0443\u0442\u044C \u043E\u0442 \xAB\u0420\u0435\u043B\u043A\u043E\u043C\u0430\xBB \u0438 \u0434\u043E\u043C\u0435\u043D\u0430 .su \u0434\u043E \u042F\u043D\u0434\u0435\u043A\u0441\u0430 \u0438 \xAB\u041D\u0430\u0440\u043E\u0434\u0430\xBB. \u041E\u0442\u043A\u0440\u043E\u0439 \u0445\u0440\u043E\u043D\u0438\u043A\u0443 \u043F\u043E \u0433\u043E\u0434\u0430\u043C, \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u043F\u0438\u0441\u044C\u043C\u043E \u0432 \u041A\u041E\u04188-\u0420 \u0438 \u043E\u0444\u043E\u0440\u043C\u0438 \u0441\u0432\u043E\u044E \u0434\u043E\u043C\u0430\u0448\u043D\u044E\u044E \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443.", art: "museum-1990" },
+  "/museum/history": { title: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0420\u0443\u043D\u0435\u0442\u0430 \u043F\u043E \u0433\u043E\u0434\u0430\u043C, 1990\u20132000", description: "\u041F\u0440\u043E\u0441\u043B\u0435\u0434\u0438 \u043F\u0443\u0442\u044C \u043E\u0442 \xAB\u0420\u0435\u043B\u043A\u043E\u043C\u0430\xBB \u0438 \u0434\u043E\u043C\u0435\u043D\u0430 .su \u0434\u043E \u042F\u043D\u0434\u0435\u043A\u0441\u0430 \u0438 \xAB\u041D\u0430\u0440\u043E\u0434\u0430\xBB. \u041E\u0442\u043A\u0440\u043E\u0439 \u0445\u0440\u043E\u043D\u0438\u043A\u0443 \u043F\u043E \u0433\u043E\u0434\u0430\u043C, \u043F\u0440\u043E\u0447\u0438\u0442\u0430\u0439 \u043F\u0438\u0441\u044C\u043C\u043E \u0432 \u041A\u041E\u04188-\u0420 \u0438 \u043E\u0444\u043E\u0440\u043C\u0438 \u0441\u0432\u043E\u044E \u0434\u043E\u043C\u0430\u0448\u043D\u044E\u044E \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443.", art: "museum-1990" },
   "/museum/1990": { title: "\u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442 1990-\u0445 \u2014 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0438 \u0434\u043E\u0441\u0442\u0443\u043F\u0430, \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0438 \u0438 \u043F\u043E\u0447\u0442\u0430", description: "\u041D\u0430\u0431\u0435\u0440\u0438 \u043D\u043E\u043C\u0435\u0440 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u0430, \u043D\u0430\u0439\u0434\u0438 \u0441\u0430\u0439\u0442 \u0432 \u043A\u0430\u0442\u0430\u043B\u043E\u0433\u0435 \u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u043F\u043E\u0447\u0442\u043E\u0432\u044B\u0439 \u044F\u0449\u0438\u043A. \u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438, \u043A\u0430\u043A \u0432\u044B\u0445\u043E\u0434\u0438\u043B\u0438 \u0432 \u0441\u0435\u0442\u044C \u0432 1990-\u0435, \u0432 \u0438\u043D\u0442\u0435\u0440\u0430\u043A\u0442\u0438\u0432\u043D\u043E\u043C \u043C\u0443\u0437\u0435\u0435 GORA Labs.", art: "museum-1990" },
   "/museum/2010": { title: "\u0418\u043D\u0442\u0435\u0440\u043D\u0435\u0442 2010-\u0445 \u2014 \u0441\u043C\u0430\u0440\u0442\u0444\u043E\u043D\u044B, \u0444\u043E\u0442\u043E \u0438 \u0441\u043E\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0435 \u0441\u0435\u0442\u0438", description: "\u0417\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 2010-\u0445. \u0412\u0441\u043F\u043E\u043C\u043D\u0438 \u043A\u0432\u0430\u0434\u0440\u0430\u0442\u043D\u044B\u0435 \u0444\u043E\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0438, \u043C\u0443\u0437\u044B\u043A\u0443 \u043D\u0430 \u0441\u0442\u0435\u043D\u0435 \u0438 \u043F\u0435\u0440\u0432\u044B\u0435 \u0432\u043F\u0435\u0447\u0430\u0442\u043B\u0435\u043D\u0438\u044F \u043E\u0442 \u043C\u043E\u0431\u0438\u043B\u044C\u043D\u043E\u0433\u043E \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430.", art: "museum-2010" },
   "/favorites": { title: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0438\u0433\u0440\u044B \u0438 \u0442\u0435\u0441\u0442\u044B", description: "\u041E\u0442\u043A\u0440\u043E\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u044E \u043F\u0440\u043E\u0435\u043A\u0442\u043E\u0432 GORA Labs, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u0442\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u043B \u0432 \u044D\u0442\u043E\u043C \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435." }
@@ -210,7 +210,22 @@ const descriptions = {
 for (const key of Object.keys(authPages)) {
   pages["/" + key] = { title: authPages[key], description: descriptions[key] };
 }
-function metadata(path) {
+function breadcrumbs(path, project) {
+  const items = [{ name: "\u0413\u043B\u0430\u0432\u043D\u0430\u044F", item: origin + "/" }];
+  if (project && project.section !== "museum") {
+    items.push({ name: sections[project.section], item: origin + "/" + project.section });
+    items.push({ name: project.title, item: origin + path });
+  } else if (path.startsWith("/museum/")) {
+    items.push({ name: "\u041C\u0443\u0437\u0435\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430", item: origin + "/museum" });
+    const name = path === "/museum/history" ? "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0420\u0443\u043D\u0435\u0442\u0430" : path.split("/").at(-1) + "-\u0435";
+    items.push({ name, item: origin + path });
+  } else return;
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, ...item }))
+  };
+}
+function metadata(path, topic) {
   const project = projects.find((p) => p.id !== "museum" && (projectPath(p) === path || "/favorites/" + p.id === path));
   const info = project ? details[project.id] : pages[path];
   if (!info) return;
@@ -218,18 +233,30 @@ function metadata(path) {
   const title = info.title + (path === "/" ? "" : " \u2014 GORA Labs");
   const image = origin + "/art/" + (info.art || (project == null ? void 0 : project.id) || "mountain") + ".webp";
   const indexable = publicPaths.includes(path);
+  const catalog = path === "/tests" ? catalogProjects("tests", topic) : path === "/games" ? catalogProjects("games") : void 0;
   const schema = {
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "WebSite", "@id": origin + "/#site", url: origin + "/", name: "GORA Labs", inLanguage: "ru" },
       {
-        "@type": path === "/tests" || path === "/games" ? "CollectionPage" : "WebPage",
+        "@type": catalog ? "CollectionPage" : "WebPage",
         name: title,
         description: info.description,
         url,
         image,
         inLanguage: "ru",
         isPartOf: { "@id": origin + "/#site" },
+        breadcrumb: indexable ? breadcrumbs(path, project) : void 0,
+        ...catalog ? { mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: catalog.length,
+          itemListElement: catalog.map((entry, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: entry.title,
+            url: origin + projectPath(entry)
+          }))
+        } } : {},
         ...project ? { mainEntity: {
           "@type": project.section === "games" ? "VideoGame" : "Quiz",
           name: project.title,
@@ -1109,19 +1136,19 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "museum-history",
 		path: "/museum/history",
-		component: memoizeRouteComponent(() => import('../build/history-Bh2CbsK6.mjs'))
+		component: memoizeRouteComponent(() => import('../build/history-Cq6lkdNq.mjs'))
 	},
 	{
 		name: "favorites-project",
 		path: "/favorites/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-BP0zIn1t.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-B6qeoGs9.mjs'))
 	},
 	{
 		name: "games-project",
 		path: "/games/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-DIDejAht.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-_956wNXU.mjs'))
 	},
 	{
 		name: "legal-document",
@@ -1137,7 +1164,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 		name: "tests-project",
 		path: "/tests/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-O6vq_Cv0.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-DOy8nxfL.mjs'))
 	},
 	{
 		name: "museum-year",
@@ -1172,7 +1199,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "favorites",
 		path: "/favorites",
-		component: memoizeRouteComponent(() => import('../build/favorites-CoH8UFSR.mjs'))
+		component: memoizeRouteComponent(() => import('../build/favorites-CX6NCphj.mjs'))
 	},
 	{
 		name: "forgot-password",
@@ -1186,12 +1213,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "games",
 		path: "/games",
-		component: memoizeRouteComponent(() => import('../build/games-DWXw2-Sp.mjs'))
+		component: memoizeRouteComponent(() => import('../build/games-D6Ye4oUn.mjs'))
 	},
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-DPkPe9bg.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-Cx4YvVRA.mjs'))
 	},
 	{
 		name: "leaderboard",
@@ -1233,12 +1260,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-qYtj0OQ2.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-Cx7vMCRO.mjs'))
 	},
 	{
 		name: "tests",
 		path: "/tests",
-		component: memoizeRouteComponent(() => import('../build/tests-DhOzaRny.mjs'))
+		component: memoizeRouteComponent(() => import('../build/tests-Dm1c3v8v.mjs'))
 	},
 	{
 		name: "verify-email",
@@ -1252,7 +1279,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "index",
 		path: "/",
-		component: memoizeRouteComponent(() => import('../build/pages-45qlu4fW.mjs'))
+		component: memoizeRouteComponent(() => import('../build/pages-rntua9XZ.mjs'))
 	},
 	{
 		name: void 0,
@@ -2041,7 +2068,7 @@ function useSeoMeta(input, options = {}) {
 // app/composables/useSiteSeo.ts
 function useSiteSeo() {
 	const route = useRoute();
-	const page = computed(() => metadata(route.path));
+	const page = computed(() => metadata(route.path, route.query.topic));
 	useSeoMeta({
 		title: () => page.value?.title,
 		description: () => page.value?.description,
@@ -2068,7 +2095,8 @@ function useSiteSeo() {
 		}] : [], ...route.path === "/" ? [{
 			rel: "preload",
 			as: "image",
-			href: "/art/mountain.webp"
+			href: "/art/mountain.webp",
+			fetchpriority: "high"
 		}] : []],
 		script: page.value?.indexable ? [{
 			type: "application/ld+json",
@@ -2193,6 +2221,13 @@ function useSitePresence() {
 	const { ready, account } = useSession();
 	useLegal();
 }
+// ../../node_modules/nuxt/dist/app/components/server-placeholder.js
+var ServerPlaceholder = defineComponent({
+	name: "ServerPlaceholder",
+	render() {
+		return createElementBlock("div");
+	}
+});
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
 	return unref(name) ?? route?.meta.layout ?? getRouteRules({ path: route?.path ?? "/" }).appLayout ?? "default";
@@ -2200,7 +2235,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-D3ux5-ji.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-CcRMaQKI.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2482,6 +2517,7 @@ var app_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineCompon
 		useSitePresence();
 		return (_ctx, _push, _parent, _attrs) => {
 			_push(`<!--[-->`);
+			_push(ssrRenderComponent(ServerPlaceholder, null, null, _parent));
 			_push(ssrRenderComponent(nuxt_layout_default, null, {
 				default: withCtx((_, _push, _parent, _scopeId) => {
 					if (_push) _push(ssrRenderComponent(page_default, { "page-key": (route) => route.path }, null, _parent, _scopeId));
@@ -2596,5 +2632,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch as $, ApiError as A, asyncDataDefaults as B, ClientOnly as C, isUntrustedError as D, defineNuxtRouteMiddleware as E, nuxt_layout_default as F, entry as G, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, errorText as h, achievementIcon as i, useFavorites as j, encodeRoutePath as k, isAbsoluteHref as l, hashMode as m, navigateTo as n, useNuxtApp as o, parseQuery as p, isRootedPath as q, resolveRouteObject as r, sanitizeAnchorHref as s, nuxtLinkDefaults as t, useRoute as u, tryUseNuxtApp as v, vforBound as w, fetchDefaults as x, prodReporters as y, docsBase as z };
+export { $fetch as $, ApiError as A, asyncDataDefaults as B, ClientOnly as C, isUntrustedError as D, defineNuxtRouteMiddleware as E, nuxt_layout_default as F, entry as G, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, useNuxtApp as h, errorText as i, achievementIcon as j, useFavorites as k, encodeRoutePath as l, isAbsoluteHref as m, hashMode as n, navigateTo as o, parseQuery as p, isRootedPath as q, resolveRouteObject as r, sanitizeAnchorHref as s, nuxtLinkDefaults as t, useRoute as u, tryUseNuxtApp as v, vforBound as w, fetchDefaults as x, prodReporters as y, docsBase as z };
 //# sourceMappingURL=entry.mjs.map

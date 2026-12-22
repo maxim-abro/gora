@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{At as e,Nt as t,Ot as n,T as r,Tt as i,U as a,Wt as o,jt as s,ln as c,mn as l,q as u}from"#entry";import{t as d}from"./CApm7nPp.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=t({__name:`index`,setup(t){let h=u.filter(e=>e.section===`games`);return(t,u)=>(o(),n(`section`,f,[i(`div`,p,[i(`h1`,m,[s(c(r)),e(l(c(a).games),1)])]),s(d,{projects:c(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};

@@ -63,6 +63,10 @@ const projects = [
     description: "\u0424\u0438\u043B\u044C\u043C\u044B \u0438 \u043C\u0443\u043B\u044C\u0442\u0444\u0438\u043B\u044C\u043C\u044B \u0438\u0437 \u0442\u043E\u043F-250 \u041A\u0438\u043D\u043E\u043F\u043E\u0438\u0441\u043A\u0430. \u0412\u044B\u0431\u0438\u0440\u0430\u0439 \u043F\u043E \u043E\u0434\u043D\u043E\u043C\u0443 \u0438\u0437 \u043F\u0430\u0440\u044B, \u043F\u043E\u043A\u0430 \u043D\u0435 \u043E\u0441\u0442\u0430\u043D\u0435\u0442\u0441\u044F \u043F\u043E\u0431\u0435\u0434\u0438\u0442\u0435\u043B\u044C."
   }
 ];
+function catalogProjects(section, topic) {
+  const filter = topic === "games" || topic === "cinema" ? topic : void 0;
+  return projects.filter((project) => project.section === section && (project.section !== "tests" || !filter || project.topic === filter));
+}
 function isAdult(project) {
   return "adult" in project && project.adult;
 }
@@ -189,5 +193,5 @@ const publicPaths = [
   ...eras.map((era) => museumPath(era.year))
 ];
 
-export { projects as a, projectPath as b, authPages as c, projectTarget as d, eras as e, isAdult as i, legalTitles as l, museumPath as m, origin as o, publicPaths as p, sections as s };
+export { projects as a, projectPath as b, catalogProjects as c, authPages as d, eras as e, projectTarget as f, isAdult as i, legalTitles as l, museumPath as m, origin as o, publicPaths as p, sections as s };
 //# sourceMappingURL=site.mjs.map
