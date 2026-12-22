@@ -1997,12 +1997,15 @@ test('shop rejects invalid orders and insufficient funds without granting items'
   const { request } = await playerForProgress('invalid-order@example.org', '192.0.2.245');
   const catalog = await api('/progress/shop', null, 200);
   assert.equal(catalog.pack, 'mixed');
-  assert.equal(catalog.editions.length, 15);
+  assert.equal(catalog.editions.length, 21);
   assert.ok(!('racing' in catalog));
   assert.equal((await db.pool.query('SELECT * FROM legendary_editions_before_030')).rowCount, 12);
-  const added = catalog.editions.filter((e) => e.theme === 'racing');
-  assert.deepEqual(added.map((e) => e.slot), ['background', 'frame', 'nickname']);
-  assert.ok(added.every((e) => e.capacity === 50 && e.remaining === 50));
+  assert.equal((await db.pool.query('SELECT * FROM legendary_editions_before_031')).rowCount, 15);
+  for (const theme of ['racing', 'newyear', 'magic']) {
+    const added = catalog.editions.filter((e) => e.theme === theme);
+    assert.deepEqual(added.map((e) => e.slot), ['background', 'frame', 'nickname']);
+    assert.ok(added.every((e) => e.capacity === 50 && e.remaining === 50));
+  }
   assert.equal((await db.pool.query('SELECT * FROM legendary_editions_before_025')).rowCount, 9);
   assert.equal(catalog.price, 15);
   const order = { order: randomUUID(), opened: 0, price: catalog.price };
@@ -2060,7 +2063,7 @@ test('pack orders serialize purchases, protect ownership and award style XP only
   assert.equal(before.wallet.balance, 30);
   const draws = [1, 3, 2, 0, 3, 2];
   const rolls = [0, 55, 82, 98, 55, 0];
-  t.mock.method(require('node:crypto'), 'randomInt', (max) => max === 5 ? draws.shift() : rolls.shift());
+  t.mock.method(require('node:crypto'), 'randomInt', (max) => max === 7 ? draws.shift() : rolls.shift());
   const [first, retry] = await Promise.all([open(), open()]);
   assert.deepEqual(first, retry);
   assert.equal(first.items.length, 3);
@@ -3770,7 +3773,7 @@ test('opening five packs is one atomic order and a retry cannot reissue anything
     .get(require('../dist/auth.service').AuthService)
     .session('Bearer ' + accessToken);
   const { inventory } = require('../dist/shop');
-  t.mock.method(require('node:crypto'), 'randomInt', (max) => (max === 5 ? 3 : 0));
+  t.mock.method(require('node:crypto'), 'randomInt', (max) => (max === 7 ? 3 : 0));
   await assert.rejects(
     db.tx(async (c) => {
       const result = await inventory(c, session, five);
@@ -3985,7 +3988,7 @@ test('admin removal, clear and reset recycle exact serials while both kinds of s
   assert.deepEqual(serials(view.items), [46, 47, 48]);
   const editions = async () => {
     const all = await api('/admin/users/editions', null, 200, accessToken, ip);
-    assert.equal(all.length, 15);
+    assert.equal(all.length, 21);
     assert.ok(all.every((e) => e.copies.length === 50));
     assert.ok(!/email|owner_id|buyer_id|avatar_seed|digest/.test(JSON.stringify(all)));
     const copies = all.find((e) => e.theme === design.theme && e.slot === design.slot).copies;
@@ -4058,7 +4061,7 @@ test('admin removal, clear and reset recycle exact serials while both kinds of s
     SELECT $1,'cinema','recycled'||i,0 FROM generate_series(1,15)i`,
     [id],
   );
-  t.mock.method(require('node:crypto'), 'randomInt', (max) => (max === 5 ? 3 : 99));
+  t.mock.method(require('node:crypto'), 'randomInt', (max) => (max === 7 ? 3 : 99));
   const order = { price: 75, opened: 0, count: 5, order: randomUUID() };
   const pack = await request('/shop/open', order);
   assert.deepEqual(serials(pack.items), [48, 50]);
@@ -4108,45 +4111,52 @@ test('retired Grand Prix packs reject new orders and preserve paid single and fi
   }
 });
 
-test('mixed packs can complete Grand Prix and award discovery and series XP once', async (t) => {
-  const { id, request } = await playerForProgress('grid@example.org', '192.0.2.146');
-  await db.pool.query(
-    `INSERT INTO activity_results(user_id,activity,item,best)
-    SELECT $1,'cinema','race'||i,0 FROM generate_series(1,21)i`,
-    [id],
-  );
-  const before = await request();
-  const rolls = [0, 55, 82, ...[0,55,82,95,99].flatMap(n => [n,n,n])];
-  t.mock.method(require('node:crypto'), 'randomInt', (max) => max === 5 ? 4 : rolls.shift() ?? 0);
-  const single = { order: randomUUID(), price: 15, opened: 0 };
-  const route = '/shop/open';
-  const first = await request(route, single);
-  assert.equal(first.balance, 90);
-  assert.deepEqual(await request(route, single), first);
-  assert.ok(first.items.every(i => i.theme === 'racing'));
-  assert.equal((await request()).xp, before.xp + 15 + 20);
-  await request(route, { ...single, theme: 'racing' }, 409);
-  const batch = { order: randomUUID(), price: 75, count: 5, opened: 1 };
-  const result = await request(route, batch);
-  assert.equal(result.received.length, 15);
-  assert.equal(result.balance, 15);
-  assert.equal(result.collected.length, 15);
-  assert.ok(result.items.every(i => i.theme === 'racing'));
-  assert.equal(result.items.filter(i => i.serial !== null).length, 3);
-  assert.deepEqual(await request(route, batch), result);
-  await request(route, { ...batch, theme: 'racing' }, 409);
-  const full = await request();
-  for (const [badge, bonus] of [['racing', 20], ['series-racing', 100], ['five-packs', 25]]) {
-    assert.equal(full.achievements.find(a => a.id === badge && a.unlocked)?.bonus, bonus);
-    assert.equal(full.notifications.filter(n => n.id === badge).length, 1);
-  }
-  const mixed = await request(route, { order: randomUUID(), price: 15, opened: 6 });
-  assert.equal(mixed.balance, 0);
-  assert.ok(mixed.items.every(i => i.theme === 'racing'));
-  assert.equal((await request()).xp, full.xp);
-});
+for (const [theme, index, ip] of [
+  ['racing', 4, '192.0.2.146'],
+  ['newyear', 5, '192.0.2.150'],
+  ['magic', 6, '192.0.2.151'],
+]) {
+  test('mixed packs can complete ' + theme + ' and award discovery and series XP once', async (t) => {
+    const { id, request } = await playerForProgress(theme + '-packs@example.org', ip);
+    await db.pool.query(
+      `INSERT INTO activity_results(user_id,activity,item,best)
+      SELECT $1,'cinema','race'||i,0 FROM generate_series(1,21)i`,
+      [id],
+    );
+    const before = await request();
+    const rolls = [0, 55, 82, ...[0,55,82,95,99].flatMap(n => [n,n,n])];
+    t.mock.method(require('node:crypto'), 'randomInt', (max) => max === 7 ? index : rolls.shift() ?? 0);
+    const single = { order: randomUUID(), price: 15, opened: 0 };
+    const route = '/shop/open';
+    const first = await request(route, single);
+    assert.equal(first.balance, 90);
+    assert.deepEqual(await request(route, single), first);
+    assert.ok(first.items.every(i => i.theme === theme));
+    assert.equal((await request()).xp, before.xp + 15 + 20);
+    await request(route, { ...single, theme }, theme === 'racing' ? 409 : 400);
+    const batch = { order: randomUUID(), price: 75, count: 5, opened: 1 };
+    const result = await request(route, batch);
+    assert.equal(result.received.length, 15);
+    assert.equal(result.balance, 15);
+    assert.equal(result.collected.length, 15);
+    assert.ok(result.items.every(i => i.theme === theme));
+    assert.equal(result.items.filter(i => i.serial !== null).length, 3);
+    assert.deepEqual(await request(route, batch), result);
+    await request(route, { ...batch, theme }, theme === 'racing' ? 409 : 400);
+    const full = await request();
+    assert.equal(full.xp, before.xp + 15 + 20 + 25 + 25 + 75 + 40 + 50 + 100 + 100 + 25);
+    for (const [badge, bonus] of [[theme, 20], ['series-' + theme, 100], ['five-packs', 25]]) {
+      assert.equal(full.achievements.find(a => a.id === badge && a.unlocked)?.bonus, bonus);
+      assert.equal(full.notifications.filter(n => n.id === badge).length, 1);
+    }
+    const mixed = await request(route, { order: randomUUID(), price: 15, opened: 6 });
+    assert.equal(mixed.balance, 0);
+    assert.ok(mixed.items.every(i => i.theme === theme));
+    assert.equal((await request()).xp, full.xp);
+  });
+}
 
-test('bulk sale keeps every design in a full five-series inventory', async () => {
+test('bulk sale keeps every design in a full seven-series inventory', async () => {
   const { id, request } = await playerForProgress('complete-grid@example.org', '192.0.2.147');
   await db.pool.query(
     `INSERT INTO cosmetic_items(owner_id,order_id,theme,slot,rarity,serial)
@@ -4156,13 +4166,13 @@ test('bulk sale keeps every design in a full five-series inventory', async () =>
     [id],
   );
   const view = await request('/inventory');
-  assert.equal(view.collected.length, 75);
+  assert.equal(view.collected.length, 105);
   const copies = new Map(view.items.map(i => [[i.theme,i.slot,i.rarity].join(':'),i.id]));
   const sold = await request('/inventory/sell-duplicates', {
     quote: view.duplicateSale.quote,
     keep: [...copies.values()],
   });
-  assert.equal(sold.items.length, 75);
+  assert.equal(sold.items.length, 105);
   assert.equal(sold.sold, 1);
   assert.equal(sold.balance, 1);
 });
