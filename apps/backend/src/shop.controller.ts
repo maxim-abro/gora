@@ -1,7 +1,18 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsBoolean, IsIn, IsInt, IsUUID, Min } from 'class-validator';
-import type { OpenPack, PackTheme } from '@gora/shared';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsUUID,
+  Matches,
+  Min,
+} from 'class-validator';
+import type { OpenPack, PackTheme, SellDuplicates } from '@gora/shared';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
@@ -17,6 +28,16 @@ class OpenDto implements OpenPack {
 class EquipDto {
   @IsUUID('4') id!: string;
   @IsBoolean() equipped!: boolean;
+}
+
+class SellDuplicatesDto implements SellDuplicates {
+  @Matches(/^[0-9a-f]{64}$/) quote!: string;
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(45)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  keep!: string[];
 }
 
 @AccessLevel('account')
@@ -47,6 +68,13 @@ export class ShopController {
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 45 } })
   equip(@Current() session: Session, @Body() dto: EquipDto) {
+    return this.db.tx((c) => inventory(c, session, dto));
+  }
+
+  @Post('inventory/sell-duplicates')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 20 } })
+  sell(@Current() session: Session, @Body() dto: SellDuplicatesDto) {
     return this.db.tx((c) => inventory(c, session, dto));
   }
 }

@@ -44,20 +44,21 @@ export async function accountWallet(
   } = await client.query<{
     seed: string;
     outfit: Wallet['outfit'];
-    spent: number;
+    netSpent: number;
     adjustment: number;
   }>(
     `SELECT coalesce(avatar_seed, public_id::text) AS seed, (SELECT outfit FROM player_outfits WHERE owner_id=u.id) AS outfit,
        coalesce((SELECT crystal_adjustment FROM progress_changes
          WHERE user_id=u.id ORDER BY id DESC LIMIT 1),0)::float8 AS adjustment,
-       (SELECT coalesce(sum(cost),0)::float8 FROM crystal_purchases WHERE user_id=u.id) AS spent
+       (SELECT coalesce(sum(CASE WHEN product='buyback' THEN -cost ELSE cost END),0)::float8
+        FROM crystal_purchases WHERE user_id=u.id) AS "netSpent"
      FROM users u WHERE id=$1 AND verified_at IS NOT NULL AND (blocked_at IS NULL OR $2)`,
     [userId, !!order && 'adminView' in order],
   );
   if (!row) throw new NotFoundException();
   // Only gameplay earns crystals. Editing XP never changes the wallet.
   const earned = gameplayGems(summary);
-  const current = wallet(earned, earned - row.spent + row.adjustment, row.seed, row.outfit);
+  const current = wallet(earned, earned - row.netSpent + row.adjustment, row.seed, row.outfit);
   if (!order || 'adminView' in order || order.seed === row.seed) return current;
   const selected = order.seed;
   if (!current.avatarOptions.includes(selected)) throw new ConflictException('AVATAR_CHANGED');

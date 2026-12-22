@@ -37,7 +37,9 @@ export async function dashboard(c: PoolClient, days: DashboardPeriod): Promise<D
        SELECT verified_at::date AS day,count(*)::int AS registrations FROM users
        WHERE verified_at>=current_date-29 GROUP BY 1
      ), receipts AS (
-       SELECT purchased_at::date AS day,sum(cost)::float8 AS spent FROM crystal_purchases
+       SELECT purchased_at::date AS day,
+         (sum(cost) FILTER (WHERE product<>'buyback'))::float8 AS spent,
+         (sum(cost) FILTER (WHERE product='buyback'))::float8 AS sales FROM crystal_purchases
        WHERE purchased_at>=current_date-29 GROUP BY 1
      ), credits AS (
        SELECT earned_at::date AS day,sum(amount)::float8 AS earned FROM gem_earnings
@@ -49,7 +51,7 @@ export async function dashboard(c: PoolClient, days: DashboardPeriod): Promise<D
      SELECT day::text, coalesce(registrations,0) AS registrations,coalesce(spent,0) AS spent,
        CASE WHEN day>=$1::timestamptz::date THEN coalesce(active,0) END AS active,
        CASE WHEN day>=$1::timestamptz::date THEN coalesce(guests,0) END AS guests,
-       CASE WHEN day>=$1::timestamptz::date THEN coalesce(earned,0) END AS earned,
+       CASE WHEN day>=$1::timestamptz::date THEN coalesce(earned,0)+coalesce(sales,0) END AS earned,
        CASE WHEN day>=$1::timestamptz::date THEN coalesce(launches,0) END AS launches
      FROM dates LEFT JOIN visits USING(day) LEFT JOIN verified USING(day)
        LEFT JOIN receipts USING(day) LEFT JOIN credits USING(day) LEFT JOIN starts USING(day)
@@ -80,7 +82,8 @@ export async function dashboard(c: PoolClient, days: DashboardPeriod): Promise<D
     `WITH events(at,user_id,action,project,gems) AS (
        (SELECT launched_at,user_id,'launch',project,NULL::float8 FROM project_launches ORDER BY 1 DESC LIMIT 12)
        UNION ALL (SELECT verified_at,id,'registration',NULL,NULL FROM users WHERE verified_at IS NOT NULL ORDER BY 1 DESC LIMIT 12)
-       UNION ALL (SELECT purchased_at,user_id,CASE WHEN product='avatar' THEN 'avatar' ELSE 'pack' END,NULL,cost
+       UNION ALL (SELECT purchased_at,user_id,CASE product WHEN 'avatar' THEN 'avatar'
+         WHEN 'buyback' THEN 'earned' ELSE 'pack' END,NULL,cost
          FROM crystal_purchases ORDER BY 1 DESC LIMIT 12)
        UNION ALL (SELECT earned_at,user_id,'earned',NULL,amount FROM gem_earnings ORDER BY 1 DESC LIMIT 12)
        UNION ALL (SELECT created_at,user_id,'achievement',NULL,NULL FROM achievement_notifications

@@ -52,7 +52,7 @@ export function describe(event: Dashboard['recent'][number]) {
   const actions = {
     registration: 'Подтверждение регистрации',
     launch: event.project ? catalog[event.project] : 'Запуск игры',
-    earned: 'Награда за активность',
+    earned: 'Начисление гемов',
     pack: 'Покупка пака', avatar: 'Смена аватарки',
     achievement: 'Новое достижение', suggestion: 'Предложение вопроса',
   }

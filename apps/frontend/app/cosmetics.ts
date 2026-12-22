@@ -59,8 +59,9 @@ export function stackInventory(items: readonly CosmeticItem[], selected: Record<
   // The API lists newest first. Keep the worn copy actionable even after a new drop.
   return Array.from(groups, ([key, copies]) => {
     const picked = copies.find((copy) => copy.id === selected[key])
-    const item = picked ?? copies.find((copy) => copy.equipped) ?? copies[0]!
-    return { key, item, copies }
+    const worn = copies.find((copy) => copy.equipped)
+    const item = picked ?? worn ?? copies[0]!
+    return { key, item, copies, keep: worn ?? item }
   })
 }
 

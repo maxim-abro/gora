@@ -25,6 +25,7 @@ export type Stats = {
   privacyCheck?: number;
   packs: number;
   styled: boolean;
+  sold?: boolean;
   votes: number;
   published: number;
   starts: number;
@@ -116,6 +117,13 @@ export function progress(s: Stats) {
       Number(s.styled),
       1,
       25,
+    ),
+    badge(
+      'buyback',
+      'Ничего лишнего',
+      'Впервые продай дубликаты в инвентаре.',
+      'inventory',
+      Number(!!s.sold),
     ),
     badge(
       'first',

@@ -116,11 +116,14 @@ export type ShopCatalog = {
   editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number }[]
 }
 export type OpenPack = { theme: PackTheme; order: string; price: number; opened: number }
+export type SellDuplicates = { quote: string; keep: string[] }
 export type Inventory = {
   items: CosmeticItem[]
   opened: number
   balance: number
   received?: string[]
+  duplicateSale?: { quote: string; count: number }
+  sold?: number
 }
 
 export type AnalyticsProject = 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'

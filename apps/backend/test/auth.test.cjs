@@ -2068,6 +2068,88 @@ test('pack orders serialize purchases, protect ownership and award style XP only
   assert.equal((await request()).notifications.filter((n) => n.id === 'stylist').length, 1);
 });
 
+test('duplicate buyback keeps each design and equipped copy, pays once and rejects stale inventories', async () => {
+  const { id, request, accessToken } = await playerForProgress('seller@example.org', '192.0.2.128');
+  const other = await playerForProgress('other-seller@example.org', '192.0.2.129');
+  const path = '/inventory/sell-duplicates';
+  const current = () => request('/inventory');
+  const copy = async (slot = 'frame', rarity = 'common', theme = 'neon', serial = null, owner = id) => {
+    const result = await db.pool.query(
+      `INSERT INTO cosmetic_items(owner_id,order_id,theme,slot,rarity,serial)
+       VALUES ($1,gen_random_uuid(),$2,$3,$4,$5) RETURNING id`,
+      [owner, theme, slot, rarity, serial],
+    );
+    return result.rows[0].id;
+  };
+  assert.equal((await current()).duplicateSale, undefined);
+  const frame = await copy();
+  const otherFrame = await copy('frame', 'common', 'neon', null, other.id);
+  const background = await copy('background');
+  const rare = await copy('frame', 'rare');
+  const sun = await copy('frame', 'common', 'sun');
+  const numbered = await copy('nickname', 'legendary', 'frost', 49);
+  assert.equal((await current()).duplicateSale, undefined);
+  const spare = await copy();
+  await copy();
+  await copy('nickname', 'legendary', 'frost', 50);
+  const keep = [frame, background, rare, sun, numbered];
+  const stale = await current();
+  await request('/inventory/equip', { id: frame, equipped: true });
+  const before = await current();
+  assert.equal(before.duplicateSale.count, 3);
+  const sale = { quote: before.duplicateSale.quote, keep };
+  await api('/progress' + path, sale, 401);
+  await other.request(path, sale, 409);
+  await request(path, { ...sale, price: 99 }, 400);
+  await request(path, { ...sale, quote: stale.duplicateSale.quote }, 409);
+  for (const invalid of [keep.slice(1), [spare, ...keep.slice(1)], [frame, spare, rare, sun, numbered],
+    [frame, otherFrame, rare, sun, numbered]]) {
+    await request(path, { ...sale, keep: invalid }, 409);
+  }
+  const { inventory } = require('../dist/shop');
+  const { AuthService } = require('../dist/auth.service');
+  const session = await app.get(AuthService).session('Bearer ' + accessToken);
+  await assert.rejects(db.tx(async (c) => {
+    assert.equal((await inventory(c, session, sale)).sold, 3);
+    throw Error('abort sale');
+  }), /abort sale/);
+  assert.deepEqual(await current(), before);
+  const progressBefore = await request();
+  const daily = async () => (await db.tx((c) => require('../dist/dashboard').dashboard(c, 1))).daily.at(-1);
+  const firstDay = await daily();
+  const results = await Promise.all([request(path, sale), request(path, sale)]);
+  assert.deepEqual(results.map((r) => r.sold).sort(), [0, 3]);
+  for (const result of results) {
+    assert.equal(result.duplicateSale, undefined);
+    assert.equal(result.balance, before.balance + 3);
+    assert.equal(result.opened, before.opened);
+    assert.deepEqual(result.items, before.items.filter((i) => keep.includes(i.id)));
+  }
+  const after = await request();
+  assert.equal(after.wallet.balance, before.balance + 3);
+  assert.equal(after.wallet.earned, progressBefore.wallet.earned);
+  assert.deepEqual(after.wallet.outfit, progressBefore.wallet.outfit);
+  assert.equal(after.xp, progressBefore.xp + 15);
+  assert.ok(earned(after).includes('buyback'));
+  assert.equal((await other.request('/inventory')).items[0].id, otherFrame);
+  assert.equal((await daily()).spent, firstDay.spent);
+  assert.equal((await daily()).earned, firstDay.earned + 3);
+  await request('/inventory/equip', { id: spare, equipped: true }, 404);
+  await copy('background');
+  const next = await current();
+  assert.equal(next.duplicateSale.count, 1);
+  assert.equal((await request(path, sale)).sold, 0);
+  assert.deepEqual(await current(), next);
+  await copy('background');
+  await request(path, { quote: next.duplicateSale.quote, keep }, 409);
+  const fresh = await current();
+  assert.equal((await request(path, { quote: fresh.duplicateSale.quote, keep })).sold, 2);
+  const final = await request();
+  assert.equal(final.wallet.balance, before.balance + 5);
+  assert.equal(final.xp, after.xp);
+  assert.equal(final.notifications.filter((n) => n.id === 'buyback').length, 1);
+});
+
 test('rarity weights, rollback and concurrent last legendary issue', async () => {
   const { draw, rarityFor } = require('../dist/shop');
   const { chances } = await api('/progress/shop', null, 200);

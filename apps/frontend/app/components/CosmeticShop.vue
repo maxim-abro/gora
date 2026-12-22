@@ -7,9 +7,10 @@ import type {
   Outfit,
   PackTheme,
   Rarity,
+  SellDuplicates,
   ShopCatalog,
 } from '@gora/shared'
-import { Backpack, Check, ChevronRight, ShoppingBag, Sparkles, X } from '@lucide/vue'
+import { Backpack, Check, ChevronRight, Layers, ShoppingBag, Sparkles, X } from '@lucide/vue'
 import { useSession, ApiError, errorText } from '~/account'
 import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs, stackInventory, itemName } from '~/cosmetics'
 
@@ -25,6 +26,8 @@ const dialog = ref<HTMLDialogElement>()
 const loadError = ref('')
 const error = ref('')
 const busy = ref(false)
+const selling = ref(false)
+const sold = ref<number>()
 const waitSeconds = ref(0)
 let waitTimer: number | undefined
 
@@ -50,6 +53,12 @@ const nickname = computed(
 const items = computed(() => inventory.value?.items ?? [])
 const selectedCopies = ref<Record<string, string>>({})
 const stacks = computed(() => stackInventory(items.value, selectedCopies.value))
+const sale = computed(() => inventory.value?.duplicateSale)
+const keptSerials = computed(() =>
+  stacks.value
+    .filter(({ copies, keep }) => copies.length > 1 && keep.serial)
+    .map(({ keep }) => `${slots[keep.slot].toLowerCase()} «${itemName(keep)}» №${keep.serial}`),
+)
 const visible = computed(() =>
   stacks.value.filter(
     ({ item }) =>
@@ -90,6 +99,9 @@ watch([ready, owner], () => {
   if (inventory.value) dialog.value?.close()
   inventory.value = undefined
   selectedCopies.value = {}
+  selling.value = false
+  sold.value = undefined
+  error.value = ''
   busy.value = false
   order.value = undefined
   if (ready.value) void load()
@@ -134,13 +146,26 @@ function reset() {
   error.value = ''
   received.value = []
 }
-async function change(item?: CosmeticItem) {
+async function change(item?: CosmeticItem | 'sell') {
   if (busy.value || !inventory.value || !catalog.value || !owner.value || (!item && (!active.value || waitSeconds.value))) return
   const current = ++revision
   error.value = ''
+  sold.value = undefined
   busy.value = true
   try {
-    if (!item && active.value) {
+    if (item === 'sell') {
+      if (!sale.value) return
+      selling.value = true
+      const request: SellDuplicates = {
+        quote: sale.value.quote,
+        keep: stacks.value.map(({ keep }) => keep.id),
+      }
+      const result = await api<Inventory>('/progress/inventory/sell-duplicates', request)
+      if (current !== revision) return
+      inventory.value = result
+      sold.value = result.sold
+      selectedCopies.value = {}
+    } else if (!item && active.value) {
       order.value ??= {
         theme: active.value,
         price: catalog.value.price,
@@ -169,7 +194,11 @@ async function change(item?: CosmeticItem) {
     scheduleProgressRefresh()
   } catch (e) {
     if (current !== revision) return
-    if (!item && e instanceof ApiError && e.status === 429) {
+    if (e instanceof ApiError && e.code === 'INVENTORY_CHANGED') {
+      error.value = 'Инвентарь изменился. Проверь состав и сумму перед продажей.'
+      busy.value = selling.value = false
+      void load()
+    } else if (!item && e instanceof ApiError && e.status === 429) {
       // Keep the original order ID in case an earlier response was lost.
       waitForPack(e.retryAfterSeconds ?? 5)
     } else if (e instanceof ApiError && ['ORDER_CHANGED', 'INSUFFICIENT_CRYSTALS'].includes(e.code)) {
@@ -186,7 +215,7 @@ async function change(item?: CosmeticItem) {
         : errorText(e)
     }
   } finally {
-    if (current === revision) busy.value = false
+    if (current === revision) busy.value = selling.value = false
   }
 }
 </script>
@@ -283,6 +312,31 @@ async function change(item?: CosmeticItem) {
         Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">Выбрать пак →</NuxtLink>
       </p>
       <template v-else>
+        <div v-if="sale" class="sale">
+          <div>
+            <h2 class="flex items-center gap-2 font-bold">
+              <Layers :size="18" class="shrink-0 text-accent" />Всего дубликатов · {{ sale.count }}
+            </h2>
+            <p>За каждую копию получишь 1 кристалл. Останется по одной вещи каждого дизайна, включая надетые.</p>
+            <p v-if="filter !== 'all' || rarity !== 'all'">Продажа действует на весь инвентарь.</p>
+            <p v-if="keptSerials.length" class="serials">
+              Сохраним {{ keptSerials.join(', ') }}.
+            </p>
+          </div>
+          <button class="btn primary" :disabled="busy || !!loadError" @click="change('sell')">
+            {{ selling ? 'Продаём…' : 'Продать дубликаты' }}
+            <span class="payout">+{{ sale.count }} <CrystalIcon class="size-5" /></span>
+          </button>
+        </div>
+        <p v-if="sold !== undefined" class="sale-result" role="status">
+          <Check :size="18" />
+          <template v-if="sold">
+            Продано дубликатов · {{ sold }}
+            <span class="price">+{{ sold }} <CrystalIcon class="size-5" /><span class="sr-only">к балансу</span></span>
+          </template>
+          <template v-else>Эти дубликаты уже проданы.</template>
+        </p>
+        <p v-if="error" role="alert" class="issue">{{ error }}</p>
         <div class="filters">
           <div class="pills">
             <button
@@ -299,7 +353,6 @@ async function change(item?: CosmeticItem) {
             <option v-for="key in tiers" :key="key" :value="key">{{ rarities[key].label }}</option>
           </select>
         </div>
-        <p v-if="error" role="alert" class="issue">{{ error }}</p>
         <p v-if="!visible.length" class="empty">Таких предметов пока нет.</p>
         <div class="grid-items">
           <article v-for="{ key, item, copies } in visible" :key="key" class="owned">
@@ -733,6 +786,41 @@ select,
 }
 .filters {
   margin-block: 1.6rem 1rem;
+}
+.sale,
+.sale-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid #85ea502b;
+  border-radius: 1rem;
+  background: linear-gradient(110deg, #85ea500c, #131920);
+}
+.sale > div { flex: 1 1 23rem }
+.sale h2 { font-size: 1.05rem; letter-spacing: -0.02em }
+.sale p {
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+.sale p.serials { color: #ffce76 }
+.sale button { flex: 0 1 auto; font-size: 0.9rem }
+.sale button:disabled { opacity: 0.65 }
+.payout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding-left: 0.68rem;
+  border-left: 1px solid #15210a44;
+}
+.sale-result { color: var(--color-accent); font-weight: 650 }
+@media (max-width: 720px) {
+  .sale { padding: 0.9rem }
+  .sale button { width: 100%; padding-inline: 0.5rem }
 }
 .grid-items {
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));

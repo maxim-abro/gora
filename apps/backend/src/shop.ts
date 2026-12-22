@@ -6,9 +6,10 @@ import type {
   OpenPack,
   PackTheme,
   Rarity,
+  SellDuplicates,
   ShopCatalog,
 } from '@gora/shared';
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { Session } from './auth.service';
 import { lockProgress, recordMilestones } from './notifications';
@@ -49,7 +50,57 @@ export async function draw(client: PoolClient, theme: PackTheme, slot: CosmeticS
   return rows.length ? { rarity, serial: rows[0].issued } : { rarity: 'epic', serial: null };
 }
 
-type Action = OpenPack | { id: string; equipped: boolean };
+type Action = OpenPack | SellDuplicates | { id: string; equipped: boolean };
+
+const design = (item: CosmeticItem) => `${item.theme}:${item.slot}:${item.rarity}`;
+
+// Bind a sale to the exact copies and outfit the owner saw, including numbered items.
+function quoteDuplicates(items: CosmeticItem[]) {
+  const count = items.length - new Set(items.map(design)).size;
+  if (!count) return;
+  const hash = createHash('sha256');
+  for (const item of items) hash.update(item.id + Number(item.equipped));
+  return { quote: hash.digest('hex'), count };
+}
+
+async function sellDuplicates(
+  c: PoolClient,
+  user: string,
+  items: CosmeticItem[],
+  sale: Inventory['duplicateSale'],
+  action: SellDuplicates,
+) {
+  if (!sale || sale.quote !== action.quote) {
+    // Retrying a completed sale must never sell copies from a later pack.
+    const previous = await c.query(
+      "SELECT 1 FROM crystal_purchases WHERE user_id=$1 AND product='buyback' AND item=$2",
+      [user, action.quote],
+    );
+    if (previous.rowCount) return items;
+    throw new ConflictException('INVENTORY_CHANGED');
+  }
+  const keep = new Set(action.keep);
+  const survivors = items.filter((item) => keep.has(item.id));
+  if (
+    survivors.length !== keep.size ||
+    survivors.length !== items.length - sale.count ||
+    new Set(survivors.map(design)).size !== survivors.length ||
+    items.some((item) => item.equipped && !keep.has(item.id))
+  )
+    throw new ConflictException('INVENTORY_CHANGED');
+
+  const removed = await c.query(
+    'DELETE FROM cosmetic_items WHERE owner_id=$1 AND NOT equipped AND NOT (id=ANY($2::uuid[]))',
+    [user, action.keep],
+  );
+  if (removed.rowCount !== sale.count) throw new ConflictException('INVENTORY_CHANGED');
+  // The shop is the buyer. Each removed copy pays exactly one crystal.
+  await c.query(
+    "INSERT INTO crystal_purchases(user_id,product,item,cost) VALUES($1,'buyback',$2,$3)",
+    [user, sale.quote, removed.rowCount],
+  );
+  return survivors;
+}
 
 export async function inventory(
   c: PoolClient,
@@ -105,7 +156,7 @@ export async function inventory(
       balance -= price;
       changed = true;
     }
-  } else if (action) {
+  } else if (action && 'id' in action) {
     const {
       rows: [item],
     } = await c.query<{ slot: CosmeticSlot; equipped: boolean }>(
@@ -134,20 +185,34 @@ export async function inventory(
       changed = true;
     }
   }
-  if (changed) {
-    await recordMilestones(c, user);
-    await c.query("SELECT pg_notify('gora_inbox_changed',$1::text)", [user]);
-  }
   const { rows } = await c.query<CosmeticItem & { received: boolean }>(
     `SELECT id,theme,slot,rarity,serial,equipped,received_at AS "receivedAt",
        (order_id=$2 AND buyer_id=$1) AS received
      FROM cosmetic_items WHERE owner_id=$1 ORDER BY received_at DESC,slot,id`,
     [user, order ?? null],
   );
+  let items = rows.map(({ received: _, ...item }) => item);
+  let duplicateSale = quoteDuplicates(items);
+  let sold: number | undefined;
+  if (action && 'quote' in action) {
+    items = await sellDuplicates(c, user, items, duplicateSale, action);
+    sold = rows.length - items.length;
+    if (sold) {
+      balance += sold;
+      duplicateSale = undefined;
+      changed = true;
+    }
+  }
+  if (changed) {
+    await recordMilestones(c, user);
+    await c.query("SELECT pg_notify('gora_inbox_changed',$1::text)", [user]);
+  }
   return {
-    items: rows.map(({ received: _, ...item }) => item),
+    items,
     balance,
     opened,
+    duplicateSale,
+    sold,
     ...(order && { received: rows.filter((row) => row.received).map((row) => row.id) }),
   };
 }
