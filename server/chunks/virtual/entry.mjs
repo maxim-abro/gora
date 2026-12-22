@@ -4,7 +4,7 @@ import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
 import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
 import { a as projects, b as projectPath, o as origin, p as publicPaths, l as legalTitles, c as authPages, e as eras, m as museumPath } from '../_/site.mjs';
-import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Gauge, Zap, FlaskConical, Target, Hand, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Flag, Leaf, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck } from '@lucide/vue';
+import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Gauge, Zap, FlaskConical, Target, Hand, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Flag, Leaf, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
 import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as h, D as ref, E as computed, F as shallowRef, G as cloneVNode, H as createElementBlock, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
@@ -177,7 +177,7 @@ const details = {
 };
 const pages = {
   "/": { title: "GORA Labs \u2014 \u043C\u0438\u043D\u0438-\u0438\u0433\u0440\u044B, \u0442\u0435\u0441\u0442\u044B \u0438 \u043C\u0443\u0437\u0435\u0439 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442\u0430", description: "\u0418\u0433\u0440\u0430\u0439 \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435 \u0431\u0435\u0437 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438. \u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0435\u0430\u043A\u0446\u0438\u044E \u043D\u0430 \u0441\u0442\u0430\u0440\u0442\u0435 \u0424\u043E\u0440\u043C\u0443\u043B\u044B-1, \u0443\u0433\u0430\u0434\u0430\u0439 \u0444\u0438\u043B\u044C\u043C \u043F\u043E \u043F\u0435\u0440\u0435\u0441\u043A\u0430\u0437\u0443 \u0438\u043B\u0438 \u0437\u0430\u0433\u043B\u044F\u043D\u0438 \u0432 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0434\u0435\u0432\u044F\u043D\u043E\u0441\u0442\u044B\u0445 \u0438 \u043D\u0443\u043B\u0435\u0432\u044B\u0445." },
-  "/shop": { title: "\u041C\u0430\u0433\u0430\u0437\u0438\u043D \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F \u043F\u0440\u043E\u0444\u0438\u043B\u044F", description: "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0439 \u0443\u043D\u0438\u0432\u0435\u0440\u0441\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0430\u043A GORA. \u0421\u043E\u0431\u0438\u0440\u0430\u0439 \u0440\u0430\u043C\u043A\u0438, \u0444\u043E\u043D\u044B \u0438 \u0446\u0432\u0435\u0442\u0430 \u043D\u0438\u043A\u0430 \u0438\u0437 \u043F\u044F\u0442\u0438 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u0439, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \xAB\u0413\u0440\u0430\u043D-\u043F\u0440\u0438\xBB." },
+  "/shop": { title: "\u041C\u0430\u0433\u0430\u0437\u0438\u043D \u043E\u0444\u043E\u0440\u043C\u043B\u0435\u043D\u0438\u044F \u043F\u0440\u043E\u0444\u0438\u043B\u044F", description: "\u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0439 \u0443\u043D\u0438\u0432\u0435\u0440\u0441\u0430\u043B\u044C\u043D\u044B\u0439 \u043F\u0430\u043A GORA. \u0421\u043E\u0431\u0438\u0440\u0430\u0439 \u0440\u0430\u043C\u043A\u0438, \u0444\u043E\u043D\u044B \u0438 \u0446\u0432\u0435\u0442\u0430 \u043D\u0438\u043A\u0430 \u0438\u0437 \u0441\u0435\u043C\u0438 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u0439, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \xAB\u0413\u0440\u0430\u043D-\u043F\u0440\u0438\xBB, \xAB\u041D\u043E\u0432\u044B\u0439 \u0433\u043E\u0434\xBB \u0438 \xAB\u0413\u0430\u0440\u0440\u0438 \u041F\u043E\u0442\u0442\u0435\u0440\xBB." },
   "/inventory": { title: "\u041C\u043E\u0439 \u0438\u043D\u0432\u0435\u043D\u0442\u0430\u0440\u044C", description: "\u041F\u0440\u0438\u043C\u0435\u0440\u044C \u0440\u0430\u043C\u043A\u0438 \u0430\u0432\u0430\u0442\u0430\u0440\u0430, \u0444\u043E\u043D\u044B \u0438 \u0446\u0432\u0435\u0442\u0430 \u043D\u0438\u043A\u043D\u0435\u0439\u043C\u0430 \u0438\u0437 \u0441\u0432\u043E\u0435\u0439 \u043A\u043E\u043B\u043B\u0435\u043A\u0446\u0438\u0438 GORA Labs." },
   "/leaderboard": { title: "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0438\u0433\u0440\u043E\u043A\u043E\u0432 \u2014 XP, \u0424\u043E\u0440\u043C\u0443\u043B\u0430-1 \u0438 \u041F\u0438\u043A\u0441\u0435\u043B\u044C\u043D\u0430\u044F \u043F\u0430\u043C\u044F\u0442\u044C", description: "\u0421\u043C\u043E\u0442\u0440\u0438, \u043A\u0442\u043E \u043D\u0430\u0431\u0440\u0430\u043B \u0431\u043E\u043B\u044C\u0448\u0435 \u0432\u0441\u0435\u0433\u043E \u043E\u043F\u044B\u0442\u0430 \u0432 \u0438\u0433\u0440\u0430\u0445 \u0438 \u0442\u0435\u0441\u0442\u0430\u0445 GORA Labs. \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0439 \u043F\u0440\u043E\u0444\u0438\u043B\u0438, \u0441\u0440\u0430\u0432\u043D\u0438\u0432\u0430\u0439 \u0443\u0440\u043E\u0432\u043D\u0438, \u0434\u043E\u0441\u0442\u0438\u0436\u0435\u043D\u0438\u044F \u0438 \u043B\u0438\u0447\u043D\u044B\u0435 \u0440\u0435\u043A\u043E\u0440\u0434\u044B." },
   "/games": { title: "\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u043C\u0438\u043D\u0438-\u0438\u0433\u0440\u044B \u043E\u043D\u043B\u0430\u0439\u043D \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435", description: "\u041F\u0440\u043E\u0432\u0435\u0434\u0438 \u043A\u0438\u043D\u043E\u0434\u0443\u044D\u043B\u044C, \u0442\u0440\u0435\u043D\u0438\u0440\u0443\u0439 \u0440\u0435\u0430\u043A\u0446\u0438\u044E \u0438 \u043F\u0430\u043C\u044F\u0442\u044C, \u043F\u043E\u0434\u0431\u0438\u0440\u0430\u0439 \u043E\u0442\u0442\u0435\u043D\u043A\u0438 RGB. \u041A\u043E\u0440\u043E\u0442\u043A\u0438\u0435 \u0438\u0433\u0440\u044B GORA Labs \u0434\u043B\u044F \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430 \u0438 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0430 \u0431\u0435\u0437 \u0441\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u044F.", art: "memory" },
@@ -1131,7 +1131,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-DwjvxVjd.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-BcUqvk2i.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1152,7 +1152,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-o5aPe5IS.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-C0p25MGV.mjs'))
 	},
 	{
 		name: "admin",
@@ -1191,12 +1191,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-CIGin7gt.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-DPkPe9bg.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-BlzOZcDC.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-BJJyS-0a.mjs'))
 	},
 	{
 		name: "login",
@@ -1233,7 +1233,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-DtDmXgWn.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-qYtj0OQ2.mjs'))
 	},
 	{
 		name: "tests",
@@ -1720,6 +1720,10 @@ var icons = {
 	"series-sun": Sun,
 	"series-forest": Trees,
 	"series-racing": Trophy,
+	newyear: Gift,
+	"series-newyear": TreePine,
+	magic: Mail,
+	"series-magic": WandSparkles,
 	"five-packs": Hand,
 	portrait: ScanEye,
 	color: Target,
@@ -2196,7 +2200,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-DhvDfxE4.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-D3ux5-ji.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
