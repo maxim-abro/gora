@@ -19,7 +19,7 @@ import { playerStats } from './player-stats';
 import { progress } from './progress';
 import { accountWallet } from './wallet';
 
-export const themes: PackTheme[] = ['frost', 'neon', 'sun', 'forest'];
+export const themes: PackTheme[] = ['frost', 'neon', 'sun', 'forest', 'racing'];
 export const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
 const price = 15;
 export const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary: 1 };
@@ -31,7 +31,7 @@ export async function catalog(db: Pool): Promise<ShopCatalog> {
      FROM legendary_editions e LEFT JOIN legendary_returns r USING(theme,slot)
      GROUP BY e.theme,e.slot ORDER BY theme,slot`,
   );
-  return { pack: 'mixed', bulkSize: 5, price, chances, editions: rows };
+  return { pack: 'mixed', racing: true, bulkSize: 5, price, chances, editions: rows };
 }
 
 export function rarityFor(roll: number): Rarity {
@@ -71,11 +71,7 @@ export async function issueSerial(client: PoolClient, theme: PackTheme, slot: Co
   return rows[0]?.issued ?? null;
 }
 
-type Action =
-  | (OpenPack & { theme?: PackTheme })
-  | SellDuplicates
-  | SellStack
-  | { id: string; equipped: boolean };
+type Action = OpenPack | SellDuplicates | SellStack | { id: string; equipped: boolean };
 
 const design = (item: CosmeticItem) => `${item.theme}:${item.slot}:${item.rarity}`;
 
@@ -163,15 +159,15 @@ export async function readItems(c: PoolClient, user: string, orders?: string[]) 
 async function openPacks(
   c: PoolClient,
   user: string,
-  action: OpenPack & { theme?: PackTheme },
+  action: OpenPack,
   balance: number,
   opened: number,
 ) {
   const order = action.order.toLowerCase();
   const count = action.count ?? 1;
   const batch = count === 5;
-  if (batch && action.theme) throw new ConflictException('ORDER_CHANGED');
-  const product = batch ? 'pack:mixed:5:' + order : 'pack:' + (action.theme ?? 'mixed');
+  const pack = action.theme ?? 'mixed';
+  const product = 'pack:' + pack + (batch ? ':5:' + order : '');
   const {
     rows: [previous],
   } = await c.query<{ product: string; cost: number; archived: boolean }>(
@@ -192,7 +188,7 @@ async function openPacks(
     return { orders, charged: 0 };
   }
   const total = price * count;
-  if (action.theme || action.price !== total || action.opened !== opened)
+  if ((pack !== 'mixed' && pack !== 'racing') || action.price !== total || action.opened !== opened)
     throw new ConflictException('ORDER_CHANGED');
   if (balance < total) throw new ConflictException('INSUFFICIENT_CRYSTALS');
 
@@ -207,7 +203,7 @@ async function openPacks(
     slots.map((slot) => ({
       id,
       slot,
-      theme: themes[randomInt(themes.length)],
+      theme: pack === 'racing' ? pack : themes[randomInt(themes.length)],
       roll: randomInt(100),
     })),
   );

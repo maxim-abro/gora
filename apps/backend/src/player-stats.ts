@@ -110,7 +110,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        (coalesce(col.forest,false)
         OR (u.reset_at IS NULL AND EXISTS(SELECT 1 FROM inventory_changes WHERE user_id=u.id AND removed_forest))) AS forest,
        EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND NOT archived AND product='buyback') AS sold,
-       EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND NOT archived AND product LIKE 'pack:mixed:5:%') AS "fivePacks",
+       EXISTS(SELECT 1 FROM crystal_purchases WHERE user_id=u.id AND NOT archived AND product LIKE 'pack:%:5:%') AS "fivePacks",
        (SELECT count(*)::int FROM crystal_purchases
         WHERE user_id=u.id AND NOT archived AND product LIKE 'pack:%') AS packs,
        coalesce(edit.id,0)::text AS revision, edit.granted, edit.revoked,

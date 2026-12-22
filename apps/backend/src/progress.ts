@@ -148,6 +148,15 @@ export function progress(s: Stats) {
       1,
       20,
     ),
+    badge(
+      'racing',
+      'На стартовой решётке',
+      'Получи первую вещь из серии «Гран-при».',
+      'shop',
+      Number(!!collection?.byTheme.racing),
+      1,
+      20,
+    ),
     badge('shelf', 'Первая полка', 'Собери 10 разных вещей.', 'inventory', designs, 10, 25),
     badge('cabinet', 'Пора покупать шкаф', 'Собери 20 разных вещей.', 'inventory', designs, 20, 50),
     badge('museum', 'Личный музей', 'Собери 30 разных вещей.', 'inventory', designs, 30, 75),
@@ -172,7 +181,7 @@ export function progress(s: Stats) {
     badge(
       'worlds',
       'Четыре мира',
-      'Собери хотя бы по одной вещи из каждой из четырёх серий.',
+      'Собери хотя бы по одной вещи из любых четырёх серий.',
       'inventory',
       collection?.themes ?? 0,
       4,
@@ -210,6 +219,7 @@ export function progress(s: Stats) {
       ['neon', 'Город огней', 'Неон-сити'],
       ['sun', 'Искатель реликвий', 'Затерянный храм'],
       ['forest', 'Дух леса', 'Зачарованный лес'],
+      ['racing', 'Чемпион мира', 'Гран-при'],
     ].map(([theme, title, name]) =>
       badge(
         'series-' + theme,

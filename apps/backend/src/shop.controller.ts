@@ -17,13 +17,13 @@ import type { OpenPack, SellDuplicates, SellStack } from '@gora/shared';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
-import { catalog, inventory } from './shop';
+import { catalog, chances, inventory, slots, themes } from './shop';
 
 class OpenDto implements OpenPack {
   // Old clients may still retry an order placed before the switch to mixed packs.
   @ValidateIf((_, value) => value !== undefined)
-  @IsIn(['frost', 'neon', 'sun'])
-  theme?: 'frost' | 'neon' | 'sun';
+  @IsIn(['frost', 'neon', 'sun', 'racing'])
+  theme?: OpenPack['theme'];
   @ValidateIf((_, value) => value !== undefined)
   @IsIn([1, 5])
   count?: 1 | 5;
@@ -41,7 +41,7 @@ class SellDuplicatesDto implements SellDuplicates {
   @Matches(/^[0-9a-f]{64}$/) quote!: string;
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(60)
+  @ArrayMaxSize(themes.length * slots.length * Object.keys(chances).length)
   @ArrayUnique()
   @IsUUID('4', { each: true })
   keep!: string[];
