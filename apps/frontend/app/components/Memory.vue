@@ -3,7 +3,7 @@ import { LoaderCircle, Shuffle } from '@lucide/vue'
 import { useMemory, memoryTime } from '~/composables/useMemory'
 
 const { reward, board, loading, unavailable, pending, queued, matched, elapsed, moves, practice, notice,
-  retry, won, cards, visible, reveal, restart, refresh, pairs, projects } = useMemory()
+  retry, won, cards, visible, reveal, restart, refresh, pairs, projects, announcement } = useMemory()
 </script>
 
 <template>
@@ -14,14 +14,16 @@ const { reward, board, loading, unavailable, pending, queued, matched, elapsed, 
         <div><span>Ходы</span><b>{{ moves }}</b></div>
         <div><span>Время</span><b role="timer">{{ memoryTime(elapsed, won) }}</b></div>
       </div>
+      <span class="sr-only" role="status" aria-atomic="true">{{ announcement }}</span>
       <div class="grid grid-cols-4 gap-2">
         <button
           v-for="(face, i) in cards" :key="i"
           class="tile aspect-square overflow-hidden rounded-lg border border-line bg-black/40 font-pixel text-xl text-accent hover:border-accent"
           :class="{ 'border-accent/70': matched.includes(i) }"
-          :aria-label="visible(i) && face !== null ? projects[face].title : 'Плитка ' + (i + 1)"
+          :aria-label="'Плитка ' + (i + 1) + (visible(i) && face !== null ? ', ' + projects[face].title : '')"
           :aria-busy="pending === i"
-          :disabled="visible(i) || pending === i || queued === i"
+          :aria-disabled="visible(i) || pending === i || queued === i"
+          :tabindex="matched.includes(i) ? -1 : 0"
           @click="reveal(i)"
         >
           <ProjectCover v-if="visible(i) && face !== null" :project="projects[face]" />
@@ -58,7 +60,8 @@ const { reward, board, loading, unavailable, pending, queued, matched, elapsed, 
 .stats b { font:600 1.28rem/1.2 var(--font-mono); font-variant-numeric:tabular-nums; }
 .stats small { font-size:.95rem; color:var(--color-muted); }
 .tile { touch-action:manipulation; transition:background .15s,border-color .15s; }
-.tile:enabled:hover { background:#80ed450b; }
+.tile[aria-disabled=true] { cursor: default; }
+.tile[aria-disabled=false]:hover { background:#80ed450b; }
 .tile[aria-busy=true] { border-color:var(--color-accent); }
 .controls { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-top:1.1rem; }
 .controls .btn { padding:.66rem .95rem; min-height:2.8rem; font-size:.88rem; }

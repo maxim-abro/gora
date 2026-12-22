@@ -1,10 +1,10 @@
-import { legalTitles, authPages, origin, publicPaths } from './site'
-import { projectPath, projects } from './projects'
+import { legalTitles, authPages, origin, publicPaths, sections } from './site'
+import { catalogProjects, projectPath, projects, type Project } from './projects'
 
 type Info = { title: string; description: string; art?: string }
 export const details: Record<string, Info & { how: string }> = {
   'hero-rgb': {
-    title: 'Угадай цвет — игра на память с персонажами и палитрой RGB',
+    title: 'Угадай цвет персонажа — игра с палитрой RGB',
     description: 'Выбери категорию и вспомни, какого цвета деталь на персонаже. Смешай красный, зелёный и синий, а потом сравни свой вариант с оригиналом.',
     how: 'Выбери «Все» или одну из доступных категорий. Настрой три канала RGB и зафиксируй ответ. На каждого героя даётся одна попытка. После ответа переключай цвета на портрете, чтобы заметить разницу.',
     art: 'color',
@@ -58,7 +58,7 @@ const pages: Record<string, Info> = {
   '/games': { title: 'Бесплатные мини-игры онлайн в браузере', description: 'Проведи кинодуэль, тренируй реакцию и память, подбирай оттенки RGB. Короткие игры GORA Labs для телефона и компьютера без скачивания.', art: 'memory' },
   '/tests': { title: 'Онлайн-тесты про кино и игры', description: 'Угадай фильм по необычному пересказу или узнай, кто ты в рейде World of Warcraft. Пройди короткие тесты и сразу посмотри результат.', art: 'cinema' },
   '/museum': { title: 'Музей интернета — модемы, ICQ и гостевые книги 2000-х', description: 'Открой интерактивную историю Рунета с 1990 по 2000 год. Вспомни модем, Аську и гостевые книги или загляни в соседние залы музея.', art: 'museum' },
-  '/museum/history': { title: 'История Рунета с 1990 по 2000 год — интерактивная хроника', description: 'Проследи путь от «Релкома» и домена .su до Яндекса и «Народа». Открой хронику по годам, прочитай письмо в КОИ8-Р и оформи свою домашнюю страницу.', art: 'museum-1990' },
+  '/museum/history': { title: 'История Рунета по годам, 1990–2000', description: 'Проследи путь от «Релкома» и домена .su до Яндекса и «Народа». Открой хронику по годам, прочитай письмо в КОИ8-Р и оформи свою домашнюю страницу.', art: 'museum-1990' },
   '/museum/1990': { title: 'Интернет 1990-х — карточки доступа, каталоги и почта', description: 'Набери номер провайдера, найди сайт в каталоге и открой почтовый ящик. Посмотри, как выходили в сеть в 1990-е, в интерактивном музее GORA Labs.', art: 'museum-1990' },
   '/museum/2010': { title: 'Интернет 2010-х — смартфоны, фото и социальные сети', description: 'Загляни в интернет 2010-х. Вспомни квадратные фотографии, музыку на стене и первые впечатления от мобильного интернета.', art: 'museum-2010' },
   '/favorites': { title: 'Избранные игры и тесты', description: 'Открой коллекцию проектов GORA Labs, которые ты сохранил в этом браузере.' },
@@ -86,7 +86,23 @@ for (const key of Object.keys(authPages) as (keyof typeof authPages)[]) {
   pages['/' + key] = { title: authPages[key], description: descriptions[key] }
 }
 
-export function metadata(path: string) {
+function breadcrumbs(path: string, project?: Project) {
+  const items = [{ name: 'Главная', item: origin + '/' }]
+  if (project && project.section !== 'museum') {
+    items.push({ name: sections[project.section], item: origin + '/' + project.section })
+    items.push({ name: project.title, item: origin + path })
+  } else if (path.startsWith('/museum/')) {
+    items.push({ name: 'Музей интернета', item: origin + '/museum' })
+    const name = path === '/museum/history' ? 'История Рунета' : path.split('/').at(-1) + '-е'
+    items.push({ name, item: origin + path })
+  } else return
+  return {
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({ '@type': 'ListItem', position: index + 1, ...item })),
+  }
+}
+
+export function metadata(path: string, topic?: unknown) {
   const project = projects.find(p => p.id !== 'museum' && (projectPath(p) === path || '/favorites/' + p.id === path))
   const info = project ? details[project.id] : pages[path]
   if (!info) return
@@ -94,13 +110,22 @@ export function metadata(path: string) {
   const title = info.title + (path === '/' ? '' : ' — GORA Labs')
   const image = origin + '/art/' + (info.art || project?.id || 'mountain') + '.webp'
   const indexable = publicPaths.includes(path)
+  const catalog = path === '/tests' ? catalogProjects('tests', topic) : path === '/games' ? catalogProjects('games') : undefined
   const schema = {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebSite', '@id': origin + '/#site', url: origin + '/', name: 'GORA Labs', inLanguage: 'ru' },
-      { '@type': path === '/tests' || path === '/games' ? 'CollectionPage' : 'WebPage',
+      { '@type': catalog ? 'CollectionPage' : 'WebPage',
         name: title, description: info.description, url, image, inLanguage: 'ru',
         isPartOf: { '@id': origin + '/#site' },
+        breadcrumb: indexable ? breadcrumbs(path, project) : undefined,
+        ...(catalog ? { mainEntity: {
+          '@type': 'ItemList',
+          numberOfItems: catalog.length,
+          itemListElement: catalog.map((entry, index) => ({
+            '@type': 'ListItem', position: index + 1, name: entry.title, url: origin + projectPath(entry),
+          })),
+        } } : {}),
         ...(project ? { mainEntity: {
           '@type': project.section === 'games' ? 'VideoGame' : 'Quiz',
           name: project.title, url, image, description: info.description, inLanguage: 'ru',

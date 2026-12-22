@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Gamepad2 } from '@lucide/vue'
-import { projects } from '#shared/projects'
+import { catalogProjects } from '#shared/projects'
 import { sections } from '#shared/site'
 
-const games = projects.filter(project => project.section === 'games')
+const games = catalogProjects('games')
 </script>
 
 <template>

@@ -30,7 +30,7 @@ onMounted(() => list.value?.querySelector('[aria-current]')?.scrollIntoView({ bl
       </select>
       <button class="icon-btn" :disabled="selected === rounds.length - 1" aria-label="Следующий раунд" @click="selected++"><ChevronRight :size="20" /></button>
     </div>
-    <ol ref="list">
+    <ol ref="list" tabindex="0" :aria-label="'Пары турнира, ' + round.name">
       <li v-for="match in round.matches" :key="match.index" :aria-current="match.index === current ? 'step' : undefined">
         <span class="text-muted tabular-nums">{{ match.index + 1 }}</span>
         <div>

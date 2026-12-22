@@ -6,6 +6,33 @@ const selected = ref(false)
 const busy = ref(false)
 const dismissed = ref(false)
 const failure = ref('')
+const panel = ref<HTMLElement>()
+let opener: HTMLElement | null = null
+
+// Keep keyboard targets above the notice even when its text wraps or zoom changes.
+watch(panel, (element, _, cleanup) => {
+  if (!element) return
+  const root = document.documentElement
+  const resize = new ResizeObserver(() => {
+    root.style.setProperty('--cookie-space', `calc(${element.offsetHeight}px + 2rem + env(safe-area-inset-bottom))`)
+  })
+  resize.observe(element)
+  cleanup(() => {
+    resize.disconnect()
+    root.style.removeProperty('--cookie-space')
+  })
+}, { flush: 'post' })
+
+watch(customize, async open => {
+  if (!open) return
+  const target = document.activeElement
+  opener = target instanceof HTMLElement && !panel.value?.contains(target) ? target : null
+  await nextTick()
+  const container = panel.value
+  const control = container?.querySelector('input') ?? container?.querySelector('button')
+  control?.focus()
+})
+
 watch([customize, () => state.value?.versions.cookies], () => {
   selected.value = state.value?.analytics === true
   failure.value = ''
@@ -16,7 +43,7 @@ async function choose(granted: boolean) {
   busy.value = true
   try {
     await save('cookies', { version: state.value.versions.cookies, granted })
-    customize.value = false
+    close()
   } catch (e) {
     failure.value = errorText(e)
   } finally {
@@ -26,14 +53,18 @@ async function choose(granted: boolean) {
 function close() {
   dismissed.value = true
   customize.value = false
+  opener?.focus()
+  opener = null
 }
 </script>
 
 <template>
   <aside
     v-if="customize || (state?.analytics === null && !dismissed)"
+    ref="panel"
     class="cookie-panel"
     aria-label="Настройки cookies"
+    @keydown.esc="close"
   >
     <button class="absolute top-3 right-3 p-1" aria-label="Закрыть настройки cookies" @click="close">
       <X :size="18" />
@@ -72,10 +103,10 @@ function close() {
 }
 .cookie-panel {
   color: #fff;
-  position: fixed;
-  z-index: 45;
+  position: sticky;
+  z-index: 20;
   bottom: max(1rem, env(safe-area-inset-bottom));
-  right: 1rem;
+  margin: 1rem 1rem max(1rem, env(safe-area-inset-bottom)) auto;
   width: min(32rem, 100% - 2rem);
   padding: 1.15rem;
   border: 1px solid #333a47;

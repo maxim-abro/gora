@@ -13,6 +13,21 @@ const project = projects.find(item => item.id === route.params.project)
 if (!project) throw createError({ statusCode: 404 })
 const info = details[project.id]
 const back = computed(() => ({ path: '/' + section, query: project.id === 'duel' ? {} : route.query }))
+const nuxt = useNuxtApp()
+
+// The browser cannot restore focus to a link that disappeared during routing.
+onBeforeRouteLeave(to => {
+  if (to.path !== back.value.path && to.path !== '/') return
+  const target = to.path === '/' ? 'random-project' : 'project-' + project.id
+  nuxt.hooks.hookOnce('page:finish', () => {
+    requestAnimationFrame(() => {
+      const link = document.getElementById(target)
+      if (!link || document.activeElement !== document.body) return
+      link.focus({ preventScroll: true })
+      link.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    })
+  })
+})
 
 function closeDialog() {
   if (router.options.history.state.openedFromList) router.back()
@@ -31,7 +46,7 @@ function closeDialog() {
         <p class="mt-2 leading-relaxed text-muted">{{ info.how }}</p>
         <noscript>Включи JavaScript, чтобы начать.</noscript>
       </div>
-      <img :src="'/art/' + (info.art || project.id) + '.webp'" class="w-full rounded-2xl" :alt="project.title" width="685" height="378">
+      <img :src="'/art/' + (info.art || project.id) + '.webp'" class="aspect-[1.81] w-full rounded-2xl object-cover" alt="" width="685" height="378">
     </div>
     <ClientOnly :key="progress?.wallet?.resetVersion">
       <section v-if="isAdult(project) && !adultConfirmed" class="mt-8 p-6 bg-panel border border-line rounded-2xl">

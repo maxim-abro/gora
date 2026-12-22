@@ -12,7 +12,7 @@ defineProps<{ opening?: boolean }>()
         <ShopScene v-for="theme in collections" :key="theme" still class="strip" :art="{ theme, rarity: 'legendary' }" />
       </div>
       <div class="pack-brand">
-        <img src="/gora.svg" alt="" />
+          <img src="/gora.svg" alt="" width="184" height="29" />
         <svg viewBox="0 0 56 24" fill="currentColor">
           <path d="M28 0 31 9 40 12 31 15 28 24 25 15 16 12 25 9Z M6 6 8 10 12 12 8 14 6 18 4 14 0 12 4 10Z M50 6 52 10 56 12 52 14 50 18 48 14 44 12 48 10Z" />
         </svg>

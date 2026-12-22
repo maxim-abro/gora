@@ -2,7 +2,7 @@ import { metadata } from '#shared/seo'
 
 export function useSiteSeo() {
   const route = useRoute()
-  const page = computed(() => metadata(route.path))
+  const page = computed(() => metadata(route.path, route.query.topic))
   useSeoMeta({
     title: () => page.value?.title,
     description: () => page.value?.description,
@@ -18,7 +18,7 @@ export function useSiteSeo() {
   useHead(() => ({
     link: [
       ...(page.value ? [{ rel: 'canonical' as const, href: page.value.url }] : []),
-      ...(route.path === '/' ? [{ rel:'preload' as const, as:'image' as const, href:'/art/mountain.webp' }] : []),
+      ...(route.path === '/' ? [{ rel:'preload' as const, as:'image' as const, href:'/art/mountain.webp', fetchpriority: 'high' as const }] : []),
     ],
     script: page.value?.indexable ? [{ type:'application/ld+json', textContent: JSON.stringify(page.value.schema) }] : [],
   }))

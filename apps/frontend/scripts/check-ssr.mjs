@@ -44,6 +44,25 @@ const descriptions = new Set()
 const images = new Set()
 const assets = new Set()
 const links = new Set()
+function pageSchema(html, path) {
+  const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)?.[1])
+  const page = schema['@graph'].find(item => item.url === origin + path && item.description)
+  assert.ok(page, path + ' WebPage')
+  return page
+}
+
+function checkCatalog(html, path) {
+  const page = pageSchema(html, path)
+  const list = page.mainEntity
+  assert.equal(page['@type'], 'CollectionPage')
+  assert.equal(list['@type'], 'ItemList')
+  const cards = [...html.matchAll(/<a\b[^>]* href="([^"?]+)(?:\?[^"]*)?"[^>]* id="project-[^"]+"/g)]
+  assert.ok(cards.length > 0, path + ' empty catalog')
+  assert.equal(list.numberOfItems, cards.length)
+  assert.deepEqual(list.itemListElement.map(item => [item.position, item.url]),
+    cards.map(([, href], index) => [index + 1, origin + href]))
+}
+
 function checkOpenGraph(html, path) {
   const head = html.split('</head>')[0]
   function content(key) {
@@ -76,6 +95,14 @@ for (const path of [...paths, ...privatePages]) {
   descriptions.add(description)
   checkOpenGraph(html, path)
   assert.equal((html.match(/<h1\b/g) || []).length, 1, path + ' H1')
+  assert.match(html, /<html\b[^>]* lang="ru"/, path + ' page language')
+  assert.match(html, /<a\b[^>]* href="#main"/, path + ' skip link')
+  assert.match(html, /<main\b[^>]* id="main"[^>]* tabindex="-1"/, path + ' keyboard target')
+  for (const [img] of html.matchAll(/<img\b[^>]*>/g)) {
+    assert.match(img, /\salt(?:\s|=|>)/, path + ' missing alt')
+    assert.match(img, /\swidth="\d+"/, path + ' missing image width')
+    assert.match(img, /\sheight="\d+"/, path + ' missing image height')
+  }
   if (privatePages.includes(path)) {
     assert.match(html, /<meta name="robots" content="noindex/)
     assert.equal(response.headers.get('x-robots-tag'), 'noindex')
@@ -102,8 +129,14 @@ for (const path of [...paths, ...privatePages]) {
   assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'), path + ' canonical')
   // Check catalog covers, including multi-image artwork.
   for (const [, src] of html.matchAll(/<img\b[^>]* src="(\/art\/[^"]+)"/g)) images.add(src)
-  const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/s)?.[1])
-  assert.ok(schema['@graph'].some(item => item.url === origin + path && item.description))
+  const page = pageSchema(html, path)
+  if (path === '/games' || path === '/tests') checkCatalog(html, path)
+  if (/^\/(games|tests|museum)\//.test(path)) {
+    const parent = path.split('/')[1]
+    assert.equal(page.breadcrumb['@type'], 'BreadcrumbList')
+    assert.deepEqual(page.breadcrumb.itemListElement.map(item => [item.position, item.item]),
+      [[1, origin + '/'], [2, origin + '/' + parent], [3, origin + path]])
+  }
   for (const [, href] of html.matchAll(/<a\b[^>]* href="(\/[^"?#]*)"/g)) links.add(href)
   for (const [, asset] of html.matchAll(/(?:src|href)="(\/_nuxt\/[^"]+\.(?:js|css))"/g)) assets.add(asset)
 }
@@ -128,6 +161,8 @@ for (const asset of assets) {
   await response.body.cancel()
 }
 const filtered = await (await get('/tests?topic=cinema')).text()
+checkCatalog(filtered, '/tests')
+assert.match(filtered, /rel="canonical" href="https:\/\/gora\.digital\/tests"/)
 assert.match(filtered, /href="\/tests\/cinema\?topic=cinema"/)
 assert.doesNotMatch(filtered, /href="\/tests\/raid/)
 for (const path of ['/games/unknown-project', '/tests/unknown-project', '/museum/1900', '/players/invalid', '/missing-page']) {

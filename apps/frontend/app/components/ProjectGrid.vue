@@ -7,10 +7,10 @@ const route = useRoute()
 
 <template>
   <div class="grid gap-5 sm:grid-cols-2 xl:gap-6">
-    <article v-for="project in projects" :key="project.id" class="project-card group">
-      <NuxtLink class="block h-full" :to="projectTarget(project, route)">
+    <article v-for="(project, index) in projects" :key="project.id" class="project-card group">
+      <NuxtLink :id="'project-' + project.id" class="block h-full" :to="projectTarget(project, route)">
         <div class="cover">
-          <ProjectCover :project="project" />
+          <ProjectCover :project="project" :lazy="index >= 4" />
           <span v-if="isAdult(project)" class="absolute top-3 left-3 rounded-md border border-white/30 bg-black/75 px-2 py-1 text-sm font-bold">18+</span>
         </div>
         <div class="card-copy">

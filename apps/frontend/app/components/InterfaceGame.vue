@@ -16,6 +16,12 @@ const zoomed = ref(false)
 const error = ref('')
 const stale = ref(false)
 const frame = ref<HTMLButtonElement>()
+const submitButton = ref<HTMLButtonElement>()
+const feedback = ref<HTMLElement>()
+watch(selected, game => {
+  if (game) submitButton.value?.focus()
+}, { flush: 'post' })
+watch(feedback, element => element?.focus(), { flush: 'post' })
 const score = computed(() => result.value ?? question.value)
 const outcomes = { correct: 'Верно!', skipped: 'Пропуск', wrong: 'Мимо!' }
 
@@ -26,6 +32,7 @@ async function suggest(text: string, signal: AbortSignal) {
 
 async function next(restart = false) {
   if (busy.value) return
+  const advancing = !!question.value
   busy.value = true
   error.value = ''
   try {
@@ -37,6 +44,7 @@ async function next(restart = false) {
     selected.value = undefined
     zoomed.value = false
     await nextTick()
+    if (advancing) frame.value?.focus({ preventScroll: true })
     frame.value?.closest('dialog')?.scrollTo(0, 0)
   } catch (e) { error.value = errorText(e) }
   finally { busy.value = false }
@@ -74,11 +82,11 @@ onMounted(() => next())
         <img :src="question.image" alt="Фрагмент игрового интерфейса" draggable="false">
         <span><ZoomOut v-if="zoomed" :size="18" /><ZoomIn v-else :size="18" /></span>
       </button>
-      <section v-if="result" aria-live="polite" class="space-y-2">
-        <p class="text-lg font-bold">
+      <section v-if="result" class="space-y-2">
+        <h3 ref="feedback" tabindex="-1" class="text-lg font-bold">
           <span :class="result.outcome === 'correct' ? 'text-accent' : 'text-amber-300'">{{ outcomes[result.outcome] }}</span>
           {{ result.correctAnswer.title }} <small v-if="result.correctAnswer.year">({{ result.correctAnswer.year }})</small>
-        </p>
+        </h3>
         <p v-if="result.outcome === 'wrong' && selected" class="text-sm text-muted">Твой вариант — {{ selected.title }}</p>
         <p v-if="result.note" class="text-sm leading-relaxed">{{ result.note }}</p>
         <p v-if="result.credit" class="text-xs leading-relaxed text-muted">
@@ -99,7 +107,7 @@ onMounted(() => next())
           <GameAutocomplete above :search="suggest" @select="selected = $event" @change="selected = undefined" />
           <div class="flex gap-2">
             <button class="btn secondary" @click="answer(null)">Пропустить</button>
-            <button class="btn primary flex-1" :disabled="!selected" @click="selected && answer(selected.id)">
+            <button ref="submitButton" class="btn primary flex-1" :disabled="!selected" @click="selected && answer(selected.id)">
               <Check :size="18" />Ответить
             </button>
           </div>
@@ -112,8 +120,8 @@ onMounted(() => next())
       </template>
     </template>
     <div v-else-if="question?.state === 'finished'" class="space-y-4 py-5 text-center">
-      <p class="text-xl font-semibold">Все интерфейсы пройдены!</p>
-      <p class="text-4xl font-bold text-accent">{{ question.correct }} из {{ question.played }}</p>
+      <h3 ref="feedback" tabindex="-1" aria-describedby="interface-score" class="text-xl font-semibold">Все интерфейсы пройдены!</h3>
+      <p id="interface-score" class="text-4xl font-bold text-accent">{{ question.correct }} из {{ question.played }}</p>
       <p class="text-sm text-muted">Можно сыграть ещё раз. За повторные раунды XP не начисляется.</p>
       <button class="btn primary" :disabled="busy" @click="next(true)"><RotateCcw :size="17" />Сыграть ещё</button>
     </div>

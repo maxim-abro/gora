@@ -18,6 +18,7 @@
   --header: 5rem;
   scroll-behavior: smooth;
   scroll-padding-top: var(--header);
+  scroll-padding-bottom: var(--cookie-space, 0px);
 }
 
 body {
@@ -31,6 +32,24 @@ button, a { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: default; }
 button, a, input { touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; }
+:where(p, label, .auth-switch) a:not(.btn) {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.skip-link {
+  position: fixed;
+  top: .65rem;
+  left: 1rem;
+  z-index: 60;
+  padding: .65rem 1rem;
+  border-radius: .65rem;
+  background: var(--color-accent);
+  color: #090b10;
+  font-weight: 700;
+  transform: translateY(-160%);
+}
+.skip-link:focus { transform: none; }
+#main:focus { outline: none; }
 
 .shell { width: min(85%, 78rem); margin-inline: auto; }
 .site-header { height: var(--header); background: #090b10f5; border-bottom: 1px solid #ffffff0f; }
@@ -158,7 +177,7 @@ h2 { font-size: clamp(1.65rem, 2.3vw, 2.15rem); font-weight: 750; line-height: 1
 .project-card:hover .cover img { transform: scale(1.05); }
 .cover { aspect-ratio: 1.85; width: 100%; overflow: hidden; }
 .save-btn {
-  @apply absolute right-3 top-3 size-9 border border-white/20 bg-black/50 backdrop-blur-md;
+  @apply absolute right-3 top-3 size-9 border border-white/20 bg-black/65 backdrop-blur-md;
 }
 .save-btn[aria-pressed='true'] { @apply text-accent; }
 .save-btn[aria-pressed='true'] svg { fill: currentColor; }
@@ -200,7 +219,8 @@ footer :is(a,button):hover { color: white; }
   .main-nav {
     @apply absolute inset-x-0 top-full hidden h-auto flex-col items-stretch gap-0 border-y border-line bg-base px-[5%] py-3;
   }
-  .main-nav > * { min-height: 3rem; }
+  .main-nav { max-height: calc(100dvh - var(--header)); overflow-y: auto; }
+  .main-nav > * { min-height: 3rem; flex-shrink: 0; }
   .main-nav > :is([aria-current], .in-section) { color: var(--color-accent); }
   .main-nav > :is([aria-current], .in-section)::after { display: none; }
   .main-nav.menu-open { display: flex; }

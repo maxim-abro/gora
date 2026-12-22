@@ -39,6 +39,8 @@ const percent = (value: number) => value.toLocaleString('ru') + '%'
 const rgb = (color: RGB) => 'rgb(' + color.join(',') + ')'
 
 const canvas = ref<HTMLCanvasElement>()
+const heading = ref<HTMLElement>()
+watch(heading, el => el?.focus(), { flush: 'post' })
 const ready = ref(false)
 const failed = ref(false)
 let render: ReturnType<typeof createPainter> | undefined
@@ -92,7 +94,7 @@ function advance() {
 
 <template>
   <section v-if="finished" class="summary">
-    <h3 role="status">Средняя точность <strong>{{ percent(average) }}</strong></h3>
+    <h3 ref="heading" tabindex="-1">Средняя точность <strong>{{ percent(average) }}</strong></h3>
     <p>Слева твой цвет, справа оригинал.</p>
     <ol>
       <li v-for="item in answers" :key="item.hero.id">
@@ -121,17 +123,17 @@ function advance() {
     </div>
     <div class="controls">
       <template v-if="!answer">
-        <div aria-live="polite">
+        <div>
           <div class="game-title">{{ hero.source }} · {{ round + 1 }} / {{ order.length }}</div>
-          <h3>{{ hero.name }}</h3>
-          <p>Вспомни цвет {{ hero.detail }}. Одна попытка.</p>
+          <h3 ref="heading" tabindex="-1" aria-describedby="hero-task">{{ hero.name }}</h3>
+          <p id="hero-task">Вспомни цвет {{ hero.detail }}. Одна попытка.</p>
         </div>
         <div class="sliders">
           <label v-for="(channel, index) in channels" :key="channel.letter" :style="{ '--channel': channel.color }">
             <span aria-hidden="true">{{ channel.letter }}</span>
             <input type="range" min="0" max="255" step="1" v-model.number="mix[index]" @input="launch.start"
               :aria-label="channel.name" :disabled="!ready" />
-            <output>{{ mix[index] }}</output>
+            <output aria-hidden="true">{{ mix[index] }}</output>
           </label>
         </div>
         <button class="btn primary" :disabled="!ready" @click="submit">
@@ -140,9 +142,9 @@ function advance() {
       </template>
 
       <template v-else>
-        <div role="status">
+        <div>
           <div class="game-title">{{ hero.name }} · {{ round + 1 }} / {{ order.length }}</div>
-          <h3>Точность <strong>{{ percent(answer.score) }}</strong></h3>
+          <h3 ref="heading" tabindex="-1">Точность <strong>{{ percent(answer.score) }}</strong></h3>
           <GameReward class="mt-3" :reward="reward" />
           <p>Переключай цвета, чтобы сравнить их на герое.</p>
         </div>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Clapperboard, Gamepad2, Grid2x2, Zap } from '@lucide/vue'
-import { projects } from '#shared/projects'
+import { catalogProjects } from '#shared/projects'
 import { sections } from '#shared/site'
 
 const route = useRoute()
@@ -10,9 +10,7 @@ const topics = [
   { id: 'cinema', title: 'Кино', icon: Clapperboard },
 ]
 const selected = computed(() => topics.find(topic => topic.id === route.query.topic)?.id ?? '')
-const tests = computed(() => projects.filter(project =>
-  project.section === 'tests' && (!selected.value || project.topic === selected.value)
-))
+const tests = computed(() => catalogProjects('tests', selected.value))
 </script>
 
 <template>

@@ -116,6 +116,7 @@ h1 { font-weight: 800; letter-spacing: -.055em; font-size: clamp(2rem,4.3vw,3.8r
   gap: clamp(2rem,5.5vw,6rem); padding-block: clamp(2.75rem,5vw,4.8rem);
   border-bottom: 1px solid var(--color-line); scroll-margin-top: var(--rail); outline: 0;
 }
+.chapter :deep(:is(a, button, input, select, textarea)) { scroll-margin-top: calc(var(--rail) + .5rem); }
 h2 { text-wrap: balance; }
 time { display: block; margin-bottom: 1rem; font: clamp(1.1rem,1.7vw,1.5rem) var(--font-pixel); color: var(--color-accent); }
 .event { margin-top: 1.55rem; }

@@ -15,6 +15,8 @@ const { favorites } = useFavorites()
 const route = useRoute()
 const {state:legal,customize}=useLegal()
 const menuOpen = ref(false)
+const menuButton = ref<HTMLButtonElement>()
+const navigationPanel = ref<HTMLElement>()
 const aboutOpen = ref(false)
 onBeforeUnmount(() => { notificationsOpen.value = false })
 const navigation = [
@@ -26,6 +28,27 @@ const navigation = [
   { path: '/museum', title: 'Музей интернета' },
 ]
 
+async function toggleMenu() {
+  notificationsOpen.value = false
+  menuOpen.value = !menuOpen.value
+  if (!menuOpen.value) return
+  await nextTick()
+  navigationPanel.value?.querySelector('a')?.focus({ preventScroll: true })
+}
+
+function closeMenu() {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  menuButton.value?.focus({ preventScroll: true })
+}
+
+function leaveMenu(event: FocusEvent) {
+  const next = event.relatedTarget
+  if (next instanceof Node && next !== menuButton.value && !navigationPanel.value?.contains(next)) {
+    menuOpen.value = false
+  }
+}
+
 watch(() => route.fullPath, () => {
   menuOpen.value = false
   aboutOpen.value = false
@@ -34,13 +57,15 @@ watch(() => route.fullPath, () => {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col" @keydown.esc="menuOpen = false">
+  <div class="flex min-h-dvh flex-col" @keydown.esc="closeMenu">
+    <a class="skip-link" href="#main">Перейти к содержимому</a>
     <header class="site-header sticky top-0 z-30">
       <div class="shell grid h-full grid-cols-[1fr_auto_1fr] items-center">
         <NuxtLink to="/" class="justify-self-start" aria-label="Gora digital — главная" @click="menuOpen = false">
           <img class="brand" src="/gora.svg" alt="Gora digital" width="184" height="29" />
         </NuxtLink>
-        <nav class="main-nav" :class="{ 'menu-open': menuOpen }" aria-label="Навигация" id="nav">
+        <nav ref="navigationPanel" class="main-nav" :class="{ 'menu-open': menuOpen }"
+          aria-label="Навигация" id="nav" @focusout="leaveMenu">
           <NuxtLink v-for="item in navigation" :key="item.path" :to="item.path"
             :class="{ 'in-section': item.path === '/museum' && route.path.startsWith('/museum/') }"
             @click="menuOpen = false">
@@ -74,11 +99,13 @@ watch(() => route.fullPath, () => {
             <span v-else class="account-label">{{ account ? 'Профиль' : 'Войти' }}</span>
           </NuxtLink>
           <button
+            ref="menuButton"
             aria-controls="nav"
             :aria-label="menuOpen ? 'Закрыть меню' : 'Открыть меню'"
             :aria-expanded="menuOpen"
             class="icon-btn nav-toggle"
-            @click="notificationsOpen = false; menuOpen = !menuOpen"
+            @click="toggleMenu"
+            @focusout="leaveMenu"
           >
             <X v-if="menuOpen" /><Menu v-else />
           </button>
@@ -86,7 +113,7 @@ watch(() => route.fullPath, () => {
       </div>
     </header>
 
-    <main class="flex-1" :class="{ 'account-main': route.meta.layout === 'auth' }" @click="menuOpen = false">
+    <main id="main" tabindex="-1" class="flex-1" :class="{ 'account-main': route.meta.layout === 'auth' }" @click="menuOpen = false">
       <div v-if="account && legal && !legal.terms && !account.mustChangePassword && route.path!=='/privacy-settings'" class="bg-panel border-b border-line">
         <p class="shell py-4 text-sm">Чтобы сохранять прогресс и пользоваться аккаунтом, <NuxtLink class="text-accent underline" to="/privacy-settings">ознакомься с условиями GORA</NuxtLink>. Играть без входа можно как гость.</p>
       </div>

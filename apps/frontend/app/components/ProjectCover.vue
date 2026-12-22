@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import type { Project } from '#shared/projects'
 
-defineProps<{ project: Project }>()
+const { project, lazy } = defineProps<{ project: Project; lazy?: boolean }>()
+const previewHeights: Partial<Record<Project['id'], number>> = {
+  choices: 320, start: 353, interface: 353, memory: 353, duel: 352,
+}
+const previewHeight = computed(() => previewHeights[project.id])
 </script>
 
 <template>
   <span v-if="project.id === 'hero-rgb'" class="rgb-cover" aria-hidden="true">
-    <span><img src="/art/heroes/kratos.webp" alt="" /></span>
-    <span><img src="/art/heroes/scorpion.webp" alt="" /></span>
-    <span><img src="/art/heroes/baron.webp" alt="" /></span>
+    <span><img src="/art/cards/kratos.webp" width="640" height="360" alt="" /></span>
+    <span><img src="/art/cards/scorpion.webp" width="640" height="360" alt="" /></span>
+    <span><img src="/art/cards/baron.webp" width="864" height="648" alt="" /></span>
   </span>
-  <img v-else :src="'/art/' + project.id + '.webp'" alt="" width="685" height="378" />
+  <img v-else :src="'/art/' + (previewHeight ? 'cards/' : '') + project.id + '.webp'"
+    :loading="lazy ? 'lazy' : 'eager'" alt="" :width="previewHeight ? 640 : 685" :height="previewHeight ?? 378" />
 </template>
 
 <style scoped>

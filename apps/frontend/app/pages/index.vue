@@ -37,7 +37,7 @@ function openRandom() {
       <p>Моя коллекция мини-игр, тестов и&nbsp;странных экспериментов в&nbsp;браузере.</p>
       <div class="hero-actions flex items-center gap-3 sm:gap-4">
         <NuxtLink to="/games" class="btn primary"><Gamepad2 :size="22" />Мини-игры</NuxtLink>
-        <button class="btn secondary" @click="openRandom"><Dices :size="21" />Мне повезёт</button>
+        <button id="random-project" class="btn secondary" @click="openRandom"><Dices :size="21" />Мне повезёт</button>
       </div>
     </div>
   </section>

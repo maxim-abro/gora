@@ -68,6 +68,12 @@ export const projects = [
 
 export type Project = typeof projects[number]
 
+export function catalogProjects(section: 'games' | 'tests', topic?: unknown) {
+  const filter = topic === 'games' || topic === 'cinema' ? topic : undefined
+  return projects.filter(project => project.section === section &&
+    (project.section !== 'tests' || !filter || project.topic === filter))
+}
+
 export function isAdult(project: Project) {
   return 'adult' in project && project.adult
 }

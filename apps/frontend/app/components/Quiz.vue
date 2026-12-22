@@ -28,6 +28,8 @@ const raid = [
 const roles = ['Танк', 'Хилер', 'Боец']
 const questions = props.mode === 'cinema' ? movies : raid
 const answers = ref<number[]>([])
+const heading = ref<HTMLElement>()
+watch(() => answers.value.length, () => heading.value?.focus(), { flush: 'post' })
 const { reward, record } = useGameReward()
 function selectAnswer(index: number) {
   if (answers.value.length >= questions.length) return
@@ -46,10 +48,12 @@ const role = computed(() => {
 </script>
 
 <template>
-  <div aria-live="polite" class="space-y-5">
+  <div class="space-y-5">
     <template v-if="current">
-      <p class="text-sm font-bold text-accent">Вопрос {{ answers.length + 1 }} из {{ questions.length }}</p>
-      <p class="min-h-24">{{ current.question }}</p>
+      <h3 ref="heading" tabindex="-1" class="text-sm font-bold text-accent" aria-describedby="quiz-question">
+        Вопрос {{ answers.length + 1 }} из {{ questions.length }}
+      </h3>
+      <p id="quiz-question" class="min-h-24">{{ current.question }}</p>
       <div class="grid gap-3">
         <button v-for="(answer, i) in current.options" :key="i" class="btn secondary text-left" @click="selectAnswer(i)">
           {{ answer }}
@@ -58,7 +62,7 @@ const role = computed(() => {
     </template>
     <template v-else>
       <template v-if="mode === 'cinema'">
-        <h3>Угадано фильмов — {{ score }} из {{ movies.length }}</h3>
+        <h3 ref="heading" tabindex="-1">Угадано фильмов — {{ score }} из {{ movies.length }}</h3>
         <ol class="space-y-3">
           <li v-for="(movie, i) in movies" :key="i">
             <span class="text-accent">{{ movie.options[movie.correct] }}</span>
@@ -67,7 +71,7 @@ const role = computed(() => {
         </ol>
       </template>
       <template v-else>
-        <h3 class="text-accent">{{ role }}</h3>
+        <h3 ref="heading" tabindex="-1" class="text-accent">{{ role }}</h3>
         <p>{{ role === 'Универсал' ? 'Готов закрыть любую роль. Рейд-лидер уже добавил тебя в друзья.' : 'Твоё место в рейде нашлось! Можно начинать проверку готовности.' }}</p>
       </template>
       <GameReward :reward="reward" />

@@ -37,8 +37,8 @@ function next() {
   </div>
   <label v-for="(label, i) in channels" :key="label" class="flex items-center gap-3 text-sm">
     <span class="w-20">{{ label }}</span>
-    <input v-model.number="mix[i]" @input="launch.start" class="min-w-0 flex-1 accent-accent" type="range" min="0" max="255" :disabled="score !== null" />
-    <output class="w-7 text-right tabular-nums">{{ mix[i] }}</output>
+    <input v-model.number="mix[i]" @input="launch.start" class="min-w-0 h-7 flex-1 accent-accent" type="range" min="0" max="255" :disabled="score !== null" />
+    <span aria-hidden="true" class="w-7 text-right tabular-nums">{{ mix[i] }}</span>
   </label>
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="empty:hidden" role="status" aria-atomic="true">
@@ -48,7 +48,8 @@ function next() {
       </template>
     </div>
     <GameReward v-if="score !== null" :reward="reward" class="order-last w-full" />
-    <button v-if="score === null" class="btn primary w-full" @click="check">Проверить</button>
-    <button v-else class="btn primary w-full sm:w-auto" @click="next">Следующий цвет</button>
+    <button class="btn primary w-full" :class="{ 'sm:w-auto': score !== null }" @click="score === null ? check() : next()">
+      {{ score === null ? 'Проверить' : 'Следующий цвет' }}
+    </button>
   </div>
 </template>

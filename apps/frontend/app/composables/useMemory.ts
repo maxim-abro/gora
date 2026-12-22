@@ -52,6 +52,7 @@ export function useMemory() {
   const moves = ref(0)
   const practice = ref(false)
   const notice = ref('')
+  const announcement = ref('')
   const retry = ref<number | null>(null)
   const expired = ref(false)
   const cards = ref<(number | null)[]>(Array(size).fill(null))
@@ -95,6 +96,7 @@ export function useMemory() {
     attemptId = undefined
     practice.value = expired.value = false
     notice.value = ''
+    announcement.value = ''
   }
 
   function visible(i: number) {
@@ -105,14 +107,17 @@ export function useMemory() {
     flips++
     cards.value[i] = response.face
     opened.value.push(i)
+    announcement.value = `Плитка ${i + 1}, ${projects[response.face].title}.`
     if (opened.value.length !== 2) return
     moves.value++
     const [a, b] = opened.value
     if (cards.value[a] !== cards.value[b]) {
+      announcement.value += ' Плитки разные.'
       hide = window.setTimeout(() => { opened.value = [] }, 850)
       return
     }
     matched.value.push(a, b)
+    announcement.value += ` Найдено пар: ${matched.value.length / 2} из ${pairs}.`
     opened.value = []
     if (!won.value) return
     window.clearInterval(clock)
@@ -211,5 +216,5 @@ export function useMemory() {
   })
 
   return { reward, board, loading, unavailable, pending, queued, matched, elapsed, moves, practice, notice,
-    retry, won, cards, visible, reveal, restart, refresh, pairs, projects }
+    retry, won, cards, visible, reveal, restart, refresh, pairs, projects, announcement }
 }
