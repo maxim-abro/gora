@@ -1191,7 +1191,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-BRUYrwqg.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-DQSTZWo7.mjs'))
 	},
 	{
 		name: "leaderboard",
@@ -1233,7 +1233,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-DNTB3nZa.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-C1qsTHsP.mjs'))
 	},
 	{
 		name: "tests",
@@ -2194,7 +2194,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-C-gQoqp0.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-BHko9YLT.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({

@@ -237,20 +237,20 @@ var InventoryActions_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/
 				ref_key: "root",
 				ref: root,
 				class: "menu"
-			}, _attrs))} data-v-932730ab><button class="more"${ssrRenderAttr("aria-label", `Действия · ${unref(slots)[__props.keep.slot]} «${unref(itemName)(__props.keep)}»`)}${ssrRenderAttr("aria-expanded", unref(open))} data-v-932730ab>`);
+			}, _attrs))} data-v-61a1b351><button class="more"${ssrRenderAttr("aria-label", `Действия · ${unref(slots)[__props.keep.slot]} «${unref(itemName)(__props.keep)}»`)}${ssrRenderAttr("aria-expanded", unref(open))} data-v-61a1b351>`);
 			_push(ssrRenderComponent(unref(Ellipsis), { size: 21 }, null, _parent));
 			_push(`</button>`);
 			if (unref(open)) {
-				_push(`<div class="dropdown" data-v-932730ab><button${includeBooleanAttr(__props.disabled || !__props.count) ? " disabled" : ""} data-v-932730ab> Продать дубликаты `);
+				_push(`<div class="dropdown" data-v-61a1b351><button${includeBooleanAttr(__props.disabled || !__props.count) ? " disabled" : ""} data-v-61a1b351> Продать дубликаты `);
 				if (__props.count) {
-					_push(`<span class="reward" data-v-932730ab>+${ssrInterpolate(__props.count)} `);
+					_push(`<span class="reward" data-v-61a1b351>+${ssrInterpolate(__props.count)} `);
 					_push(ssrRenderComponent(CrystalIcon_default, { class: "size-4" }, null, _parent));
 					_push(`</span>`);
 				} else _push(`<!---->`);
 				_push(`</button>`);
-				if (!__props.count) _push(`<p data-v-932730ab>Нет дубликатов</p>`);
-				else if (__props.keep.serial) _push(`<p data-v-932730ab>Останется №${ssrInterpolate(__props.keep.serial)}${ssrInterpolate(__props.keep.equipped ? " · Надето" : "")}</p>`);
-				else _push(`<p data-v-932730ab>${ssrInterpolate(__props.keep.equipped ? "Надетая вещь останется" : "Останется 1 шт.")}</p>`);
+				if (!__props.count) _push(`<p data-v-61a1b351>Нет дубликатов</p>`);
+				else if (__props.keep.serial) _push(`<p data-v-61a1b351>Останется №${ssrInterpolate(__props.keep.serial)}${ssrInterpolate(__props.keep.equipped ? " · Надето" : "")}. Остальные номера сгорят.</p>`);
+				else _push(`<p data-v-61a1b351>${ssrInterpolate(__props.keep.equipped ? "Надетая вещь останется" : "Останется 1 шт.")}</p>`);
 				_push(`</div>`);
 			} else _push(`<!---->`);
 			_push(`</div>`);
@@ -264,7 +264,7 @@ InventoryActions_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx
 	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("components/InventoryActions.vue");
 	return _sfc_setup$2 ? _sfc_setup$2(props, ctx) : void 0;
 };
-var InventoryActions_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(InventoryActions_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-932730ab"]]), { __name: "InventoryActions" });
+var InventoryActions_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(InventoryActions_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-61a1b351"]]), { __name: "InventoryActions" });
 // app/components/PackReveal.vue?vue&type=script&setup=true&lang.ts
 var PackReveal_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "PackReveal",
@@ -391,6 +391,12 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 				return style?.theme !== equipped?.theme || style?.rarity !== equipped?.rarity;
 			})) load();
 		});
+		function refreshStock() {
+			const current = revision;
+			api("/progress/shop").then((data) => {
+				if (current === revision) catalog.value = data;
+			}).catch(() => {});
+		}
 		function dismiss() {
 			if (busy.value) return;
 			dialog.value?.close();
@@ -441,12 +447,12 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 			}
 		}
 		return (_ctx, _push, _parent, _attrs) => {
-			_push(`<section${ssrRenderAttrs(mergeProps({ class: "shell catalog cosmetics" }, _attrs))} data-v-cd711ff9><header class="shop-head" data-v-cd711ff9><h1 class="page-title" data-v-cd711ff9>`);
+			_push(`<section${ssrRenderAttrs(mergeProps({ class: "shell catalog cosmetics" }, _attrs))} data-v-2fb4003a><header class="shop-head" data-v-2fb4003a><h1 class="page-title" data-v-2fb4003a>`);
 			if (__props.wardrobe) _push(ssrRenderComponent(unref(Backpack), null, null, _parent));
 			else _push(ssrRenderComponent(unref(ShoppingBag), null, null, _parent));
-			_push(`${ssrInterpolate(__props.wardrobe ? "Инвентарь" : "Магазин")}</h1><div class="flex flex-wrap items-center gap-4" data-v-cd711ff9>`);
+			_push(`${ssrInterpolate(__props.wardrobe ? "Инвентарь" : "Магазин")}</h1><div class="flex flex-wrap items-center gap-4" data-v-2fb4003a>`);
 			if (unref(balance) !== void 0) {
-				_push(`<span class="funds" title="Баланс кристаллов" data-v-cd711ff9>`);
+				_push(`<span class="funds" title="Баланс кристаллов" data-v-2fb4003a>`);
 				_push(ssrRenderComponent(CrystalIcon_default, { class: "size-6" }, null, _parent));
 				_push(`${ssrInterpolate(unref(balance).toLocaleString("ru-RU"))}</span>`);
 			} else _push(`<!---->`);
@@ -459,7 +465,7 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 						if (__props.wardrobe) _push(ssrRenderComponent(unref(ShoppingBag), { size: 18 }, null, _parent, _scopeId));
 						else _push(ssrRenderComponent(unref(Backpack), { size: 18 }, null, _parent, _scopeId));
 						_push(` ${ssrInterpolate(__props.wardrobe ? "Магазин" : "Инвентарь")}`);
-						if (!__props.wardrobe && unref(items).length) _push(`<span class="text-muted" data-v-cd711ff9${_scopeId}>${ssrInterpolate(unref(items).length)}</span>`);
+						if (!__props.wardrobe && unref(items).length) _push(`<span class="text-muted" data-v-2fb4003a${_scopeId}>${ssrInterpolate(unref(items).length)}</span>`);
 						else _push(`<!---->`);
 					} else return [
 						__props.wardrobe ? (openBlock(), createBlock(unref(ShoppingBag), {
@@ -479,32 +485,32 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 				_: 1
 			}, _parent));
 			_push(`</div></header>`);
-			if (unref(loadError)) _push(`<p role="alert" class="issue" data-v-cd711ff9>${ssrInterpolate(unref(loadError))} <button class="underline" data-v-cd711ff9>Повторить</button></p>`);
+			if (unref(loadError)) _push(`<p role="alert" class="issue" data-v-2fb4003a>${ssrInterpolate(unref(loadError))} <button class="underline" data-v-2fb4003a>Повторить</button></p>`);
 			else _push(`<!---->`);
 			if (!__props.wardrobe) {
-				_push(`<!--[--><article class="pack-hero" data-v-cd711ff9><div class="showcase" aria-hidden="true" data-v-cd711ff9><div class="orbit" data-v-cd711ff9></div><div class="featured-pack" data-v-cd711ff9>`);
+				_push(`<!--[--><article class="pack-hero" data-v-2fb4003a><div class="showcase" aria-hidden="true" data-v-2fb4003a><div class="orbit" data-v-2fb4003a></div><div class="featured-pack" data-v-2fb4003a>`);
 				_push(ssrRenderComponent(ShopPack_default, null, null, _parent));
-				_push(`</div></div><div class="copy" data-v-cd711ff9><small data-v-cd711ff9>`);
+				_push(`</div></div><div class="copy" data-v-2fb4003a><small data-v-2fb4003a>`);
 				_push(ssrRenderComponent(unref(Layers), { size: 16 }, null, _parent));
-				_push(`${ssrInterpolate(unref(collections).length)} коллекции · 3 предмета</small><h2 data-v-cd711ff9>Универсальный пак</h2><p data-v-cd711ff9>Внутри рамка аватара, фон профиля и цвет ника. У каждой вещи своя случайная коллекция и редкость.</p><button class="btn primary" data-v-cd711ff9> Посмотреть пак `);
+				_push(`${ssrInterpolate(unref(collections).length)} коллекции · 3 предмета</small><h2 data-v-2fb4003a>Универсальный пак</h2><p data-v-2fb4003a>Внутри рамка аватара, фон профиля и цвет ника. У каждой вещи своя случайная коллекция и редкость.</p><button class="btn primary" data-v-2fb4003a> Посмотреть пак `);
 				if (unref(catalog)) {
-					_push(`<span class="cost" data-v-cd711ff9>`);
+					_push(`<span class="cost" data-v-2fb4003a>`);
 					_push(ssrRenderComponent(CrystalIcon_default, { class: "size-5" }, null, _parent));
 					_push(`${ssrInterpolate(unref(catalog).price)}</span>`);
 				} else _push(`<!---->`);
 				_push(ssrRenderComponent(unref(ChevronRight), { size: 18 }, null, _parent));
-				_push(`</button></div></article><section class="info" data-v-cd711ff9><h2 data-v-cd711ff9>`);
+				_push(`</button></div></article><section class="info" data-v-2fb4003a><h2 data-v-2fb4003a>`);
 				_push(ssrRenderComponent(unref(Sparkles), {
 					size: 19,
 					class: "text-accent"
 				}, null, _parent));
-				_push(`Шансы выпадения</h2><ul class="chance-row" data-v-cd711ff9><!--[-->`);
+				_push(`Шансы выпадения</h2><ul class="chance-row" data-v-2fb4003a><!--[-->`);
 				ssrRenderList(unref(tiers), (key) => {
-					_push(`<li style="${ssrRenderStyle({ color: unref(rarities)[key].color })}" data-v-cd711ff9>${ssrInterpolate(unref(rarities)[key].label)} <b data-v-cd711ff9>${ssrInterpolate(unref(catalog) ? unref(catalog).chances[key] + "%" : "…")}</b></li>`);
+					_push(`<li style="${ssrRenderStyle({ color: unref(rarities)[key].color })}" data-v-2fb4003a>${ssrInterpolate(unref(rarities)[key].label)} <b data-v-2fb4003a>${ssrInterpolate(unref(catalog) ? unref(catalog).chances[key] + "%" : "…")}</b></li>`);
 				});
-				_push(`<!--]--></ul><p data-v-cd711ff9> У каждой коллекции шанс 25%. У каждого легендарного дизайна всего 50 экземпляров. Когда они закончатся, вместо легендарной вещи выпадет эпическая. </p></section><div class="notes" data-v-cd711ff9><p data-v-cd711ff9>`);
+				_push(`<!--]--></ul><p data-v-2fb4003a> У каждой коллекции шанс 25%. У каждого легендарного дизайна всего 50 экземпляров. Когда они закончатся, вместо легендарной вещи выпадет эпическая. </p></section><div class="notes" data-v-2fb4003a><p data-v-2fb4003a>`);
 				_push(ssrRenderComponent(CrystalIcon_default, { class: "size-5" }, null, _parent));
-				_push(`<span data-v-cd711ff9>За каждые 5 XP в играх и тестах ты получаешь 1 кристалл. `);
+				_push(`<span data-v-2fb4003a>За каждые 5 XP в играх и тестах ты получаешь 1 кристалл. `);
 				_push(ssrRenderNuxtLink(NuxtLink, { to: "/games" }, {
 					default: withCtx((_, _push, _parent, _scopeId) => {
 						if (_push) _push(`К играм →`);
@@ -512,14 +518,14 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					}),
 					_: 1
 				}, _parent));
-				_push(`</span></p><p data-v-cd711ff9>`);
+				_push(`</span></p><p data-v-2fb4003a>`);
 				_push(ssrRenderComponent(unref(Sparkles), {
 					size: 19,
 					class: "text-accent"
 				}, null, _parent));
 				_push(`Первый пак даёт 15 XP, первая вещь из серии «Зачарованный лес» — 20 XP. Надень вещи всех трёх типов и получи ещё 25 XP. За первое открытие пяти паков сразу получишь достижение «Дай пять!» и 25 XP. </p></div><!--]-->`);
 			} else if (unref(inventory)) {
-				_push(`<!--[--><nav class="inventory-tabs" aria-label="Разделы инвентаря" data-v-cd711ff9>`);
+				_push(`<!--[--><nav class="inventory-tabs" aria-label="Разделы инвентаря" data-v-2fb4003a>`);
 				_push(ssrRenderNuxtLink(NuxtLink, {
 					to: "/inventory",
 					class: { selected: !unref(album) },
@@ -554,7 +560,7 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					badges: unref(badges)
 				}, null, _parent));
 				else {
-					_push(`<!--[--><div class="fitting" data-v-cd711ff9>`);
+					_push(`<!--[--><div class="fitting" data-v-2fb4003a>`);
 					if (unref(outfit).background) _push(ssrRenderComponent(ShopScene_default, {
 						class: "scenery",
 						art: unref(outfit).background
@@ -565,7 +571,7 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 						frame: unref(outfit).frame,
 						class: "size-20"
 					}, null, _parent));
-					_push(`<div class="min-w-0" data-v-cd711ff9><small data-v-cd711ff9>Твой профиль</small><strong${ssrRenderAttrs(mergeProps({ class: "break-anywhere block text-2xl" }, unref(nickAttrs)(unref(outfit).nickname)))} data-v-cd711ff9>${ssrInterpolate(unref(nickname))}</strong>`);
+					_push(`<div class="min-w-0" data-v-2fb4003a><small data-v-2fb4003a>Твой профиль</small><strong${ssrRenderAttrs(mergeProps({ class: "break-anywhere block text-2xl" }, unref(nickAttrs)(unref(outfit).nickname)))} data-v-2fb4003a>${ssrInterpolate(unref(nickname))}</strong>`);
 					if (unref(account) && unref(legal)?.visibility.profile) _push(ssrRenderNuxtLink(NuxtLink, { to: "/players/" + unref(account).publicId }, {
 						default: withCtx((_, _push, _parent, _scopeId) => {
 							if (_push) _push(`Посмотреть профиль ↗`);
@@ -574,7 +580,7 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 						_: 1
 					}, _parent));
 					else _push(`<!---->`);
-					_push(`</div></div><div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm" data-v-cd711ff9><p role="status" class="text-muted" data-v-cd711ff9> Надето ${ssrInterpolate(unref(equipped).length)} из 3 · Вещей ${ssrInterpolate(unref(items).length)} · Дизайнов ${ssrInterpolate(unref(stacks).length)}</p>`);
+					_push(`</div></div><div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm" data-v-2fb4003a><p role="status" class="text-muted" data-v-2fb4003a> Надето ${ssrInterpolate(unref(equipped).length)} из 3 · Вещей ${ssrInterpolate(unref(items).length)} · Дизайнов ${ssrInterpolate(unref(stacks).length)}</p>`);
 					if (unref(badges).length) _push(ssrRenderNuxtLink(NuxtLink, {
 						to: "/account?achievements=collections",
 						class: "inline-flex items-center gap-1.5 py-1 font-semibold text-accent hover:underline"
@@ -595,7 +601,7 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					else _push(`<!---->`);
 					_push(`</div>`);
 					if (!unref(items).length) {
-						_push(`<p class="empty" data-v-cd711ff9> Здесь появятся вещи после открытия первого пака. `);
+						_push(`<p class="empty" data-v-2fb4003a> Здесь появятся вещи после открытия первого пака. `);
 						_push(ssrRenderNuxtLink(NuxtLink, { to: "/shop" }, {
 							default: withCtx((_, _push, _parent, _scopeId) => {
 								if (_push) _push(`В магазин →`);
@@ -607,46 +613,46 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					} else {
 						_push(`<!--[-->`);
 						if (unref(sale)) {
-							_push(`<div class="sale" data-v-cd711ff9><div data-v-cd711ff9><h2 class="flex items-center gap-2 font-bold" data-v-cd711ff9>`);
+							_push(`<div class="sale" data-v-2fb4003a><div data-v-2fb4003a><h2 class="flex items-center gap-2 font-bold" data-v-2fb4003a>`);
 							_push(ssrRenderComponent(unref(Layers), {
 								size: 18,
 								class: "shrink-0 text-accent"
 							}, null, _parent));
-							_push(`Всего дубликатов · ${ssrInterpolate(unref(sale).count)}</h2><p data-v-cd711ff9>Каждая лишняя копия стоит 1 кристалл. Для продажи одного дизайна нажми «•••» на карточке.</p>`);
-							if (unref(filter) !== "all" || unref(rarity) !== "all") _push(`<p data-v-cd711ff9>Продажа действует на весь инвентарь.</p>`);
+							_push(`Всего дубликатов · ${ssrInterpolate(unref(sale).count)}</h2><p data-v-2fb4003a>Каждая лишняя копия стоит 1 кристалл. Для продажи одного дизайна нажми «•••» на карточке.</p>`);
+							if (unref(filter) !== "all" || unref(rarity) !== "all") _push(`<p data-v-2fb4003a>Продажа действует на весь инвентарь.</p>`);
 							else _push(`<!---->`);
-							if (unref(keptSerials).length) _push(`<p class="serials" data-v-cd711ff9> Сохраним ${ssrInterpolate(unref(keptSerials).join(", "))}. </p>`);
+							if (unref(keptSerials).length) _push(`<p class="serials" data-v-2fb4003a> Сохраним ${ssrInterpolate(unref(keptSerials).join(", "))}. Номера проданных дубликатов сгорят навсегда. </p>`);
 							else _push(`<!---->`);
-							_push(`</div><button class="btn secondary"${includeBooleanAttr(unref(busy) || !!unref(loadError)) ? " disabled" : ""} data-v-cd711ff9>${ssrInterpolate(unref(selling) ? "Продаём…" : "Продать все дубликаты")} <span class="payout" data-v-cd711ff9>+${ssrInterpolate(unref(sale).count)} `);
+							_push(`</div><button class="btn secondary"${includeBooleanAttr(unref(busy) || !!unref(loadError)) ? " disabled" : ""} data-v-2fb4003a>${ssrInterpolate(unref(selling) ? "Продаём…" : "Продать все дубликаты")} <span class="payout" data-v-2fb4003a>+${ssrInterpolate(unref(sale).count)} `);
 							_push(ssrRenderComponent(CrystalIcon_default, { class: "size-5" }, null, _parent));
 							_push(`</span></button></div>`);
 						} else _push(`<!---->`);
 						if (unref(sold) !== void 0) {
-							_push(`<p class="sale-result" role="status" data-v-cd711ff9>`);
+							_push(`<p class="sale-result" role="status" data-v-2fb4003a>`);
 							_push(ssrRenderComponent(unref(Check), { size: 18 }, null, _parent));
 							if (unref(sold)) {
-								_push(`<!--[--> Продано дубликатов · ${ssrInterpolate(unref(sold))} <span class="price" data-v-cd711ff9>+${ssrInterpolate(unref(sold))} `);
+								_push(`<!--[--> Продано дубликатов · ${ssrInterpolate(unref(sold))} <span class="price" data-v-2fb4003a>+${ssrInterpolate(unref(sold))} `);
 								_push(ssrRenderComponent(CrystalIcon_default, { class: "size-5" }, null, _parent));
-								_push(`<span class="sr-only" data-v-cd711ff9>к балансу</span></span><!--]-->`);
+								_push(`<span class="sr-only" data-v-2fb4003a>к балансу</span></span><!--]-->`);
 							} else _push(`<!--[-->Эти дубликаты уже проданы.<!--]-->`);
 							_push(`</p>`);
 						} else _push(`<!---->`);
-						if (unref(error)) _push(`<p role="alert" class="issue" data-v-cd711ff9>${ssrInterpolate(unref(error))}</p>`);
+						if (unref(error)) _push(`<p role="alert" class="issue" data-v-2fb4003a>${ssrInterpolate(unref(error))}</p>`);
 						else _push(`<!---->`);
-						_push(`<div class="filters" data-v-cd711ff9><div class="pills" data-v-cd711ff9><!--[-->`);
+						_push(`<div class="filters" data-v-2fb4003a><div class="pills" data-v-2fb4003a><!--[-->`);
 						ssrRenderList(["all", ...unref(slotKeys)], (key) => {
-							_push(`<button${ssrRenderAttr("aria-pressed", unref(filter) === key)} data-v-cd711ff9>${ssrInterpolate(key === "all" ? "Все" : unref(slots)[key])}</button>`);
+							_push(`<button${ssrRenderAttr("aria-pressed", unref(filter) === key)} data-v-2fb4003a>${ssrInterpolate(key === "all" ? "Все" : unref(slots)[key])}</button>`);
 						});
-						_push(`<!--]--></div><select aria-label="Редкость" data-v-cd711ff9><option value="all" data-v-cd711ff9${includeBooleanAttr(Array.isArray(unref(rarity)) ? ssrLooseContain(unref(rarity), "all") : ssrLooseEqual(unref(rarity), "all")) ? " selected" : ""}>Любая редкость</option><!--[-->`);
+						_push(`<!--]--></div><select aria-label="Редкость" data-v-2fb4003a><option value="all" data-v-2fb4003a${includeBooleanAttr(Array.isArray(unref(rarity)) ? ssrLooseContain(unref(rarity), "all") : ssrLooseEqual(unref(rarity), "all")) ? " selected" : ""}>Любая редкость</option><!--[-->`);
 						ssrRenderList(unref(tiers), (key) => {
-							_push(`<option${ssrRenderAttr("value", key)} data-v-cd711ff9${includeBooleanAttr(Array.isArray(unref(rarity)) ? ssrLooseContain(unref(rarity), key) : ssrLooseEqual(unref(rarity), key)) ? " selected" : ""}>${ssrInterpolate(unref(rarities)[key].label)}</option>`);
+							_push(`<option${ssrRenderAttr("value", key)} data-v-2fb4003a${includeBooleanAttr(Array.isArray(unref(rarity)) ? ssrLooseContain(unref(rarity), key) : ssrLooseEqual(unref(rarity), key)) ? " selected" : ""}>${ssrInterpolate(unref(rarities)[key].label)}</option>`);
 						});
 						_push(`<!--]--></select></div>`);
-						if (!unref(visible).length) _push(`<p class="empty" data-v-cd711ff9>Таких предметов пока нет.</p>`);
+						if (!unref(visible).length) _push(`<p class="empty" data-v-2fb4003a>Таких предметов пока нет.</p>`);
 						else _push(`<!---->`);
-						_push(`<div class="grid-items" data-v-cd711ff9><!--[-->`);
+						_push(`<div class="grid-items" data-v-2fb4003a><!--[-->`);
 						ssrRenderList(unref(visible), ({ key, item, copies, keep }) => {
-							_push(`<article class="owned" data-v-cd711ff9>`);
+							_push(`<article class="owned" data-v-2fb4003a>`);
 							_push(ssrRenderComponent(InventoryActions_default, {
 								keep,
 								count: copies.length - 1,
@@ -659,15 +665,15 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 								name: unref(nickname),
 								count: copies.length
 							}, null, _parent));
-							_push(`<small data-v-cd711ff9>${ssrInterpolate(unref(themes)[item.theme].title)}</small>`);
+							_push(`<small data-v-2fb4003a>${ssrInterpolate(unref(themes)[item.theme].title)}</small>`);
 							if (item.serial && copies.length > 1) {
-								_push(`<select class="copy-picker"${ssrRenderAttr("aria-label", `Номер экземпляра · ${unref(slots)[item.slot]} «${unref(itemName)(item)}»`)}${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("value", item.id)} data-v-cd711ff9><!--[-->`);
+								_push(`<select class="copy-picker"${ssrRenderAttr("aria-label", `Номер экземпляра · ${unref(slots)[item.slot]} «${unref(itemName)(item)}»`)}${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("value", item.id)} data-v-2fb4003a><!--[-->`);
 								ssrRenderList(copies, (copy) => {
-									_push(`<option${ssrRenderAttr("value", copy.id)} data-v-cd711ff9> №${ssrInterpolate(copy.serial)}${ssrInterpolate(copy.equipped ? " · Надето" : "")}</option>`);
+									_push(`<option${ssrRenderAttr("value", copy.id)} data-v-2fb4003a> №${ssrInterpolate(copy.serial)}${ssrInterpolate(copy.equipped ? " · Надето" : "")}</option>`);
 								});
 								_push(`<!--]--></select>`);
 							} else _push(`<!---->`);
-							_push(`<button${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", item.equipped)} data-v-cd711ff9>`);
+							_push(`<button${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", item.equipped)} data-v-2fb4003a>`);
 							if (item.equipped) _push(ssrRenderComponent(unref(Check), { size: 16 }, null, _parent));
 							else _push(`<!---->`);
 							_push(`${ssrInterpolate(item.equipped ? "Снять" : "Надеть")}</button></article>`);
@@ -678,7 +684,7 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 				}
 				_push(`<!--]-->`);
 			} else if (unref(ready) && (!unref(account) || unref(account).mustChangePassword)) {
-				_push(`<div class="empty" data-v-cd711ff9><p data-v-cd711ff9>Войди в аккаунт, чтобы управлять своими вещами.</p>`);
+				_push(`<div class="empty" data-v-2fb4003a><p data-v-2fb4003a>Войди в аккаунт, чтобы управлять своими вещами.</p>`);
 				_push(ssrRenderNuxtLink(NuxtLink, {
 					class: "btn primary mt-4",
 					to: unref(login)
@@ -690,11 +696,11 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					_: 1
 				}, _parent));
 				_push(`</div>`);
-			} else if (!unref(loadError)) _push(`<p role="status" data-v-cd711ff9>Загрузка инвентаря…</p>`);
+			} else if (!unref(loadError)) _push(`<p role="status" data-v-2fb4003a>Загрузка инвентаря…</p>`);
 			else _push(`<!---->`);
-			_push(`<dialog aria-labelledby="pack-title" data-v-cd711ff9>`);
+			_push(`<dialog aria-labelledby="pack-title" data-v-2fb4003a>`);
 			if (unref(active)) {
-				_push(`<div class="pack-content" data-v-cd711ff9><header class="shop-head" data-v-cd711ff9><h2 id="pack-title" data-v-cd711ff9>${ssrInterpolate(unref(revealing) ? "Открываем…" : unref(drops).length ? "Твои вещи" : "Универсальный пак")}</h2><button aria-label="Закрыть" class="icon-btn"${includeBooleanAttr(unref(busy)) ? " disabled" : ""} data-v-cd711ff9>`);
+				_push(`<div class="pack-content" data-v-2fb4003a><header class="shop-head" data-v-2fb4003a><h2 id="pack-title" data-v-2fb4003a>${ssrInterpolate(unref(revealing) ? "Открываем…" : unref(drops).length ? "Твои вещи" : "Универсальный пак")}</h2><button aria-label="Закрыть" class="icon-btn"${includeBooleanAttr(unref(busy)) ? " disabled" : ""} data-v-2fb4003a>`);
 				_push(ssrRenderComponent(unref(X), null, null, _parent));
 				_push(`</button></header>`);
 				if (unref(revealing)) _push(ssrRenderComponent(PackReveal_default, {
@@ -702,20 +708,20 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					onDone: ($event) => revealing.value = false
 				}, null, _parent));
 				else if (unref(drops).length) {
-					_push(`<!--[--><p class="muted" role="status" data-v-cd711ff9>${ssrInterpolate(unref(bundles).length > 1 ? "Открыто 5 паков. Все 15 вещей в инвентаре." : "Пак открыт. Вещи уже в инвентаре.")}</p><!--[-->`);
+					_push(`<!--[--><p class="muted" role="status" data-v-2fb4003a>${ssrInterpolate(unref(bundles).length > 1 ? "Открыто 5 паков. Все 15 вещей в инвентаре." : "Пак открыт. Вещи уже в инвентаре.")}</p><!--[-->`);
 					ssrRenderList(unref(bundles), (bundle, index) => {
-						_push(`<section class="bundle" data-v-cd711ff9>`);
-						if (unref(bundles).length > 1) _push(`<h3 class="mt-4 font-bold" data-v-cd711ff9>Пак ${ssrInterpolate(index + 1)}</h3>`);
+						_push(`<section class="bundle" data-v-2fb4003a>`);
+						if (unref(bundles).length > 1) _push(`<h3 class="mt-4 font-bold" data-v-2fb4003a>Пак ${ssrInterpolate(index + 1)}</h3>`);
 						else _push(`<!---->`);
-						_push(`<div class="trio" data-v-cd711ff9><!--[-->`);
+						_push(`<div class="trio" data-v-2fb4003a><!--[-->`);
 						ssrRenderList(bundle, (item) => {
-							_push(`<article class="owned reveal" data-v-cd711ff9>`);
+							_push(`<article class="owned reveal" data-v-2fb4003a>`);
 							_push(ssrRenderComponent(ShopItem_default, {
 								item,
 								seed: unref(seed),
 								name: unref(nickname)
 							}, null, _parent));
-							_push(`<small data-v-cd711ff9>${ssrInterpolate(unref(themes)[item.theme].title)}</small><button${includeBooleanAttr(unref(busy) || !!unref(order)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", item.equipped)} data-v-cd711ff9>`);
+							_push(`<small data-v-2fb4003a>${ssrInterpolate(unref(themes)[item.theme].title)}</small><button${includeBooleanAttr(unref(busy) || !!unref(order)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", item.equipped)} data-v-2fb4003a>`);
 							if (item.equipped) _push(ssrRenderComponent(unref(Check), { size: 15 }, null, _parent));
 							else _push(`<!---->`);
 							_push(`${ssrInterpolate(item.equipped ? "Снять" : "Надеть")}</button></article>`);
@@ -724,15 +730,15 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					});
 					_push(`<!--]--><!--]-->`);
 				} else if (unref(catalog)?.pack === "mixed") {
-					_push(`<!--[--><p class="muted" data-v-cd711ff9>Здесь можно примерить вещи. В паке коллекция и редкость выпадут случайно.</p><div class="pills odds" role="group" aria-label="Коллекция для просмотра" data-v-cd711ff9><!--[-->`);
+					_push(`<!--[--><p class="muted" data-v-2fb4003a>Здесь можно примерить вещи. В паке коллекция и редкость выпадут случайно.</p><div class="pills odds" role="group" aria-label="Коллекция для просмотра" data-v-2fb4003a><!--[-->`);
 					ssrRenderList(unref(collections), (theme) => {
-						_push(`<button style="${ssrRenderStyle({ color: unref(themes)[theme].ink })}"${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", unref(active) === theme)} data-v-cd711ff9>${ssrInterpolate(unref(themes)[theme].title)}</button>`);
+						_push(`<button style="${ssrRenderStyle({ color: unref(themes)[theme].ink })}"${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", unref(active) === theme)} data-v-2fb4003a>${ssrInterpolate(unref(themes)[theme].title)}</button>`);
 					});
-					_push(`<!--]--></div><div class="pills odds" role="group" aria-label="Редкость для просмотра" data-v-cd711ff9><!--[-->`);
+					_push(`<!--]--></div><div class="pills odds" role="group" aria-label="Редкость для просмотра" data-v-2fb4003a><!--[-->`);
 					ssrRenderList(unref(tiers), (key) => {
-						_push(`<button style="${ssrRenderStyle({ color: unref(rarities)[key].color })}"${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", unref(tier) === key)} data-v-cd711ff9>${ssrInterpolate(unref(rarities)[key].label)} ${ssrInterpolate(unref(catalog).chances[key])}% </button>`);
+						_push(`<button style="${ssrRenderStyle({ color: unref(rarities)[key].color })}"${includeBooleanAttr(unref(busy)) ? " disabled" : ""}${ssrRenderAttr("aria-pressed", unref(tier) === key)} data-v-2fb4003a>${ssrInterpolate(unref(rarities)[key].label)} ${ssrInterpolate(unref(catalog).chances[key])}% </button>`);
 					});
-					_push(`<!--]--></div><div class="trio" data-v-cd711ff9><!--[-->`);
+					_push(`<!--]--></div><div class="trio" data-v-2fb4003a><!--[-->`);
 					ssrRenderList(unref(slotKeys), (slot) => {
 						_push(ssrRenderComponent(ShopItem_default, {
 							key: slot,
@@ -745,11 +751,14 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 							name: unref(nickname)
 						}, null, _parent));
 					});
-					_push(`<!--]--></div><div class="stock" data-v-cd711ff9><b data-v-cd711ff9>Легендарные вещи · ${ssrInterpolate(unref(themes)[unref(active)].title)}</b><div class="flex flex-wrap gap-x-4 gap-y-1" data-v-cd711ff9><!--[-->`);
+					_push(`<!--]--></div><div class="stock" data-v-2fb4003a><b data-v-2fb4003a>Легендарные вещи · ${ssrInterpolate(unref(themes)[unref(active)].title)}</b><div class="flex flex-wrap gap-x-4 gap-y-1" data-v-2fb4003a><!--[-->`);
 					ssrRenderList(unref(stock), (edition) => {
-						_push(`<span data-v-cd711ff9>${ssrInterpolate(unref(slots)[edition.slot])} · ${ssrInterpolate(edition.remaining)} из ${ssrInterpolate(edition.capacity)}</span>`);
+						_push(`<span data-v-2fb4003a>${ssrInterpolate(unref(slots)[edition.slot])} · ${ssrInterpolate(edition.remaining)} из ${ssrInterpolate(edition.capacity)} `);
+						if (edition.returned) _push(`<!--[--> (включая возвращённые — ${ssrInterpolate(edition.returned)})<!--]-->`);
+						else _push(`<!---->`);
+						_push(`</span>`);
 					});
-					_push(`<!--]--></div><p data-v-cd711ff9>Если тираж закончился, шанс 1% переходит к эпической вещи. Возможны повторы.</p></div>`);
+					_push(`<!--]--></div><p data-v-2fb4003a>Если тираж закончился, шанс 1% переходит к эпической вещи. Возможны повторы.</p></div>`);
 					if (!unref(account) || unref(account).mustChangePassword) _push(ssrRenderNuxtLink(NuxtLink, {
 						to: unref(login),
 						class: "btn primary w-full"
@@ -762,11 +771,11 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					}, _parent));
 					else _push(`<!---->`);
 					_push(`<!--]-->`);
-				} else if (unref(catalog) && !unref(loadError)) _push(`<p data-v-cd711ff9> Магазин обновляется. <button class="underline" data-v-cd711ff9>Обновить</button></p>`);
-				else if (!unref(loadError)) _push(`<p data-v-cd711ff9>Загружаем коллекцию…</p>`);
+				} else if (unref(catalog) && !unref(loadError)) _push(`<p data-v-2fb4003a> Магазин обновляется. <button class="underline" data-v-2fb4003a>Обновить</button></p>`);
+				else if (!unref(loadError)) _push(`<p data-v-2fb4003a>Загружаем коллекцию…</p>`);
 				else _push(`<!---->`);
 				if (!unref(revealing) && unref(catalog)?.pack === "mixed" && unref(inventory)) {
-					_push(`<div class="actions" data-v-cd711ff9><div class="funds-row" data-v-cd711ff9><span class="funds" title="Баланс кристаллов" data-v-cd711ff9>`);
+					_push(`<div class="actions" data-v-2fb4003a><div class="funds-row" data-v-2fb4003a><span class="funds" title="Баланс кристаллов" data-v-2fb4003a>`);
 					_push(ssrRenderComponent(CrystalIcon_default, { class: "size-5" }, null, _parent));
 					_push(`${ssrInterpolate(unref(balance))}</span>`);
 					if (unref(short) && !unref(order)) _push(ssrRenderNuxtLink(NuxtLink, {
@@ -793,9 +802,9 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 					}, _parent));
 					else _push(`<!---->`);
 					_push(`</div>`);
-					if (unref(waitSeconds)) _push(`<button class="btn primary" disabled data-v-cd711ff9>Повторить через ${ssrInterpolate(unref(waitSeconds))} с</button>`);
+					if (unref(waitSeconds)) _push(`<button class="btn primary" disabled data-v-2fb4003a>Повторить через ${ssrInterpolate(unref(waitSeconds))} с</button>`);
 					else if (unref(order)) {
-						_push(`<button class="btn primary"${includeBooleanAttr(unref(busy)) ? " disabled" : ""} data-v-cd711ff9>`);
+						_push(`<button class="btn primary"${includeBooleanAttr(unref(busy)) ? " disabled" : ""} data-v-2fb4003a>`);
 						if (unref(busy)) _push(`<!--[-->Открываем…<!--]-->`);
 						else {
 							_push(`<!--[-->Повторить запрос · ${ssrInterpolate(unref(order).price)} `);
@@ -804,24 +813,24 @@ var CosmeticShop_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 						}
 						_push(`</button>`);
 					} else {
-						_push(`<!--[--><button class="btn primary"${includeBooleanAttr(unref(busy) || !!unref(loadError) || !!unref(short)) ? " disabled" : ""} data-v-cd711ff9>${ssrInterpolate(unref(drops).length ? "Открыть ещё" : "Купить и открыть")} <span class="cost" data-v-cd711ff9>${ssrInterpolate(unref(catalog).price)} `);
+						_push(`<!--[--><button class="btn primary"${includeBooleanAttr(unref(busy) || !!unref(loadError) || !!unref(short)) ? " disabled" : ""} data-v-2fb4003a>${ssrInterpolate(unref(drops).length ? "Открыть ещё" : "Купить и открыть")} <span class="cost" data-v-2fb4003a>${ssrInterpolate(unref(catalog).price)} `);
 						_push(ssrRenderComponent(CrystalIcon_default, { class: "size-4" }, null, _parent));
 						_push(`</span></button>`);
 						if (unref(catalog).bulkSize === 5) {
-							_push(`<button class="btn secondary"${includeBooleanAttr(unref(busy) || !!unref(loadError) || unref(inventory).balance < unref(catalog).price * 5) ? " disabled" : ""} data-v-cd711ff9> Открыть 5 шт. <span class="cost" data-v-cd711ff9>${ssrInterpolate(unref(catalog).price * 5)} `);
+							_push(`<button class="btn secondary"${includeBooleanAttr(unref(busy) || !!unref(loadError) || unref(inventory).balance < unref(catalog).price * 5) ? " disabled" : ""} data-v-2fb4003a> Открыть 5 шт. <span class="cost" data-v-2fb4003a>${ssrInterpolate(unref(catalog).price * 5)} `);
 							_push(ssrRenderComponent(CrystalIcon_default, { class: "size-4" }, null, _parent));
 							_push(`</span></button>`);
 						} else _push(`<!---->`);
 						_push(`<!--]-->`);
 					}
 					if (unref(error) || unref(loadError)) {
-						_push(`<p role="alert" class="issue" data-v-cd711ff9>${ssrInterpolate(unref(error) || unref(loadError))} `);
-						if (unref(loadError)) _push(`<button class="underline" data-v-cd711ff9>Повторить</button>`);
+						_push(`<p role="alert" class="issue" data-v-2fb4003a>${ssrInterpolate(unref(error) || unref(loadError))} `);
+						if (unref(loadError)) _push(`<button class="underline" data-v-2fb4003a>Повторить</button>`);
 						else _push(`<!---->`);
 						_push(`</p>`);
 					} else _push(`<!---->`);
 					_push(`</div>`);
-				} else if (unref(loadError)) _push(`<p role="alert" class="issue" data-v-cd711ff9>${ssrInterpolate(unref(loadError))} <button class="underline" data-v-cd711ff9>Повторить</button></p>`);
+				} else if (unref(loadError)) _push(`<p role="alert" class="issue" data-v-2fb4003a>${ssrInterpolate(unref(loadError))} <button class="underline" data-v-2fb4003a>Повторить</button></p>`);
 				else _push(`<!---->`);
 				_push(`</div>`);
 			} else _push(`<!---->`);
@@ -836,7 +845,7 @@ CosmeticShop_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) =>
 	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("components/CosmeticShop.vue");
 	return _sfc_setup ? _sfc_setup(props, ctx) : void 0;
 };
-var CosmeticShop_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(CosmeticShop_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-cd711ff9"]]), { __name: "CosmeticShop" });
+var CosmeticShop_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(CosmeticShop_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-2fb4003a"]]), { __name: "CosmeticShop" });
 
 export { CosmeticShop_default as C };
-//# sourceMappingURL=CosmeticShop-BNfrpG-o.mjs.map
+//# sourceMappingURL=CosmeticShop-DumdX1sj.mjs.map

@@ -1,4 +1,4 @@
-import { C as CosmeticShop_default } from './CosmeticShop-BNfrpG-o.mjs';
+import { C as CosmeticShop_default } from './CosmeticShop-DumdX1sj.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { g as ssrRenderComponent, w as mergeProps, R as useSSRContext } from '../_/vue.mjs';
 import './nuxt-link-C7lyHbVu.mjs';
@@ -44,4 +44,4 @@ _sfc_main.setup = (props, ctx) => {
 var inventory_default = /*#__PURE__*/ _plugin_vue_export_helper_default(_sfc_main, [["ssrRender", _sfc_ssrRender]]);
 
 export { inventory_default as default };
-//# sourceMappingURL=inventory-BRUYrwqg.mjs.map
+//# sourceMappingURL=inventory-DQSTZWo7.mjs.map
