@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { nickAttrs } from '~/cosmetics'
-import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, ScanEye, MessagesSquare, Palette } from '@lucide/vue'
+import { ArrowLeft, BookOpen, Check, Copy, Film, Flag, FlaskConical, Layers, ScanEye, MessagesSquare, Palette, Timer } from '@lucide/vue'
 import { playerName, playerPath, type PlayerProfile } from '~/players'
 import { origin } from '#shared/site'
 import { memoryTime, moveUnit } from '~/composables/useMemory'
+import { formatTime } from '~/composables/useReaction'
 
 const id = String(useRoute().params.publicId)
 if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) {
@@ -30,7 +31,9 @@ useSeoMeta({
 
 const accuracy = (v: number | null) => v === null ? '—' : v.toLocaleString('ru-RU') + '%'
 const results = !stats ? [] : [
-  { label: 'Старт Формулы-1', icon: Flag, value: stats.bestStart ? stats.bestStart + ' мс' : '—', note: 'Успешных стартов — ' + stats.starts },
+  { label: 'Старт Формулы-1', icon: Flag, value: formatTime(stats.bestStart), note: 'Успешных стартов — ' + stats.starts },
+  { label: 'Формула-1 · среднее за 5', icon: Timer, value: formatTime(stats.bestStartAverage),
+    note: stats.starts < 5 ? `Успешных стартов — ${stats.starts} из 5` : 'Лучшая серия за всё время' },
   { label: 'Пиксельная память', icon: Layers,
     value: stats.bestMoves && stats.bestTime ? stats.bestMoves + ' ' + moveUnit(stats.bestMoves) + ' · ' + memoryTime(stats.bestTime) : '—',
     note: 'Побед — ' + stats.wins },

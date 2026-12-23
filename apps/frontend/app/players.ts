@@ -21,6 +21,7 @@ export interface PlayerProfile extends PublicPlayer {
     published: number
     starts: number
     bestStart: number | null
+    bestStartAverage?: number | null
     wins: number
     bestMoves: number | null
     bestTime: number | null

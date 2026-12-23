@@ -1654,6 +1654,8 @@ test('average start badges require five verified finishes on the account and pay
   const { ReactionService } = require('../dist/reaction.service');
   const game = app.get(ReactionService);
   const player = await playerForProgress('five-starts@example.org', '198.51.100.220');
+  const { user } = await api('/auth/session', null, 200, player.accessToken);
+  const profile = () => api('/progress/players/' + user.publicId, null, 200);
   const identity = { browser: randomBytes(32), userId: player.id };
   const finish = async (ms, who = identity) => {
     const { attemptId } = await game.signal(who);
@@ -1679,6 +1681,7 @@ test('average start badges require five verified finishes on the account and pay
   assert.deepEqual(badges(four), []);
   assert.ok(!earned(four).includes('start-series'));
   assert.deepEqual((await game.standings(identity)).me.recent, [100, 100, 100, 100]);
+  assert.equal((await profile()).stats.bestStartAverage, null);
 
   const fifth = await game.signal(identity);
   await db.pool.query(
@@ -1695,6 +1698,7 @@ test('average start badges require five verified finishes on the account and pay
   const board = await submit(); // 100.2 ms must not round down to 100.
   assert.equal(board.average.me.best, 100.2);
   assert.equal(board.me.best, 100);
+  assert.equal((await profile()).stats.bestStartAverage, board.average.me.best);
   assert.deepEqual(await submit(), board);
   const five = await player.request();
   assert.deepEqual(badges(five), all.slice(0, 2));
@@ -1708,6 +1712,10 @@ test('average start badges require five verified finishes on the account and pay
   assert.deepEqual(await player.request(), six);
   await finish(2000);
   const seven = await player.request();
+  const { stats } = await profile();
+  assert.equal(stats.bestStart, 99);
+  assert.equal(stats.bestStartAverage, 100);
+  assert.ok(!('bestFiveTotal' in stats));
   assert.deepEqual(badges(seven), all);
   assert.equal(seven.xp, six.xp + 5);
   for (const id of ['start-series', ...all]) {

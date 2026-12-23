@@ -200,6 +200,7 @@ export function publicPlayer(s: PlayerRow) {
           published,
           starts,
           bestStart,
+          bestStartAverage: s.bestFiveTotal === null ? null : s.bestFiveTotal / 5,
           wins,
           bestMoves,
           bestTime,
