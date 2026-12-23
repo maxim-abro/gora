@@ -7,13 +7,13 @@ const styles = {
   "components/CollectionAlbum.vue": () => import('../build/CollectionAlbum-styles.B7RROoIZ.mjs').then(interopDefault),
   "components/CosmeticShop.vue": () => import('../build/CosmeticShop-styles.CjaZ2Lfw.mjs').then(interopDefault),
   "components/CrystalWallet.vue": () => import('../build/CrystalWallet-styles.D2_DCx7H.mjs').then(interopDefault),
-  "components/GameLeaderboard.vue": () => import('../build/GameLeaderboard-styles.Cu_mSgFa.mjs').then(interopDefault),
+  "components/GameLeaderboard.vue": () => import('../build/GameLeaderboard-styles.D8Bhdj7_.mjs').then(interopDefault),
   "components/InventoryActions.vue": () => import('../build/InventoryActions-styles.XiDagUVr.mjs').then(interopDefault),
   "components/NotificationCenter.vue": () => import('../build/NotificationCenter-styles.DqdTVUb8.mjs').then(interopDefault),
   "components/PackReveal.vue": () => import('../build/PackReveal-styles.D43RT7Vw.mjs').then(interopDefault),
   "components/PasswordInput.vue": () => import('../build/PasswordInput-styles.DPxL959S.mjs').then(interopDefault),
   "components/ProjectCover.vue": () => import('../build/ProjectCover-styles.CVvGKA_o.mjs').then(interopDefault),
-  "components/PublicGameBoard.vue": () => import('../build/PublicGameBoard-styles.dASm2FII.mjs').then(interopDefault),
+  "components/PublicGameBoard.vue": () => import('../build/PublicGameBoard-styles.DvwDZ1pv.mjs').then(interopDefault),
   "components/ShopItem.vue": () => import('../build/ShopItem-styles.CmfR7qkJ.mjs').then(interopDefault),
   "components/ShopPack.vue": () => import('../build/ShopPack-styles.DcPHbVUD.mjs').then(interopDefault),
   "components/ShopScene.vue": () => import('../build/ShopScene-styles.Dg6AlBY_.mjs').then(interopDefault),
@@ -26,7 +26,7 @@ const styles = {
   "layouts/default.vue": () => import('../build/default-styles.Coc6kGrS.mjs').then(interopDefault),
   "pages/(auth)/account.vue": () => import('../build/account-styles.B2i6S8Bo.mjs').then(interopDefault),
   "pages/(auth)/register.vue": () => import('../build/register-styles.DuDK3vi5.mjs').then(interopDefault),
-  "pages/leaderboard.vue": () => import('../build/leaderboard-styles.BAOGqKww.mjs').then(interopDefault),
+  "pages/leaderboard.vue": () => import('../build/leaderboard-styles.2ZUqWe5p.mjs').then(interopDefault),
   "pages/legal/[document].vue": () => import('../build/_document_-styles.b7ZsGTYu.mjs').then(interopDefault),
   "pages/museum/[[year]].vue": () => import('../build/HistoryLink-styles.FH3V605t.mjs').then(interopDefault),
   "pages/museum/history.vue": () => import('../build/history-styles.BLHIW-Xn.mjs').then(interopDefault),
@@ -34,7 +34,7 @@ const styles = {
   "pages/privacy-settings.vue": () => import('../build/privacy-settings-styles._tblmvw5.mjs').then(interopDefault)
 };
 
-const inlinedCSS = {"GameLeaderboard.Cwu_j8F8.css":[["components/GameLeaderboard.vue"]],"CosmeticShop.8q8vqowY.css":[["components/ShopPack.vue"],["components/ShopItem.vue"],["components/CollectionAlbum.vue"],["components/InventoryActions.vue"],["components/PackReveal.vue"],["components/CosmeticShop.vue"]],"ProjectCover.CVZ6YY31.css":[["components/ProjectCover.vue"]],"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"StyledAvatar.CraqHbKa.css":[["../../../packages/web/PlayerAvatar.vue"],["components/StyledAvatar.vue"]],"ShopScene.PKROlQG4.css":[["components/ShopScene.vue"]],"Achievements.C2i5UhHg.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"Nickname.D9JG217b.css":[["components/auth/Nickname.vue"]],"auth.DF4xRyRV.css":[["layouts/auth.vue"]],"default.Bho4B93k.css":[["layouts/default.vue","components/NotificationCenter.vue"],["layouts/default.vue"]],"account.DoY9eQNZ.css":[["pages/(auth)/account.vue","components/CrystalWallet.vue"],["pages/(auth)/account.vue"]],"register.EhJ9GIfb.css":[["pages/(auth)/register.vue"]],"leaderboard.B0m6I5Jx.css":[["pages/leaderboard.vue","components/PublicGameBoard.vue"],["pages/leaderboard.vue"]],"_document_.ykTOAzzl.css":[["pages/legal/[document].vue"]],"_year_.DACqSM8Z.css":[["pages/museum/[[year]].vue","components/museum/HistoryLink.vue"]],"history.9yoL_JhZ.css":[["pages/museum/history.vue","components/museum/Terminal.vue"],["pages/museum/history.vue","components/museum/Desktop.vue"],["pages/museum/history.vue"]],"_publicId_.CGGd1Lno.css":[["pages/players/[publicId].vue"]],"privacy-settings.CukMbOn-.css":[["pages/privacy-settings.vue"]]};
+const inlinedCSS = {"CosmeticShop.8q8vqowY.css":[["components/ShopPack.vue"],["components/ShopItem.vue"],["components/CollectionAlbum.vue"],["components/InventoryActions.vue"],["components/PackReveal.vue"],["components/CosmeticShop.vue"]],"ProjectCover.CVZ6YY31.css":[["components/ProjectCover.vue"]],"Form.DgA25zEz.css":[["components/PasswordInput.vue"]],"StyledAvatar.CraqHbKa.css":[["../../../packages/web/PlayerAvatar.vue"],["components/StyledAvatar.vue"]],"ShopScene.PKROlQG4.css":[["components/ShopScene.vue"]],"GameLeaderboard.D2eg83QO.css":[["components/GameLeaderboard.vue"]],"Achievements.C2i5UhHg.css":[["components/AccountLevel.vue"],["components/Achievements.vue"]],"Nickname.D9JG217b.css":[["components/auth/Nickname.vue"]],"auth.DF4xRyRV.css":[["layouts/auth.vue"]],"default.Bho4B93k.css":[["layouts/default.vue","components/NotificationCenter.vue"],["layouts/default.vue"]],"account.DoY9eQNZ.css":[["pages/(auth)/account.vue","components/CrystalWallet.vue"],["pages/(auth)/account.vue"]],"register.EhJ9GIfb.css":[["pages/(auth)/register.vue"]],"leaderboard.BSDwIsQH.css":[["pages/leaderboard.vue","components/PublicGameBoard.vue"],["pages/leaderboard.vue"]],"_document_.ykTOAzzl.css":[["pages/legal/[document].vue"]],"_year_.DACqSM8Z.css":[["pages/museum/[[year]].vue","components/museum/HistoryLink.vue"]],"history.9yoL_JhZ.css":[["pages/museum/history.vue","components/museum/Terminal.vue"],["pages/museum/history.vue","components/museum/Desktop.vue"],["pages/museum/history.vue"]],"_publicId_.CGGd1Lno.css":[["pages/players/[publicId].vue"]],"privacy-settings.CukMbOn-.css":[["pages/privacy-settings.vue"]]};
 
 export { styles as default, inlinedCSS };
 //# sourceMappingURL=styles.mjs.map

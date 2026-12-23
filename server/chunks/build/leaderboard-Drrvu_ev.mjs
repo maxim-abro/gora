@@ -7,7 +7,7 @@ import { Trophy, RefreshCw, Crown, Award, Zap, ArrowUpRight, Flag } from '@lucid
 import { p as playerName, a as playerPath } from './players-CfRbK2_I.mjs';
 import { m as moveUnit, a as memoryTime } from './useMemory-tw395chO.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, Y as includeBooleanAttr, y as withCtx, x as ssrInterpolate, U as createTextVNode, _ as toDisplayString, h as renderVNode, j as createVNode, a1 as openBlock, a2 as createBlock, N as createCommentVNode, k as resolveDynamicComponent, F as computed, W as ssrRenderClass, V as ssrRenderAttr, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, Z as withAsyncContext, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, Y as includeBooleanAttr, y as withCtx, x as ssrInterpolate, U as createTextVNode, _ as toDisplayString, h as renderVNode, j as createVNode, a1 as openBlock, a2 as createBlock, N as createCommentVNode, k as resolveDynamicComponent, F as computed, J as isRef, E as ref, ad as useModel, V as ssrRenderAttr, W as ssrRenderClass, ae as mergeModels, R as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';
@@ -37,46 +37,69 @@ var formatTime = (ms) => ms ? `${String(ms).replace(".", ",")} мс` : "—";
 var GameLeaderboard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "GameLeaderboard",
 	__ssrInlineRender: true,
-	props: {
+	props: /*@__PURE__*/ mergeModels({
 		board: {},
 		memory: { type: Boolean },
+		personal: { type: Boolean },
 		loading: { type: Boolean },
 		busy: { type: Boolean },
 		unavailable: { type: Boolean }
-	},
-	emits: ["refresh"],
+	}, {
+		"byAverage": {
+			type: Boolean,
+			default: false
+		},
+		"byAverageModifiers": {}
+	}),
+	emits: /*@__PURE__*/ mergeModels(["refresh"], ["update:byAverage"]),
 	setup(__props) {
 		const props = __props;
+		const byAverage = useModel(__props, "byAverage");
+		const ranking = computed(() => {
+			if (!byAverage.value) return props.board;
+			return props.board && "average" in props.board ? props.board.average : void 0;
+		});
+		const starts = computed(() => {
+			const me = props.board?.me;
+			return me && "recent" in me ? me.recent.length : 0;
+		});
+		const failed = computed(() => props.unavailable || byAverage.value && !props.loading && !ranking.value);
 		const id = (player) => "pilot" in player ? player.pilot : player.player;
-		const isMine = (player) => !!props.board?.me && id(player) === id(props.board.me);
+		const isMine = (player) => !!ranking.value?.me && id(player) === id(ranking.value.me);
 		const guestName = (player) => (props.memory ? "Игрок " : "Пилот ") + id(player).padStart(3, "0");
 		return (_ctx, _push, _parent, _attrs) => {
 			_push(`<aside${ssrRenderAttrs(mergeProps({
 				class: ["board", { memory: __props.memory }],
 				"aria-labelledby": "leaders-title"
-			}, _attrs))} data-v-29208c2e><div class="board-head" data-v-29208c2e>`);
+			}, _attrs))} data-v-de02f827><div class="board-head" data-v-de02f827>`);
 			_push(ssrRenderComponent(unref(Trophy), {
 				size: 20,
 				"aria-hidden": "true"
 			}, null, _parent));
-			_push(`<h3 id="leaders-title" data-v-29208c2e>Топ-10</h3><button type="button" class="icon-btn"${includeBooleanAttr(__props.loading || __props.busy) ? " disabled" : ""} title="Обновить рейтинг" aria-label="Обновить рейтинг" data-v-29208c2e>`);
+			_push(`<h3 id="leaders-title" data-v-de02f827>Топ-10</h3><button type="button" class="icon-btn"${includeBooleanAttr(__props.loading || __props.busy) ? " disabled" : ""} title="Обновить рейтинг" aria-label="Обновить рейтинг" data-v-de02f827>`);
 			_push(ssrRenderComponent(unref(RefreshCw), {
 				size: 17,
 				class: { "animate-spin": __props.loading }
 			}, null, _parent));
-			_push(`</button></div><p class="board-note" data-v-29208c2e>${ssrInterpolate(__props.memory ? "При равенстве ходов решает время" : "Лучшее время каждого пилота")}</p>`);
-			if (__props.board?.me) _push(`<div class="my-place" role="status" data-v-29208c2e><span data-v-29208c2e>Твоё место</span><strong data-v-29208c2e>${ssrInterpolate(__props.board.me.rank)} <small data-v-29208c2e>из ${ssrInterpolate(__props.board.players)}</small></strong></div>`);
+			_push(`</button></div>`);
+			if (!__props.memory) _push(`<div class="race-modes" role="group" aria-label="Рейтинг Формулы-1" data-v-de02f827><button type="button"${ssrRenderAttr("aria-pressed", !byAverage.value)}${includeBooleanAttr(__props.busy || __props.loading) ? " disabled" : ""} data-v-de02f827>Лучший старт</button><button type="button"${ssrRenderAttr("aria-pressed", byAverage.value)}${includeBooleanAttr(__props.busy || __props.loading) ? " disabled" : ""} data-v-de02f827>Среднее за 5</button></div>`);
 			else _push(`<!---->`);
-			if (__props.board?.me && typeof __props.board.me.best !== "number") _push(`<div class="best" data-v-29208c2e><span data-v-29208c2e>Личный рекорд</span><b data-v-29208c2e>${ssrInterpolate(__props.board.me.best.moves)} ${ssrInterpolate(unref(moveUnit)(__props.board.me.best.moves))} · ${ssrInterpolate(unref(memoryTime)(__props.board.me.best.ms))}</b></div>`);
+			if (__props.memory) _push(`<p class="board-note" data-v-de02f827>При равенстве ходов решает время</p>`);
+			else _push(`<p class="board-note" aria-live="polite" data-v-de02f827>${ssrInterpolate(byAverage.value ? "Лучшее среднее за 5 успешных стартов подряд" : "Лучшее время каждого пилота")}</p>`);
+			if (unref(ranking)?.me) _push(`<div class="my-place" role="status" data-v-de02f827><span data-v-de02f827>Твоё место</span><strong data-v-de02f827>${ssrInterpolate(unref(ranking).me.rank)} <small data-v-de02f827>из ${ssrInterpolate(unref(ranking).players)}</small></strong></div>`);
+			else if (byAverage.value && __props.personal && !unref(failed) && !__props.loading) _push(`<div class="my-place" role="status" data-v-de02f827><span data-v-de02f827>Стартов для зачёта</span><strong data-v-de02f827>${ssrInterpolate(unref(starts))} <small data-v-de02f827>из 5</small></strong></div>`);
 			else _push(`<!---->`);
-			if (__props.unavailable) _push(`<p class="board-error" role="status" data-v-29208c2e>Рейтинг недоступен. Попробуй обновить позже.</p>`);
+			if (unref(ranking)?.me && typeof unref(ranking).me.best !== "number") _push(`<div class="best" data-v-de02f827><span data-v-de02f827>Личный рекорд</span><b data-v-de02f827>${ssrInterpolate(unref(ranking).me.best.moves)} ${ssrInterpolate(unref(moveUnit)(unref(ranking).me.best.moves))} · ${ssrInterpolate(unref(memoryTime)(unref(ranking).me.best.ms))}</b></div>`);
+			else if (byAverage.value && typeof unref(ranking)?.me?.best === "number") _push(`<div class="best" data-v-de02f827><span data-v-de02f827>Твоё лучшее среднее</span><b data-v-de02f827>${ssrInterpolate(unref(formatTime)(unref(ranking).me.best))}</b></div>`);
 			else _push(`<!---->`);
-			if (__props.memory && __props.board?.top.length) _push(`<div class="columns" aria-hidden="true" data-v-29208c2e><span data-v-29208c2e>№</span><span data-v-29208c2e>Игрок</span><span data-v-29208c2e>Ходы</span><span data-v-29208c2e>Время</span></div>`);
+			if (unref(failed)) _push(`<p class="board-error" role="status" data-v-de02f827>Рейтинг недоступен. Попробуй обновить позже.</p>`);
 			else _push(`<!---->`);
-			if (__props.board?.top.length) {
-				_push(`<ol class="leader-list" data-v-29208c2e><!--[-->`);
-				ssrRenderList(__props.board.top, (entry) => {
-					_push(`<li class="${ssrRenderClass({ mine: isMine(entry) })}" data-v-29208c2e><span class="position"${ssrRenderAttr("data-rank", entry.rank)} data-v-29208c2e>${ssrInterpolate(entry.rank)}</span><span class="pilot-name" data-v-29208c2e>`);
+			if (__props.memory && unref(ranking)?.top.length) _push(`<div class="columns" aria-hidden="true" data-v-de02f827><span data-v-de02f827>№</span><span data-v-de02f827>Игрок</span><span data-v-de02f827>Ходы</span><span data-v-de02f827>Время</span></div>`);
+			else _push(`<!---->`);
+			if (unref(ranking)?.top.length) {
+				_push(`<ol class="leader-list" data-v-de02f827><!--[-->`);
+				ssrRenderList(unref(ranking).top, (entry) => {
+					_push(`<li class="${ssrRenderClass({ mine: isMine(entry) })}" data-v-de02f827><span class="position"${ssrRenderAttr("data-rank", entry.rank)} data-v-de02f827>${ssrInterpolate(entry.rank)}</span><span class="pilot-name" data-v-de02f827>`);
 					if (entry.publicId) _push(ssrRenderNuxtLink(NuxtLink, {
 						class: "profile-link",
 						to: unref(playerPath)(entry.publicId),
@@ -89,7 +112,7 @@ var GameLeaderboard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 									class: "ranking-avatar",
 									id: entry.avatarSeed ?? entry.publicId
 								}, null, _parent, _scopeId));
-								_push(`<span${ssrRenderAttrs(mergeProps({ class: "truncate" }, { ref_for: true }, unref(nickAttrs)(entry.outfit?.nickname)))} data-v-29208c2e${_scopeId}>${ssrInterpolate(entry.nickname || guestName(entry))}</span>`);
+								_push(`<span${ssrRenderAttrs(mergeProps({ class: "truncate" }, { ref_for: true }, unref(nickAttrs)(entry.outfit?.nickname)))} data-v-de02f827${_scopeId}>${ssrInterpolate(entry.nickname || guestName(entry))}</span>`);
 							} else return [createVNode(StyledAvatar_default, {
 								frame: entry.outfit?.frame,
 								class: "ranking-avatar",
@@ -98,26 +121,31 @@ var GameLeaderboard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 						}),
 						_: 2
 					}, _parent));
-					else _push(`<span class="truncate" data-v-29208c2e>${ssrInterpolate(entry.nickname || guestName(entry))}</span>`);
-					if (isMine(entry)) _push(`<small data-v-29208c2e>ты</small>`);
+					else _push(`<span class="truncate" data-v-de02f827>${ssrInterpolate(entry.nickname || guestName(entry))}</span>`);
+					if (isMine(entry)) _push(`<small data-v-de02f827>ты</small>`);
 					else _push(`<!---->`);
 					_push(`</span>`);
-					if ("moves" in entry) _push(`<!--[--><b data-v-29208c2e>${ssrInterpolate(entry.moves)}<span class="sr-only" data-v-29208c2e>${ssrInterpolate(unref(moveUnit)(entry.moves))}</span></b><b data-v-29208c2e>${ssrInterpolate(unref(memoryTime)(entry.ms))}</b><!--]-->`);
-					else _push(`<b data-v-29208c2e>${ssrInterpolate(unref(formatTime)(entry.ms))}</b>`);
+					if ("moves" in entry) _push(`<!--[--><b data-v-de02f827>${ssrInterpolate(entry.moves)}<span class="sr-only" data-v-de02f827>${ssrInterpolate(unref(moveUnit)(entry.moves))}</span></b><b data-v-de02f827>${ssrInterpolate(unref(memoryTime)(entry.ms))}</b><!--]-->`);
+					else _push(`<b data-v-de02f827>${ssrInterpolate(unref(formatTime)(entry.ms))}</b>`);
 					_push(`</li>`);
 				});
 				_push(`<!--]--></ol>`);
-			} else if (!__props.unavailable) {
-				_push(`<div class="no-scores" data-v-29208c2e>`);
+			} else if (!unref(failed)) {
+				_push(`<div class="no-scores" data-v-de02f827>`);
 				_push(ssrRenderComponent(unref(Flag), {
 					size: 32,
 					"aria-hidden": "true"
 				}, null, _parent));
-				if (__props.loading) _push(`<p data-v-29208c2e>Загружаем результаты…</p>`);
-				else _push(`<!--[--><strong data-v-29208c2e>Пока нет результатов</strong><p data-v-29208c2e>${ssrInterpolate(__props.memory ? "Собери все пары, чтобы попасть в рейтинг." : "Дождись, пока погаснут огни, и займи первое место.")}</p><!--]-->`);
+				if (__props.loading) _push(`<p data-v-de02f827>Загружаем результаты…</p>`);
+				else {
+					_push(`<!--[--><strong data-v-de02f827>Пока нет результатов</strong>`);
+					if (byAverage.value) _push(`<p data-v-de02f827>Сделай 5 успешных стартов, чтобы попасть в рейтинг.</p>`);
+					else _push(`<p data-v-de02f827>${ssrInterpolate(__props.memory ? "Собери все пары, чтобы попасть в рейтинг." : "Дождись, пока погаснут огни, и займи первое место.")}</p>`);
+					_push(`<!--]-->`);
+				}
 				_push(`</div>`);
 			} else _push(`<!---->`);
-			if (__props.board?.top.some((p) => p.nickname || p.publicId)) _push(ssrRenderNuxtLink(NuxtLink, {
+			if (unref(ranking)?.top.some((p) => p.nickname || p.publicId)) _push(ssrRenderNuxtLink(NuxtLink, {
 				class: "mt-2 inline-flex items-center gap-1 text-xs text-muted",
 				to: "/legal/publication",
 				target: "_blank"
@@ -148,7 +176,7 @@ GameLeaderboard_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx)
 	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("components/GameLeaderboard.vue");
 	return _sfc_setup$2 ? _sfc_setup$2(props, ctx) : void 0;
 };
-var GameLeaderboard_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(GameLeaderboard_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-29208c2e"]]), { __name: "GameLeaderboard" });
+var GameLeaderboard_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(GameLeaderboard_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-de02f827"]]), { __name: "GameLeaderboard" });
 // app/components/PublicGameBoard.vue?vue&type=script&setup=true&lang.ts
 var PublicGameBoard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "PublicGameBoard",
@@ -156,7 +184,8 @@ var PublicGameBoard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 	props: { game: {} },
 	async setup(__props) {
 		let __temp, __restore;
-		const endpoint = __props.game === "start" ? "/reaction/leaderboard" : "/memory/leaderboard";
+		const byAverage = ref(false);
+		const endpoint = computed(() => __props.game === "memory" ? "/memory/leaderboard" : "/reaction/leaderboard" + (byAverage.value ? "?include=average" : ""));
 		const { data, error, status, refresh } = ([__temp, __restore] = withAsyncContext(() => useFetch(endpoint, {
 			baseURL: useRuntimeConfig().public.apiOrigin,
 			credentials: "omit",
@@ -164,8 +193,10 @@ var PublicGameBoard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ 
 			timeout: 6e3
 		}, "$wfsiUXLUcb")), __temp = await __temp, __restore(), __temp);
 		return (_ctx, _push, _parent, _attrs) => {
-			_push(`<div${ssrRenderAttrs(mergeProps({ class: "game-board" }, _attrs))} data-v-08682469>`);
+			_push(`<div${ssrRenderAttrs(mergeProps({ class: "game-board" }, _attrs))} data-v-d0db6c4f>`);
 			_push(ssrRenderComponent(GameLeaderboard_default, {
+				"by-average": unref(byAverage),
+				"onUpdate:byAverage": ($event) => isRef(byAverage) ? byAverage.value = $event : null,
 				board: unref(data) ?? void 0,
 				memory: __props.game === "memory",
 				busy: false,
@@ -194,7 +225,7 @@ PublicGameBoard_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx)
 	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("components/PublicGameBoard.vue");
 	return _sfc_setup$1 ? _sfc_setup$1(props, ctx) : void 0;
 };
-var PublicGameBoard_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(PublicGameBoard_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-08682469"]]), { __name: "PublicGameBoard" });
+var PublicGameBoard_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(PublicGameBoard_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-d0db6c4f"]]), { __name: "PublicGameBoard" });
 // app/pages/leaderboard.vue?vue&type=script&setup=true&lang.ts
 var leaderboard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "leaderboard",
@@ -436,4 +467,4 @@ leaderboard_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => 
 var leaderboard_default = /*#__PURE__*/ _plugin_vue_export_helper_default(leaderboard_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-6069b42d"]]);
 
 export { leaderboard_default as default };
-//# sourceMappingURL=leaderboard-BkLLAWc8.mjs.map
+//# sourceMappingURL=leaderboard-Drrvu_ev.mjs.map

@@ -4,7 +4,7 @@ import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
 import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
 import { a as projects, b as projectPath, o as origin, c as catalogProjects, p as publicPaths, s as sections, l as legalTitles, d as authPages, e as eras, m as museumPath } from '../_/site.mjs';
-import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Rocket, Flag, Timer, Gauge, Zap, FlaskConical, Target, Hand, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Leaf, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck } from '@lucide/vue';
+import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Rocket, Flag, Timer, ListOrdered, Gauge, Zap, FlaskConical, Target, Hand, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Leaf, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
 import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as createElementBlock, D as h, E as ref, F as computed, G as shallowRef, H as cloneVNode, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
@@ -157,7 +157,7 @@ const details = {
   start: {
     title: "\u0421\u0442\u0430\u0440\u0442 \u0424\u043E\u0440\u043C\u0443\u043B\u044B-1 \u2014 \u0442\u0435\u0441\u0442 \u0441\u043A\u043E\u0440\u043E\u0441\u0442\u0438 \u0440\u0435\u0430\u043A\u0446\u0438\u0438 \u043E\u043D\u043B\u0430\u0439\u043D",
     description: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C \u0440\u0435\u0430\u043A\u0446\u0438\u044E \u043D\u0430 \u0441\u0442\u0430\u0440\u0442\u0435 \u0424\u043E\u0440\u043C\u0443\u043B\u044B-1. \u0414\u043E\u0436\u0434\u0438\u0441\u044C, \u043F\u043E\u043A\u0430 \u043F\u043E\u0433\u0430\u0441\u043D\u0443\u0442 \u043F\u044F\u0442\u044C \u043A\u0440\u0430\u0441\u043D\u044B\u0445 \u043E\u0433\u043D\u0435\u0439, \u043D\u0430\u0436\u043C\u0438 \u043F\u0440\u043E\u0431\u0435\u043B \u0438 \u0441\u0440\u0430\u0432\u043D\u0438 \u0441\u0432\u043E\u0451 \u0432\u0440\u0435\u043C\u044F \u0432 \u043C\u0438\u043B\u043B\u0438\u0441\u0435\u043A\u0443\u043D\u0434\u0430\u0445 \u0441 \u0442\u043E\u043F-10 \u043F\u0438\u043B\u043E\u0442\u043E\u0432.",
-    how: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438 \u0441\u0432\u0435\u0442\u043E\u0444\u043E\u0440 \u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u0433\u0430\u0441\u043D\u0443\u0442 \u0432\u0441\u0435 \u043E\u0433\u043D\u0438. \u041D\u0430\u0436\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0435\u043B. \u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0440\u0430\u043D\u043D\u0438\u0439 \u0441\u0442\u0430\u0440\u0442 \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u0444\u0430\u043B\u044C\u0441\u0442\u0430\u0440\u0442\u043E\u043C. \u0412 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0435 \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u0442\u0432\u043E\u0439 \u043B\u0443\u0447\u0448\u0438\u0439 \u0441\u0442\u0430\u0440\u0442. \u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0432\u0441\u0435\u043C. \u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u044C XP, \u0432\u043E\u0439\u0434\u0438 \u043F\u0435\u0440\u0435\u0434 \u0441\u0442\u0430\u0440\u0442\u043E\u043C."
+    how: "\u0417\u0430\u043F\u0443\u0441\u0442\u0438 \u0441\u0432\u0435\u0442\u043E\u0444\u043E\u0440 \u0438 \u0434\u043E\u0436\u0434\u0438\u0441\u044C, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u0433\u0430\u0441\u043D\u0443\u0442 \u0432\u0441\u0435 \u043E\u0433\u043D\u0438. \u041D\u0430\u0436\u043C\u0438 \u043A\u043D\u043E\u043F\u043A\u0443 \u0438\u043B\u0438 \u043F\u0440\u043E\u0431\u0435\u043B. \u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0440\u0430\u043D\u043D\u0438\u0439 \u0441\u0442\u0430\u0440\u0442 \u0441\u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u0444\u0430\u043B\u044C\u0441\u0442\u0430\u0440\u0442\u043E\u043C. \u0412 \u0442\u043E\u043F-10 \u043C\u043E\u0436\u043D\u043E \u0441\u0440\u0430\u0432\u043D\u0438\u0442\u044C \u043B\u0443\u0447\u0448\u0438\u0439 \u0441\u0442\u0430\u0440\u0442 \u0438\u043B\u0438 \u043B\u0443\u0447\u0448\u0435\u0435 \u0441\u0440\u0435\u0434\u043D\u0435\u0435 \u0432\u0440\u0435\u043C\u044F \u0437\u0430 \u043F\u044F\u0442\u044C \u0443\u0441\u043F\u0435\u0448\u043D\u044B\u0445 \u0441\u0442\u0430\u0440\u0442\u043E\u0432 \u043F\u043E\u0434\u0440\u044F\u0434. \u0427\u0442\u043E\u0431\u044B \u043F\u043E\u043B\u0443\u0447\u0430\u0442\u044C XP, \u0432\u043E\u0439\u0434\u0438 \u043F\u0435\u0440\u0435\u0434 \u0441\u0442\u0430\u0440\u0442\u043E\u043C."
   },
   color: {
     title: "\u041A\u043E\u043B\u0431\u0430 RGB \u2014 \u0438\u0433\u0440\u0430 \u043D\u0430 \u043F\u043E\u0434\u0431\u043E\u0440 \u0446\u0432\u0435\u0442\u0430 \u043E\u043D\u043B\u0430\u0439\u043D",
@@ -1223,7 +1223,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-BkLLAWc8.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-Drrvu_ev.mjs'))
 	},
 	{
 		name: "login",
@@ -1757,6 +1757,7 @@ var icons = {
 	mix: FlaskConical,
 	reaction: Zap,
 	racer: Gauge,
+	"start-series": ListOrdered,
 	"start-avg-300": Timer,
 	"start-avg-200": Flag,
 	"start-avg-100": Rocket,
@@ -1950,7 +1951,7 @@ function createSession(base) {
 	const scoreRequests = /* @__PURE__ */ new Set();
 	function api(path, data, method, signal) {
 		const task = request(path, data, method, signal);
-		if (path !== "/reaction/finish" && path !== "/interface/answer" && path !== "/memory/reveal" && path !== "/choices/vote") return task;
+		if (path.split("?")[0] !== "/reaction/finish" && path !== "/interface/answer" && path !== "/memory/reveal" && path !== "/choices/vote") return task;
 		scoreRequests.add(task);
 		return task.finally(() => scoreRequests.delete(task));
 	}
@@ -2238,7 +2239,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BFCl7857.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-38-QcAa7.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
