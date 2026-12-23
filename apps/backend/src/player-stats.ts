@@ -54,9 +54,15 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        SELECT author_id, count(*)::int AS published FROM choice_questions q JOIN eligible u ON u.id=q.author_id
        WHERE (u.reset_at IS NULL OR coalesce(q.reviewed_at,q.created_at) > u.reset_at)
          AND status IN ('published','deleted') GROUP BY author_id
-     ), race AS (
-       SELECT user_id, count(*)::int AS starts, min(ms) AS best
+     ), race_windows AS (
+       SELECT p.user_id, r.ms, count(*) OVER last_five AS finishes, sum(r.ms) OVER last_five AS total
        FROM reaction_players p JOIN eligible u ON u.id=p.user_id JOIN reaction_results r ON r.player_id=p.id
+       WINDOW last_five AS (PARTITION BY p.user_id ORDER BY r.recorded_at, r.attempt_id
+                            ROWS BETWEEN 4 PRECEDING AND CURRENT ROW)
+     ), race AS (
+       SELECT user_id, count(*)::int AS starts, min(ms) AS best,
+              (min(total) FILTER (WHERE finishes=5))::int AS best_five_total
+       FROM race_windows
        GROUP BY user_id
      ), memory AS (
        SELECT DISTINCT ON (user_id) user_id, (count(*) OVER (PARTITION BY user_id))::int AS wins, moves, ms
@@ -118,6 +124,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(edit.crystal_adjustment,0)::float8 AS "crystalAdjustment",
        coalesce(v.votes,0) AS votes, coalesce(a.published,0) AS published,
        coalesce(r.starts,0) AS starts, coalesce(r.best<=250,false)::int AS fast, r.best AS "bestStart",
+       r.best_five_total AS "bestFiveTotal",
        coalesce(i.played,0) AS "interfacePlayed",coalesce(i.wins,0) AS "interfaceWins",
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
        m.moves AS "bestMoves", m.ms::float8 AS "bestTime",

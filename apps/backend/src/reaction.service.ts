@@ -92,7 +92,7 @@ export class ReactionService {
     const recent = mine
       ? (
           await c.query<{ ms: number }>(
-            'SELECT ms FROM reaction_results WHERE player_id=$1 ORDER BY recorded_at DESC LIMIT 5',
+            'SELECT ms FROM reaction_results WHERE player_id=$1 ORDER BY recorded_at DESC, attempt_id DESC LIMIT 5',
             [id],
           )
         ).rows

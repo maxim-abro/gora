@@ -30,6 +30,7 @@ const titles = new Map(
     published: 0,
     starts: 0,
     fast: 0,
+    bestFiveTotal: null,
     wins: 0,
     efficient: 0,
     quizzes: 0,

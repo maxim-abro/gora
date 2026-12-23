@@ -14,7 +14,7 @@ type Stats = { best: number | null; results: number[] }
 
 const statsKey = 'roxy-racing.starts.guest.v2'
 const limit = 10_000
-export const formatTime = (ms?: number | null) => ms ? `${ms} мс` : '—'
+export const formatTime = (ms?: number | null) => ms ? `${String(ms).replace('.', ',')} мс` : '—'
 
 function validTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= limit
@@ -53,8 +53,8 @@ export function useReaction() {
   const best = computed(() => personal.value?.best ?? local.value.best)
   const recent = computed(() => result.value ?? personal.value?.recent.at(-1) ?? local.value.results.at(-1))
   const average = computed(() => {
-    const results = personal.value?.recent ?? local.value.results
-    if (results.length) return Math.round(results.reduce((sum, n) => sum + n, 0) / results.length)
+    const results = personal.value?.recent ?? (account.value ? [] : local.value.results)
+    if (results.length === 5) return results.reduce((sum, n) => sum + n, 0) / 5
   })
 
   let timer: number

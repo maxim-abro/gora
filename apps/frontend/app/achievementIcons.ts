@@ -3,7 +3,7 @@ import {
   Gift, Hand, Mail, MoonStar, Snowflake, Sun, Trees, TreePine, WandSparkles,
   ShieldCheck, Backpack, ShoppingBag, Clapperboard, Flag, FlaskConical, Footprints, Gamepad2, Gauge,
   GraduationCap, HandCoins, Layers, Leaf, MessagesSquare, Palette, PenLine, ScanEye,
-  Film, Pickaxe, Popcorn, Sparkles, Swords, Target, Tickets, Trophy, Zap,
+  Film, Pickaxe, Popcorn, Rocket, Sparkles, Swords, Target, Tickets, Timer, Trophy, Zap,
 } from '@lucide/vue'
 
 const icons: Record<string, typeof Trophy> = {
@@ -15,6 +15,7 @@ const icons: Record<string, typeof Trophy> = {
   newyear: Gift, 'series-newyear': TreePine, magic: Mail, 'series-magic': WandSparkles,
   'five-packs': Hand,
   portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
+  'start-avg-300': Timer, 'start-avg-200': Flag, 'start-avg-100': Rocket,
   interface: ScanEye, memory: Layers, sharp: Sparkles, explorer: Gamepad2,
   duel: Popcorn, festival: Tickets, marathon: Film, miner: Pickaxe,
 }

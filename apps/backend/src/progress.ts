@@ -42,6 +42,7 @@ export type Stats = {
   published: number;
   starts: number;
   fast: number;
+  bestFiveTotal: number | null;
   wins: number;
   efficient: number;
   quizzes: number;
@@ -341,6 +342,21 @@ export function progress(s: Stats) {
     ),
     badge('mix', 'Алхимик', 'Собери 10 оттенков в «Колбе RGB».', 'color', s.colors, 10, 25),
     badge('reaction', 'Молния', 'Стартуй в Ф1 за 250 мс или быстрее.', 'start', s.fast, 1, 25),
+    ...[
+      { ms: 300, title: 'Ровный темп', xp: 25 },
+      { ms: 200, title: 'Поул-позиция', xp: 50 },
+      { ms: 100, title: 'Быстрее света', xp: 100 },
+    ].map(({ ms, title, xp }) =>
+      badge(
+        `start-avg-${ms}`,
+        title,
+        `Покажи среднее время не больше ${ms} мс за 5 последних успешных стартов в Ф1.`,
+        'start',
+        Number(s.bestFiveTotal !== null && s.bestFiveTotal <= ms * 5),
+        1,
+        xp,
+      ),
+    ),
     badge(
       'racer',
       'Завсегдатай трассы',
