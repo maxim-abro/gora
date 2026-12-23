@@ -640,6 +640,9 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   const [a, b] = await Promise.all([finish(attempt), finish(attempt)]);
   assert.deepEqual(a, b);
   assert.deepEqual(a.me.recent, [200]);
+  const withAverage = (browserId, token) =>
+    api('/reaction/stats?include=average', { browserId }, 200, token);
+  assert.deepEqual((await withAverage(first)).average, { players: 0, top: [], me: null });
   await finish({ ...attempt, ms: 180 }, 409);
   const stale = await signal(first, 3000);
   await finish({ ...stale, ms: 100 }, 409);
@@ -668,6 +671,19 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   assert.deepEqual(Object.keys(publicBoard.top[0]).sort(), ['ms', 'nickname', 'pilot', 'rank']);
   assert.ok(publicBoard.top.every((e) => e.nickname === null));
   assert.equal((await stats(first)).me.rank, 12);
+  const { average, ...single } = await api('/reaction/leaderboard?include=average', null, 200);
+  assert.deepEqual(single, publicBoard);
+  assert.deepEqual(average, {
+    players: 1,
+    me: null,
+    top: [{ pilot: board.me.pilot, nickname: null, ms: 273.2, rank: 1 }],
+  });
+  assert.deepEqual((await withAverage(first)).average.me, {
+    pilot: board.me.pilot,
+    nickname: null,
+    best: 273.2,
+    rank: 1,
+  });
 
   const addr = 'racer@example.org';
   await db.pool.query('INSERT INTO users(email,password_hash,verified_at) VALUES($1,$2,now())', [
@@ -707,6 +723,7 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   assert.equal(accountBoard.me.pilot, remote.me.pilot);
   assert.equal(accountBoard.me.best, 210);
   assert.deepEqual(accountBoard.me.recent, [210]);
+  assert.equal((await withAverage(first, accessToken)).average.me, null);
   assert.deepEqual((await stats(first)).me, { ...board.me, rank: 12 });
   const better = await finish(await signal(first, 105, user.id), 200, accessToken);
   assert.equal(better.me.rank, 1);
@@ -744,6 +761,41 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
   assert.equal((await rename('Another', 409)).message, 'NICKNAME_COOLDOWN');
   assert.deepEqual((await api('/reaction/leaderboard', null, 200)).top[0], better.top[0]);
   assert.equal((await api(publicPath, null, 200)).nickname, null);
+});
+
+test('average standings keep the best consecutive five, ties and personal rank beyond the top ten', async () => {
+  const { digest } = require('../dist/security');
+  const browsers = Array.from({ length: 11 }, () => randomUUID());
+  // The runner at index 0 sets the same time later than index 1. Both share first place.
+  for (const [i, browser] of browsers.entries()) {
+    const ms = i < 2 ? 110 : 110 + i;
+    await db.pool.query(
+      `WITH p AS (INSERT INTO reaction_players(browser_hash) VALUES ($1) RETURNING id)
+       INSERT INTO reaction_results(player_id, attempt_id, ms, recorded_at)
+       SELECT id,gen_random_uuid(),t,'2026-01-01'::timestamptz + ($3::int + n)*interval '1 second'
+       FROM p, unnest($2::int[]) WITH ORDINALITY AS times(t,n)`,
+      [digest(browser), [20, 900, ms, ms, ms, ms, ms + 1, 950, 10], 20 - i],
+    );
+  }
+  const load = (i) => api('/reaction/stats?include=average', { browserId: browsers[i] }, 200);
+  const { average, me } = await load(10);
+  assert.equal(me.best, 10);
+  assert.deepEqual(me.recent, [120, 120, 121, 950, 10]);
+  assert.equal(average.me.best, 120.2);
+  assert.equal(average.me.rank, 11);
+  assert.ok(average.players >= 11);
+  assert.equal(average.top.length, 10);
+  assert.equal(
+    average.top.some((entry) => entry.pilot === me.pilot),
+    false,
+  );
+  assert.deepEqual(
+    average.top.map((entry) => entry.rank),
+    [1, 1, 3, 4, 5, 6, 7, 8, 9, 10],
+  );
+  assert.equal(average.top[0].pilot, (await load(1)).me.pilot);
+  assert.equal(average.top[1].pilot, (await load(0)).me.pilot);
+  assert.equal(average.top[0].ms, 110.2);
 });
 
 test('registration accepts optional nicknames, rejects invalid and duplicate names, and handles races', async () => {
@@ -1625,12 +1677,29 @@ test('average start badges require five verified finishes on the account and pay
   await assert.rejects(game.finish(identity, invalid.attemptId, 9999), /INVALID_START/);
   const four = await player.request();
   assert.deepEqual(badges(four), []);
+  assert.ok(!earned(four).includes('start-series'));
   assert.deepEqual((await game.standings(identity)).me.recent, [100, 100, 100, 100]);
 
-  await finish(101); // 100.2 ms must not round down to 100.
+  const fifth = await game.signal(identity);
+  await db.pool.query(
+    "UPDATE reaction_players SET signal_at=clock_timestamp()-interval '101 milliseconds' WHERE signal_id=$1",
+    [fifth.attemptId],
+  );
+  const submit = () =>
+    api(
+      '/reaction/finish?include=average',
+      { browserId: randomUUID(), ...fifth, ms: 101 },
+      200,
+      player.accessToken,
+    );
+  const board = await submit(); // 100.2 ms must not round down to 100.
+  assert.equal(board.average.me.best, 100.2);
+  assert.equal(board.me.best, 100);
+  assert.deepEqual(await submit(), board);
   const five = await player.request();
   assert.deepEqual(badges(five), all.slice(0, 2));
-  assert.equal(five.xp, four.xp + 5 + 25 + 50);
+  assert.ok(earned(five).includes('start-series'));
+  assert.equal(five.xp, four.xp + 5 + 15 + 25 + 50);
   const sixth = await finish(99); // [100, 100, 100, 101, 99] averages exactly 100.
   const six = await player.request();
   assert.deepEqual(badges(six), all);
@@ -1641,7 +1710,9 @@ test('average start badges require five verified finishes on the account and pay
   const seven = await player.request();
   assert.deepEqual(badges(seven), all);
   assert.equal(seven.xp, six.xp + 5);
-  for (const id of all) assert.equal(seven.notifications.filter((n) => n.id === id).length, 1);
+  for (const id of ['start-series', ...all]) {
+    assert.equal(seven.notifications.filter((n) => n.id === id).length, 1);
+  }
 });
 
 test('historical results count in consecutive fives, never as the five fastest starts', async () => {

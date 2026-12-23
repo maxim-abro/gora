@@ -22,7 +22,7 @@ export function createSession(base: string) {
   const scoreRequests = new Set<Promise<unknown>>()
   function api<T = void>(path: string, data?: object, method?: string, signal?: AbortSignal): Promise<T> {
     const task = request<T>(path, data, method, signal)
-    if (path !== '/reaction/finish' && path !== '/interface/answer' && path !== '/memory/reveal' && path !== '/choices/vote') return task
+    if (path.split('?')[0] !== '/reaction/finish' && path !== '/interface/answer' && path !== '/memory/reveal' && path !== '/choices/vote') return task
     scoreRequests.add(task)
     return task.finally(() => scoreRequests.delete(task))
   }

@@ -8,14 +8,25 @@ import { memoryTime, moveUnit, type MemoryBoard } from '~/composables/useMemory'
 const props = defineProps<{
   board?: Standings | MemoryBoard
   memory?: boolean
+  personal?: boolean
   loading: boolean
   busy: boolean
   unavailable: boolean
 }>()
 defineEmits<{ refresh: [] }>()
+const byAverage = defineModel<boolean>('byAverage', { default: false })
+const ranking = computed(() => {
+  if (!byAverage.value) return props.board
+  return props.board && 'average' in props.board ? props.board.average : undefined
+})
+const starts = computed(() => {
+  const me = props.board?.me
+  return me && 'recent' in me ? me.recent.length : 0
+})
+const failed = computed(() => props.unavailable || (byAverage.value && !props.loading && !ranking.value))
 type Player = { pilot: string } | { player: string }
 const id = (player: Player) => 'pilot' in player ? player.pilot : player.player
-const isMine = (player: Player) => !!props.board?.me && id(player) === id(props.board.me)
+const isMine = (player: Player) => !!ranking.value?.me && id(player) === id(ranking.value.me)
 const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пилот ') + id(player).padStart(3, '0')
 </script>
 
@@ -29,21 +40,34 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
         <RefreshCw :size="17" :class="{ 'animate-spin': loading }"/>
       </button>
     </div>
-    <p class="board-note">{{ memory ? 'При равенстве ходов решает время' : 'Лучшее время каждого пилота' }}</p>
-    <div v-if="board?.me" class="my-place" role="status">
+    <div v-if="!memory" class="race-modes" role="group" aria-label="Рейтинг Формулы-1">
+      <button type="button" :aria-pressed="!byAverage" :disabled="busy || loading" @click="byAverage = false">Лучший старт</button>
+      <button type="button" :aria-pressed="byAverage" :disabled="busy || loading" @click="byAverage = true">Среднее за 5</button>
+    </div>
+    <p v-if="memory" class="board-note">При равенстве ходов решает время</p>
+    <p v-else class="board-note" aria-live="polite">{{ byAverage ? 'Лучшее среднее за 5 успешных стартов подряд' : 'Лучшее время каждого пилота' }}</p>
+    <div v-if="ranking?.me" class="my-place" role="status">
       <span>Твоё место</span>
-      <strong>{{ board.me.rank }} <small>из {{ board.players }}</small></strong>
+      <strong>{{ ranking.me.rank }} <small>из {{ ranking.players }}</small></strong>
     </div>
-    <div v-if="board?.me && typeof board.me.best !== 'number'" class="best">
+    <div v-else-if="byAverage && personal && !failed && !loading" class="my-place" role="status">
+      <span>Стартов для зачёта</span>
+      <strong>{{ starts }} <small>из 5</small></strong>
+    </div>
+    <div v-if="ranking?.me && typeof ranking.me.best !== 'number'" class="best">
       <span>Личный рекорд</span>
-      <b>{{ board.me.best.moves }} {{ moveUnit(board.me.best.moves) }} · {{ memoryTime(board.me.best.ms) }}</b>
+      <b>{{ ranking.me.best.moves }} {{ moveUnit(ranking.me.best.moves) }} · {{ memoryTime(ranking.me.best.ms) }}</b>
     </div>
-    <p v-if="unavailable" class="board-error" role="status">Рейтинг недоступен. Попробуй обновить позже.</p>
-    <div v-if="memory && board?.top.length" class="columns" aria-hidden="true">
+    <div v-else-if="byAverage && typeof ranking?.me?.best === 'number'" class="best">
+      <span>Твоё лучшее среднее</span>
+      <b>{{ format(ranking.me.best) }}</b>
+    </div>
+    <p v-if="failed" class="board-error" role="status">Рейтинг недоступен. Попробуй обновить позже.</p>
+    <div v-if="memory && ranking?.top.length" class="columns" aria-hidden="true">
       <span>№</span><span>Игрок</span><span>Ходы</span><span>Время</span>
     </div>
-    <ol v-if="board?.top.length" class="leader-list">
-      <li v-for="entry in board.top" :key="id(entry)" :class="{ mine: isMine(entry) }">
+    <ol v-if="ranking?.top.length" class="leader-list">
+      <li v-for="entry in ranking.top" :key="id(entry)" :class="{ mine: isMine(entry) }">
         <span class="position" :data-rank="entry.rank">{{ entry.rank }}</span>
         <span class="pilot-name">
           <NuxtLink v-if="entry.publicId" class="profile-link" :to="playerPath(entry.publicId)"
@@ -61,15 +85,16 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
         <b v-else>{{ format(entry.ms) }}</b>
       </li>
     </ol>
-    <div v-else-if="!unavailable" class="no-scores">
+    <div v-else-if="!failed" class="no-scores">
       <Flag :size="32" aria-hidden="true"/>
       <p v-if="loading">Загружаем результаты…</p>
       <template v-else>
         <strong>Пока нет результатов</strong>
-        <p>{{ memory ? 'Собери все пары, чтобы попасть в рейтинг.' : 'Дождись, пока погаснут огни, и займи первое место.' }}</p>
+        <p v-if="byAverage">Сделай 5 успешных стартов, чтобы попасть в рейтинг.</p>
+        <p v-else>{{ memory ? 'Собери все пары, чтобы попасть в рейтинг.' : 'Дождись, пока погаснут огни, и займи первое место.' }}</p>
       </template>
     </div>
-    <NuxtLink v-if="board?.top.some(p=>p.nickname||p.publicId)" class="mt-2 inline-flex items-center gap-1 text-xs text-muted" to="/legal/publication" target="_blank">
+    <NuxtLink v-if="ranking?.top.some(p=>p.nickname||p.publicId)" class="mt-2 inline-flex items-center gap-1 text-xs text-muted" to="/legal/publication" target="_blank">
       Данные игроков только для просмотра <ArrowUpRight :size="14" aria-hidden="true" />
     </NuxtLink>
   </aside>
@@ -87,6 +112,20 @@ const guestName = (player: Player) => (props.memory ? 'Игрок ' : 'Пило�
 .board-head .icon-btn { margin-left:auto; margin-right:-.45rem; width:2rem; height:2rem; color:#a9bed0; }
 .board-head .icon-btn:hover { color:var(--mint); }
 .board-head button:disabled { opacity:.55; cursor:default; }
+.race-modes {
+  display:grid; grid-template-columns:repeat(2, 1fr); gap:.2rem;
+  width:min(100%, 22rem); margin:.7rem 0 .25rem; padding:.2rem;
+  border:1px solid #a9c9de29; border-radius:.8rem; background:#080f18;
+}
+.race-modes button {
+  min-height:2.2rem; padding:.3rem .2rem; border-radius:.6rem;
+  color:#b9c9da; font-size:.8rem; font-weight:650; line-height:1.2;
+}
+.race-modes button:enabled:hover { background:#a9c9de19; color:white; }
+.race-modes button[aria-pressed=true], .race-modes button[aria-pressed=true]:hover {
+  background:var(--mint); color:#081c19;
+}
+.race-modes button:disabled { cursor:default; }
 .board-note, .board-error, .no-scores p { font-size:.82rem; color:#a5b8cb; line-height:1.5; }
 .board-note { margin:.25rem 0 1rem; }
 .board-error { color:#ffaaa6; margin-bottom:.5rem; }

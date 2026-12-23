@@ -2,7 +2,7 @@
 import { useSession } from '~/account'
 import { useReaction, formatTime as format } from '~/composables/useReaction'
 
-const { reward, phase, lights, board, loading, saving, unavailable, best, recent, average,
+const { reward, phase, lights, board, byAverage, loading, saving, unavailable, best, recent, average,
   record, practice, warning, refresh, respond } = useReaction()
 const { progress } = useSession()
 const racer = computed(() => progress.value?.achievements.find(item => item.id === 'racer'))
@@ -68,7 +68,8 @@ function onKey(event: KeyboardEvent) {
         <div><span>Среднее за 5</span><b>{{ format(average) }}</b></div>
       </div>
     </div>
-    <GameLeaderboard :board="board" :loading="loading" :busy="saving || racing" :unavailable="unavailable" @refresh="refresh" />
+    <GameLeaderboard v-model:by-average="byAverage" personal :board="board" :loading="loading"
+      :busy="saving || racing" :unavailable="unavailable" @refresh="refresh" />
   </div>
 </template>
 

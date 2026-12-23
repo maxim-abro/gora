@@ -4,6 +4,17 @@ import type { PoolClient } from 'pg';
 import { Db } from './db';
 import { recordMilestones } from './notifications';
 import { resolvePlayer, type GamePlayer } from './game-player';
+import { fiveStartTotal, lastFiveStarts } from './reaction-series';
+
+const bestStart = `SELECT DISTINCT ON (player_id) player_id, ms, recorded_at FROM reaction_results
+                   ORDER BY player_id, ms, recorded_at`;
+const bestAverage = `SELECT DISTINCT ON (player_id) player_id, total::float8 / 5 AS ms, recorded_at
+                     FROM (
+                       SELECT r.player_id, r.recorded_at, ${fiveStartTotal} AS total
+                       FROM reaction_results r
+                       ${lastFiveStarts}
+                     ) series WHERE total IS NOT NULL
+                     ORDER BY player_id, total, recorded_at`;
 
 type Entry = {
   pilot: string;
@@ -31,7 +42,7 @@ export class ReactionService {
     });
   }
 
-  finish(player: GamePlayer, attemptId: string, ms: number) {
+  finish(player: GamePlayer, attemptId: string, ms: number, includeAverage = false) {
     return this.db.tx(async (c) => {
       const id = await resolvePlayer(c, 'reaction', player);
       if (!id) throw new ConflictException('INVALID_START');
@@ -58,22 +69,43 @@ export class ReactionService {
         // Only a freshly inserted finish counts. A signal or a retry never earns XP.
         await recordMilestones(c, player.userId);
       }
-      return this.board(c, id);
+      return this.board(c, id, includeAverage);
     });
   }
 
-  standings(player?: GamePlayer) {
+  standings(player?: GamePlayer, includeAverage = false) {
     return this.db.tx(async (c) =>
-      this.board(c, player ? await resolvePlayer(c, 'reaction', player) : null),
+      this.board(c, player ? await resolvePlayer(c, 'reaction', player) : null, includeAverage),
     );
   }
 
-  private async board(c: PoolClient, id: string | null) {
+  private async board(c: PoolClient, id: string | null, includeAverage: boolean) {
+    const single = await this.ranking(c, id, bestStart);
+    const me = single.me;
+    const recent = me
+      ? (
+          await c.query<{ ms: number }>(
+            'SELECT ms FROM reaction_results WHERE player_id=$1 ORDER BY recorded_at DESC, attempt_id DESC LIMIT 5',
+            [id],
+          )
+        ).rows
+          .map((row) => row.ms)
+          .reverse()
+      : [];
+    return {
+      ...single,
+      me: me && { ...me, recent },
+      ...(includeAverage && { average: await this.ranking(c, id, bestAverage) }),
+    };
+  }
+
+  private async ranking(
+    c: PoolClient,
+    id: string | null,
+    best: typeof bestStart | typeof bestAverage,
+  ) {
     const { rows } = await c.query<Entry>(
-      `WITH best AS (
-         SELECT DISTINCT ON (player_id) player_id, ms, recorded_at FROM reaction_results
-         ORDER BY player_id, ms, recorded_at
-       ), ranked AS (
+      `WITH best AS (${best}), ranked AS (
          SELECT player_id, ms, recorded_at, rank() OVER (ORDER BY ms)::int AS rank,
                 count(*) OVER ()::int AS players,
                 row_number() OVER (ORDER BY ms, recorded_at, player_id) AS pos
@@ -89,16 +121,6 @@ export class ReactionService {
       [id],
     );
     const mine = rows.find((row) => row.pilot === id);
-    const recent = mine
-      ? (
-          await c.query<{ ms: number }>(
-            'SELECT ms FROM reaction_results WHERE player_id=$1 ORDER BY recorded_at DESC, attempt_id DESC LIMIT 5',
-            [id],
-          )
-        ).rows
-          .map((row) => row.ms)
-          .reverse()
-      : [];
     return {
       players: rows[0]?.players ?? 0,
       top: rows.slice(0, 10).map(({ pilot, nickname, publicId, avatarSeed, outfit, ms, rank }) => ({
@@ -111,7 +133,7 @@ export class ReactionService {
         rank,
       })),
       me: mine
-        ? { pilot: mine.pilot, nickname: mine.nickname, rank: mine.rank, best: mine.ms, recent }
+        ? { pilot: mine.pilot, nickname: mine.nickname, rank: mine.rank, best: mine.ms }
         : null,
     };
   }

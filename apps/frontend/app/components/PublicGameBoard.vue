@@ -3,7 +3,9 @@ import type { Standings } from '~/composables/useReaction'
 import type { MemoryBoard } from '~/composables/useMemory'
 
 const { game } = defineProps<{ game: 'start' | 'memory' }>()
-const endpoint = game === 'start' ? '/reaction/leaderboard' : '/memory/leaderboard'
+const byAverage = ref(false)
+const endpoint = computed(() => game === 'memory' ? '/memory/leaderboard'
+  : '/reaction/leaderboard' + (byAverage.value ? '?include=average' : ''))
 const { data, error, status, refresh } = await useFetch<Standings | MemoryBoard>(endpoint, {
   baseURL: useRuntimeConfig().public.apiOrigin,
   credentials: 'omit',
@@ -14,7 +16,7 @@ const { data, error, status, refresh } = await useFetch<Standings | MemoryBoard>
 
 <template>
   <div class="game-board">
-    <GameLeaderboard :board="data ?? undefined" :memory="game === 'memory'" :busy="false"
+    <GameLeaderboard v-model:by-average="byAverage" :board="data ?? undefined" :memory="game === 'memory'" :busy="false"
       :loading="status === 'pending'" :unavailable="!!error" @refresh="refresh()" />
     <NuxtLink class="play" :to="'/games/' + game">Играть в «{{ game === 'start' ? 'Старт Формулы-1' : 'Пиксельную память' }}» →</NuxtLink>
   </div>

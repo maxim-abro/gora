@@ -1,6 +1,7 @@
 import type { Outfit } from '@gora/shared';
 import type { Pool, PoolClient } from 'pg';
 import { colorLimit, progress, type Stats } from './progress';
+import { fiveStartTotal, lastFiveStarts } from './reaction-series';
 
 type PlayerRow = Stats & {
   profile: boolean;
@@ -55,13 +56,12 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        WHERE (u.reset_at IS NULL OR coalesce(q.reviewed_at,q.created_at) > u.reset_at)
          AND status IN ('published','deleted') GROUP BY author_id
      ), race_windows AS (
-       SELECT p.user_id, r.ms, count(*) OVER last_five AS finishes, sum(r.ms) OVER last_five AS total
+       SELECT p.user_id, r.ms, ${fiveStartTotal} AS total
        FROM reaction_players p JOIN eligible u ON u.id=p.user_id JOIN reaction_results r ON r.player_id=p.id
-       WINDOW last_five AS (PARTITION BY p.user_id ORDER BY r.recorded_at, r.attempt_id
-                            ROWS BETWEEN 4 PRECEDING AND CURRENT ROW)
+       ${lastFiveStarts}
      ), race AS (
        SELECT user_id, count(*)::int AS starts, min(ms) AS best,
-              (min(total) FILTER (WHERE finishes=5))::int AS best_five_total
+              min(total)::int AS best_five_total
        FROM race_windows
        GROUP BY user_id
      ), memory AS (

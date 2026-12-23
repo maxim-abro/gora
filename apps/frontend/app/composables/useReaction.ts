@@ -3,10 +3,14 @@ import { getBrowserId } from '~/gameBrowser'
 
 type Pilot = { pilot: string; publicId?: string; avatarSeed?: string; outfit?: import('@gora/shared').Outfit; nickname: string | null; rank: number }
 type Entry = Pilot & { ms: number }
-export type Standings = {
+type Ranking = {
   players: number
   top: Entry[]
+  me: (Pilot & { best: number }) | null
+}
+export type Standings = Ranking & {
   me: (Pilot & { best: number; recent: number[] }) | null
+  average?: Ranking
 }
 type Signal = { attemptId: string; browserId: string }
 type Phase = 'ready' | 'waiting' | 'go' | 'early' | 'timeout' | 'result'
@@ -38,6 +42,8 @@ export function useReaction() {
   const phase = ref<Phase>('ready')
   const lights = ref(0)
   const board = shallowRef<Standings>()
+  const byAverage = ref(false)
+  const boardQuery = computed(() => byAverage.value ? '?include=average' : '')
   const loading = ref(false)
   const saving = ref(false)
   const unavailable = ref(false)
@@ -69,7 +75,7 @@ export function useReaction() {
     const current = ++revision
     loading.value = true
     try {
-      const data = await api<Standings>('/reaction/stats', { browserId: await browserId })
+      const data = await api<Standings>('/reaction/stats' + boardQuery.value, { browserId: await browserId })
       if (current !== revision) return
       board.value = data
       unavailable.value = false
@@ -79,6 +85,10 @@ export function useReaction() {
       if (current === revision) loading.value = false
     }
   }
+
+  watch(byAverage, enabled => {
+    if (enabled && !board.value?.average) void refresh()
+  })
 
   function stop(next: Phase = 'ready') {
     window.clearTimeout(timer)
@@ -131,7 +141,7 @@ export function useReaction() {
     const current = ++revision
     loading.value = false
     saving.value = true
-    const send = () => api<Standings>('/reaction/finish', { ...attempt, ms }, 'POST', AbortSignal.timeout(4000))
+    const send = () => api<Standings>('/reaction/finish' + boardQuery.value, { ...attempt, ms }, 'POST', AbortSignal.timeout(4000))
     try {
       const data = await send().catch(e => {
         if (e instanceof ApiError) throw e
@@ -226,6 +236,6 @@ export function useReaction() {
     document.removeEventListener('visibilitychange', onVisibilityChange)
     window.removeEventListener('pagehide', reset)
   })
-  return { reward, phase, lights, board, loading, saving, unavailable, best, recent, average,
+  return { reward, phase, lights, board, byAverage, loading, saving, unavailable, best, recent, average,
     record, practice, warning, refresh, respond }
 }

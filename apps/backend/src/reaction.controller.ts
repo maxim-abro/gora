@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { IsInt, IsUUID, Max, Min } from 'class-validator';
 import type { Request, Response } from 'express';
@@ -26,8 +26,8 @@ export class ReactionController {
   ) {}
 
   @Get('leaderboard')
-  leaderboard() {
-    return this.game.standings();
+  leaderboard(@Query('include') include?: string) {
+    return this.game.standings(undefined, include === 'average');
   }
 
   @Post('stats')
@@ -36,8 +36,10 @@ export class ReactionController {
     @Body() dto: PlayerDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+    @Query('include') include?: string,
   ) {
-    return this.game.standings(await gamePlayer(this.auth, req, res, dto.browserId));
+    const player = await gamePlayer(this.auth, req, res, dto.browserId);
+    return this.game.standings(player, include === 'average');
   }
 
   @Post('start')
@@ -61,8 +63,9 @@ export class ReactionController {
     @Body() dto: FinishDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+    @Query('include') include?: string,
   ) {
     const player = await gamePlayer(this.auth, req, res, dto.browserId);
-    return this.game.finish(player, dto.attemptId, dto.ms);
+    return this.game.finish(player, dto.attemptId, dto.ms, include === 'average');
   }
 }
