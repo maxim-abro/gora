@@ -1158,7 +1158,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-BcUqvk2i.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-CxTYOPYv.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1223,7 +1223,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-Drrvu_ev.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-CuVuGt__.mjs'))
 	},
 	{
 		name: "login",
@@ -2239,7 +2239,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-38-QcAa7.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-DXX5A4OE.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
