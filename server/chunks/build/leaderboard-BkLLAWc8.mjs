@@ -32,7 +32,7 @@ import 'fnv1a-64';
 import 'object-identity';
 
 // app/composables/useReaction.ts
-var formatTime = (ms) => ms ? `${ms} мс` : "—";
+var formatTime = (ms) => ms ? `${String(ms).replace(".", ",")} мс` : "—";
 // app/components/GameLeaderboard.vue?vue&type=script&setup=true&lang.ts
 var GameLeaderboard_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "GameLeaderboard",
@@ -436,4 +436,4 @@ leaderboard_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => 
 var leaderboard_default = /*#__PURE__*/ _plugin_vue_export_helper_default(leaderboard_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-6069b42d"]]);
 
 export { leaderboard_default as default };
-//# sourceMappingURL=leaderboard-BJJyS-0a.mjs.map
+//# sourceMappingURL=leaderboard-BkLLAWc8.mjs.map
