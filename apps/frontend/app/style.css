@@ -307,6 +307,15 @@ footer :is(a,button):hover { color: white; }
     [data-legendary-nick='magic'] {
       --gleam: #73fff2, #8cbaff 21%, #efecff 38%, #fff 42%, #59eaff 50%, #73fff2 77%;
     }
+    [data-legendary-nick='citadel'] {
+      --gleam: #ff99fd, #da9bff 18%, #ff7b99 37%, #fff6cf 45%, #ffab5c 50%, #ff7baa 65%, #ef84ff 80%;
+    }
+    [data-legendary-nick='ruins'] {
+      --gleam: #63ffd0, #52ecff 20%, #a9ffb2 35%, #ecfff9 45%, #8fc4ff 56%, #4effd8 80%;
+    }
+    [data-legendary-nick='vhs'] {
+      --gleam: #59eeff, #63e3ff 27%, #ffc0fb 28%, #ff86d3 45%, #fff 47%, #fff 49%, #6df7ff 50%, #66cdff 75%;
+    }
     [data-legendary-nick='forest'] {
       --gleam: #ffe879, #7dffbe 18%, #ffe879 35%, #fffef1 45%, #ffe879 55%, #81ffbe 70%, #ffe879 90%;
     }
@@ -321,6 +330,8 @@ footer :is(a,button):hover { color: white; }
     [data-legendary-nick='neon'] { animation-duration: 2.8s; }
     [data-legendary-nick='racing'] { animation-duration: 1.9s; }
     [data-legendary-nick='sun'] { animation-duration: 4.8s; }
+    [data-legendary-nick='ruins'] { animation-duration: 6s; }
+    [data-legendary-nick='vhs'] { animation-timing-function: steps(16); animation-duration: 2.8s; }
   }
 }
 @keyframes nick-gleam {

@@ -36,6 +36,21 @@ const particles = Array.from({ length: 36 }, (_, i) =>
         <path class="dust" :d="particles" />
         <path class="meteor" d="M72 21l-29 12-2-1 1-2Z" />
       </g>
+      <g v-else-if="art.theme === 'citadel'">
+        <path class="embers" :d="particles" />
+        <path class="embers far" :d="particles" />
+        <circle class="pulse" cx="162" cy="35" r="1.2" fill="#fff" />
+      </g>
+      <g v-else-if="art.theme === 'ruins'">
+        <path class="aurora" d="M0 0H280Q230 13 130 40T0 29Z" />
+        <path class="shimmer" d="M73 109h19m4 8h11m66-18h9m8 6h24m-31 13h31m-17 8h10m28-16h22m-14 3h9"
+          fill="none" stroke="currentColor" stroke-dasharray="4 6 2 8" />
+      </g>
+      <g v-else-if="art.theme === 'vhs'">
+        <path class="scan" d="M115 33h88v1h-88zm2 3h85v2h-85zm25 5h45v1h-45z" />
+        <path class="noise" d="M117 65h44m9 1h34m-82 3h8m15 1h22m-15 3h38m-30 6h40"
+          fill="none" stroke="currentColor" stroke-dasharray="5 6 1 2 1 3" />
+      </g>
       <g v-else-if="art.theme === 'racing'" fill="none" stroke="currentColor">
         <path class="trails" d="M92 83 0 88M90 87 0 100M204 85 320 72M208 86 320 82M214 90 320 104"
           stroke-width="1.5" pathLength="100" stroke-dasharray="6 14" />
@@ -90,6 +105,15 @@ svg {
   }
   .halo { animation: turn 32s linear infinite; }
   .dust { animation: drift 6s linear infinite; }
+  .citadel { color: #ffb264; filter: drop-shadow(0 0 2px #ff326c) }
+  .embers { animation: drift 4.5s linear infinite reverse }
+  .embers.far { color: #ff80ec }
+  .ruins { color: #9cffe8 }
+  .aurora { filter: blur(7px); mix-blend-mode: screen; animation: aurora 6s ease-in-out alternate infinite }
+  .shimmer { animation: transit 9s linear infinite; opacity: .65 }
+  .vhs { color: #90ffff }
+  .scan { animation: scan 3.5s linear infinite }
+  .noise { animation: noise 5s steps(7) infinite }
   .racing { color: #b6ffff; filter: drop-shadow(0 0 2px #27cdff); }
   .trails { animation: speed 1.4s linear infinite; }
   .magic { color: #b6fff9; filter: drop-shadow(0 0 2px #00edff); }
@@ -107,6 +131,20 @@ svg {
   .plasma { animation: transit 6s linear infinite; }
   .plasma + .plasma { animation-duration: 9s; }
   .meteor { animation: streak 5s ease-in infinite; }
+}
+@keyframes aurora {
+  from { opacity: .05; transform: translate(-12px, -6px) }
+  to { opacity: .32; transform: translate(17px, 5px) }
+}
+@keyframes scan {
+  0%, 85%, 100% { opacity: 0 }
+  25%, 60% { opacity: .32 }
+  85%, 100% { transform: translateY(43px) }
+}
+@keyframes noise {
+  0%, 76%, 96%, 100% { opacity: 0 }
+  78% { opacity: .55; stroke-dashoffset: 0 }
+  90% { opacity: .22; stroke-dashoffset: 50 }
 }
 @keyframes burst {
   0% { opacity: 0; transform: scale(0.08); }

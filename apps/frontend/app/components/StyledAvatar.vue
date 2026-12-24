@@ -7,7 +7,7 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
 </script>
 
 <template>
-  <span class="styled-avatar" :data-shape="frame && frameShape(frame)">
+  <span class="styled-avatar" :data-shape="frame && frameShape(frame)" :data-frame="frame?.theme">
     <PlayerAvatar :id="id" class="size-full" />
     <span
       v-if="frame"
@@ -29,6 +29,18 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
             :key="at" :transform="'translate(' + at + ')'" :style="{ animationDelay: -i * 0.8 + 's' }"
             d="M0-7 1-1 6 0 1 1 0 7-1 1-6 0-1-1Z" />
         </template>
+        <template v-else-if="frame.theme === 'citadel'">
+          <path class="eyes" d="M40 17l6 2-1 2-4-1zm16 0-6 2 1 2 4-1z" />
+          <path class="jewel" d="M48 77l3 5-3 6-3-6z" />
+        </template>
+        <g v-else-if="frame.theme === 'ruins'">
+          <path v-for="at in ['14 45', '80 51', '58 13']" :key="at" :transform="'translate(' + at + ')'"
+            d="M0-8 1-1 6 0 1 1 0 8-1 1-6 0-1-1Z" />
+        </g>
+        <g v-else-if="frame.theme === 'vhs'" class="tracking">
+          <path d="M37 74h21v2H37zm2 3h7v1h-7zm8 1h10v1H47z" />
+          <path fill="#48ffff" d="M40 82h17v2H40z" />
+        </g>
         <template v-else-if="frame.theme === 'racing'">
           <rect v-for="i in 5" :key="i" :x="25 + 7 * i" y="5" width="4" height="7" :style="{ animationDelay: i * 0.32 + 's' }" />
         </template>
@@ -58,6 +70,8 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
 [data-shape='circle'] .player-avatar {
   border-radius: 50%;
 }
+:is([data-frame='citadel'], [data-frame='ruins']) .player-avatar { transform: scale(.96) }
+[data-frame='vhs'] .player-avatar { transform: scale(1.05) }
 [data-shape='oct'] {
   --cut: 29%;
 }
@@ -81,7 +95,7 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
   filter: drop-shadow(0 0 4px #ff9e3099);
 }
 .legendary.podium { filter: drop-shadow(0 0 4px #1acaff99); }
-.legendary:is([data-theme='magic'], [data-theme='newyear']) {
+.legendary:is([data-theme='magic'], [data-theme='newyear'], [data-theme='citadel'], [data-theme='ruins'], [data-theme='vhs']) {
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--rim) 60%, transparent));
 }
 .rim svg {
@@ -107,9 +121,19 @@ const { id, frame } = defineProps<{ id: string; frame?: CosmeticStyle }>()
   .podium .racing { color: #43efff; }
   .magic, .newyear { color: var(--rim); }
   .magic path, .newyear path { animation: glint 2.6s ease-in-out infinite; }
+  .citadel, .ruins, .vhs { color: var(--rim) }
+  .citadel .eyes, .citadel .jewel, .ruins path { animation: glint 3s ease-in-out infinite }
+  .citadel .jewel, .ruins path:nth-child(2) { animation-delay: -1s }
+  .ruins path:last-child { animation-delay: -2s }
+  .vhs .tracking { animation: tracking 3.8s steps(6) infinite }
   .racing rect { animation: lights 4s ease-out infinite; }
   .neon path { animation: current 2.2s linear infinite; }
   .sun { animation: orbit 10s linear infinite; }
+}
+@keyframes tracking {
+  0%, 75%, 100% { opacity: 0 }
+  76% { opacity: .8; transform: translateY(-2px) }
+  91% { opacity: .12; transform: translateY(3px) }
 }
 @keyframes lights {
   0%, 4% { fill: white; }

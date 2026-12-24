@@ -112,7 +112,7 @@ export type UserChange = {
 }
 export type UserHistory = { items: UserChange[]; total: number; player: HistoryAccount | null }
 
-export type PackTheme = 'frost' | 'neon' | 'sun' | 'forest' | 'racing' | 'newyear' | 'magic'
+export type PackTheme = 'frost' | 'neon' | 'sun' | 'forest' | 'racing' | 'newyear' | 'magic' | 'citadel' | 'ruins' | 'vhs'
 export type CosmeticSlot = 'frame' | 'background' | 'nickname'
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }

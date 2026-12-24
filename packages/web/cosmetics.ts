@@ -57,6 +57,30 @@ export const themes = {
     names: ['Совиная почта', 'Хогвартс-экспресс', 'Зельеварение', 'Большой зал', 'Хогвартс'],
     colors: ['#ffcc89', '#ff7772', '#58f19c', '#c19aff', '#73fff2'],
   },
+  citadel: {
+    title: 'Последний рейд',
+    frames: ['circle', 'circle', 'circle', 'circle', 'circle'],
+    ink: '#f99bff',
+    deep: '#701693',
+    names: ['Привал', 'Стражи моста', 'Горнило', 'Врата Бездны', 'Затмение дракона'],
+    colors: ['#ffb96a', '#96caff', '#ff7452', '#4df2cf', '#f78bff'],
+  },
+  ruins: {
+    title: 'После людей',
+    frames: ['circle', 'circle', 'circle', 'circle', 'circle'],
+    ink: '#67ffcb',
+    deep: '#064b58',
+    names: ['Шоссе на рассвете', 'Конечная станция', 'Парк без билетов', 'Последний сигнал', 'Северное сияние'],
+    colors: ['#ffa581', '#7feec0', '#ffe375', '#ff7a99', '#58ffdb'],
+  },
+  vhs: {
+    title: 'Видеопрокат 90-х',
+    frames: ['circle', 'circle', 'circle', 'circle', 'circle'],
+    ink: '#77f0ff',
+    deep: '#a91b67',
+    names: ['Второй джойстик', 'Сторона Б', 'На двое суток', 'Антенны на крыше', 'Ночной сеанс'],
+    colors: ['#ffce87', '#ff89e6', '#77f4b2', '#ff905c', '#69eaff'],
+  },
 } satisfies Record<PackTheme, object>
 export const rarities = {
   common: { label: 'Обычный', color: '#e5ecf6' },

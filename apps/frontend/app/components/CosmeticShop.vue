@@ -343,7 +343,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           >
         </p>
         <p>
-          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. За первую вещь в каждой из серий «Новый год», «Гарри Поттер», «Гран-при» и «Зачарованный лес» получишь по 20 XP.
+          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. За первую вещь из каждой коллекции, кроме «Полярной ночи», «Неон-сити» и «Затерянного храма», получишь по 20 XP.
           Собери все 15 вещей любой коллекции и получи её достижение и 100 XP.
           Надень вещи всех трёх типов и получи ещё 25 XP.
           За первое открытие пяти паков сразу получишь достижение «Дай пять!» и 25 XP.
@@ -362,7 +362,7 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
           <Hammer :size="17" />Крафт
         </NuxtLink>
       </nav>
-      <CollectionAlbum v-if="album" :collected="inventory.collected ?? items" :name="nickname" :seed="seed" :badges="badges" />
+      <CollectionAlbum v-if="album" :collected="inventory.collected ?? items" :name="nickname" :seed="seed" :badges="badges" :available="packThemes" />
       <template v-else-if="crafting">
         <InventoryCraft v-if="catalog?.craft && inventory.craftRevision" :rules="catalog.craft"
           :items="items" :revision="inventory.craftRevision" :name="nickname" :seed="seed"

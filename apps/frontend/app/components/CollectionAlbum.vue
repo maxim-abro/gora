@@ -1,20 +1,22 @@
 <script setup lang="ts">
-import type { CosmeticDesign } from '@gora/shared'
+import type { CosmeticDesign, PackTheme } from '@gora/shared'
 import type { Achievement } from '~/progress'
 import { Check, LockKeyhole, Trophy } from '@lucide/vue'
 import { collectionAlbum, themes } from '~/cosmetics'
 
-const { collected, badges, name, seed } = defineProps<{
+const { collected, badges, name, seed, available } = defineProps<{
   collected: CosmeticDesign[]
+  available: PackTheme[]
   badges: Achievement[]
   seed: string
   name: string
 }>()
 const route = useRoute()
 const missing = ref(false)
-const series = computed(() => collectionAlbum(collected))
+const series = computed(() => collectionAlbum(collected).filter(s => !available.length || available.includes(s.theme) || s.count))
 const current = computed(() => series.value.find(s => s.theme === route.query.theme) ?? series.value[0]!)
 const badge = computed(() => badges.find(a => a.id === 'series-' + current.value.theme))
+const discovery = computed(() => badges.find(a => a.id === current.value.theme))
 const visible = computed(() => current.value.designs.filter(d => !missing.value || !d.found))
 </script>
 
@@ -37,6 +39,10 @@ const visible = computed(() => current.value.designs.filter(d => !missing.value 
     <header>
       <div>
         <h2>{{ themes[current.theme].title }}</h2>
+        <NuxtLink v-if="discovery" :to="'/account?achievement=' + discovery.id" class="reward" :class="{ earned: discovery.unlocked }">
+          <Trophy :size="16" />
+          <span>{{ discovery.unlocked ? 'Получено' : 'За первую вещь' }} · «{{ discovery.title }}» · +{{ discovery.bonus }}&nbsp;XP</span>
+        </NuxtLink>
         <NuxtLink v-if="badge" to="/account?achievements=collections" class="reward" :class="{ earned: badge.unlocked }">
           <Trophy :size="16" />
           <span>{{ badge.unlocked ? 'Получено' : 'За полный набор' }} · «{{ badge.title }}» · +{{ badge.bonus }}&nbsp;XP</span>
@@ -63,7 +69,7 @@ const visible = computed(() => current.value.designs.filter(d => !missing.value 
   gap: clamp(0.55rem, 1.4vw, 1.15rem);
   margin-top: 1.15rem;
 }
-.covers { grid-template-columns: repeat(7, minmax(0, 1fr)) }
+.covers { grid-template-columns: repeat(5, minmax(0, 1fr)) }
 .covers a {
   isolation: isolate;
   position: relative;
@@ -119,24 +125,15 @@ input { accent-color: var(--color-accent); width: 1rem; height: 1rem }
 .missing { filter: grayscale(1) }
 .missing :deep(.example) { opacity: 0.58 }
 .missing .status { color: #dadada; border-color: #ffffff42 }
-@media (min-width: 1200px) {
-  .covers { gap: 0.65rem }
-  .covers a { padding: 0.65rem }
-  .covers strong { font-size: 0.91rem }
-}
-@media (min-width: 921px) and (max-width: 1199px) {
-  .covers { grid-template-columns: repeat(12, minmax(0, 1fr)) }
-  .covers a { grid-column: span 3 }
-  .covers a:nth-last-child(-n+3) { grid-column: span 4 }
-}
 @media (max-width: 920px) {
   .covers { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  .covers a:last-child { grid-column: 1 / -1 }
+  .covers a { min-height: 5.6rem; padding: 0.65rem }
+  .covers a:last-child:nth-child(odd) { grid-column: 1 / -1 }
   .designs { grid-template-columns: repeat(3, minmax(0, 1fr)) }
 }
 @media (max-width: 590px) {
   .designs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0.5rem }
   .designs :deep(.example b) { font-size: 0.86rem }
-  .covers strong { font-size: 0.83rem }
+  .covers strong { font-size: 0.83rem; text-wrap: balance }
 }
 </style>

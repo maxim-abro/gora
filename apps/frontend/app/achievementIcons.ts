@@ -1,4 +1,5 @@
 import {
+  TentTree, Castle, RadioTower, Sunrise, CassetteTape, Tv,
   Archive, Blend, BookCheck, Crown, Gem, Globe, Landmark, Library, SwatchBook,
   Gift, Hammer, Hand, Mail, MoonStar, Snowflake, Sun, Trees, TreePine, WandSparkles,
   ShieldCheck, Backpack, ShoppingBag, Clapperboard, Flag, FlaskConical, Footprints, Gamepad2, Gauge,
@@ -13,6 +14,8 @@ const icons: Record<string, typeof Trophy> = {
   worlds: Globe, matching: Blend, spectrum: SwatchBook, series: BookCheck,
   'series-frost': Snowflake, 'series-neon': MoonStar, 'series-sun': Sun, 'series-forest': Trees, 'series-racing': Trophy,
   newyear: Gift, 'series-newyear': TreePine, magic: Mail, 'series-magic': WandSparkles,
+  citadel: TentTree, 'series-citadel': Castle, ruins: RadioTower, 'series-ruins': Sunrise,
+  vhs: CassetteTape, 'series-vhs': Tv,
   'five-packs': Hand,
   portrait: ScanEye, color: Target, mix: FlaskConical, reaction: Zap, racer: Gauge,
   'start-series': ListOrdered, 'start-avg-300': Timer, 'start-avg-200': Flag, 'start-avg-100': Rocket,
