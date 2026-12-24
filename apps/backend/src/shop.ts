@@ -20,7 +20,9 @@ import { playerStats } from './player-stats';
 import { progress } from './progress';
 import { accountWallet } from './wallet';
 
-export const themes: PackTheme[] = ['frost', 'neon', 'sun', 'forest', 'racing', 'newyear', 'magic'];
+export const themes: PackTheme[] = [
+  'frost', 'neon', 'sun', 'forest', 'racing', 'newyear', 'magic', 'citadel', 'ruins', 'vhs',
+];
 export const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
 const price = 15;
 export const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary: 1 };
