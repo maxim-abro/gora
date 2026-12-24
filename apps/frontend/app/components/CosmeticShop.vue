@@ -2,6 +2,7 @@
 import type {
   CosmeticItem,
   CosmeticSlot,
+  CraftItems,
   Inventory,
   OpenPack,
   Outfit,
@@ -11,7 +12,7 @@ import type {
   SellStack,
   ShopCatalog,
 } from '@gora/shared'
-import { Backpack, Check, ChevronRight, Layers, ShoppingBag, Sparkles, Trophy, X } from '@lucide/vue'
+import { Backpack, Check, ChevronRight, Hammer, Layers, ShoppingBag, Sparkles, Trophy, X } from '@lucide/vue'
 import { useSession, ApiError, errorText } from '~/account'
 import { collections, themes, rarities, tiers, slots, slotKeys, nickAttrs, stackInventory, itemName, isCollectionAchievement } from '~/cosmetics'
 
@@ -19,6 +20,7 @@ const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
 const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
 const route = useRoute()
 const album = computed(() => route.query.tab === 'collections')
+const crafting = computed(() => route.query.tab === 'craft')
 const catalog = shallowRef<ShopCatalog>()
 // The web client can be deployed before the API adds the new editions.
 const packThemes = computed(() => {
@@ -178,6 +180,33 @@ function reset() {
   error.value = ''
   received.value = []
 }
+
+async function craft(ingredients: string[]) {
+  if (busy.value || !inventory.value?.craftRevision || !owner.value || loadError.value) return
+  const current = ++revision
+  busy.value = true
+  sold.value = undefined
+  error.value = ''
+  try {
+    const body: CraftItems = { ingredients, revision: inventory.value.craftRevision }
+    const result = await api<Inventory>('/progress/inventory/craft', body)
+    if (current !== revision) return
+    inventory.value = result
+    selectedCopies.value = {}
+    scheduleProgressRefresh()
+    return result.items.find(item => item.id === result.crafted)
+  } catch (e) {
+    if (current !== revision) return
+    if (e instanceof ApiError && ['INVENTORY_CHANGED', 'INVALID_CRAFT'].includes(e.code)) {
+      busy.value = false
+      await load()
+    }
+    throw e
+  } finally {
+    if (current === revision) busy.value = false
+  }
+}
+
 async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem) {
   if (busy.value || !inventory.value || !catalog.value || !owner.value) return
   if (order.value && item !== (order.value.count ?? 1)) return
@@ -323,14 +352,23 @@ async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem
     </template>
     <template v-else-if="inventory">
       <nav class="inventory-tabs" aria-label="Разделы инвентаря">
-        <NuxtLink to="/inventory" :class="{ selected: !album }" :aria-current="!album ? 'page' : 'false'">
+        <NuxtLink to="/inventory" :class="{ selected: !album && !crafting }" :aria-current="!album && !crafting ? 'page' : 'false'">
           <Backpack :size="17" />Мои вещи
         </NuxtLink>
         <NuxtLink to="/inventory?tab=collections" :class="{ selected: album }" :aria-current="album ? 'page' : 'false'">
           <Layers :size="17" />Коллекции
         </NuxtLink>
+        <NuxtLink to="/inventory?tab=craft" :class="{ selected: crafting }" :aria-current="crafting ? 'page' : 'false'">
+          <Hammer :size="17" />Крафт
+        </NuxtLink>
       </nav>
       <CollectionAlbum v-if="album" :collected="inventory.collected ?? items" :name="nickname" :seed="seed" :badges="badges" />
+      <template v-else-if="crafting">
+        <InventoryCraft v-if="catalog?.craft && inventory.craftRevision" :rules="catalog.craft"
+          :items="items" :revision="inventory.craftRevision" :name="nickname" :seed="seed"
+          :badge="badges.find(b => b.id === 'craft')" :busy="busy || !!loadError" :submit="craft" />
+        <p v-else class="empty">Крафт временно недоступен. <button class="underline" @click="load">Обновить</button></p>
+      </template>
       <template v-else>
         <div class="fitting">
           <ShopScene v-if="outfit.background" class="scenery" :art="outfit.background" />
@@ -795,6 +833,10 @@ dialog::backdrop {
   color: var(--color-muted);
 }
 .inventory-tabs a:hover, .inventory-tabs .selected { color: var(--color-accent); border-color: currentColor }
+@media (max-width: 460px) {
+  .inventory-tabs { justify-content: space-between }
+  .inventory-tabs a svg { display: none }
+}
 .funds-row {
   display: flex;
   align-items: center;

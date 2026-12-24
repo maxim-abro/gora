@@ -13,11 +13,11 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import type { SellDuplicates, SellStack } from '@gora/shared';
+import type { CraftItems, SellDuplicates, SellStack } from '@gora/shared';
 import { AccessLevel, Current } from './access';
 import type { Session } from './auth.service';
 import { Db } from './db';
-import { catalog, chances, inventory, slots, themes, type PackRequest } from './shop';
+import { catalog, chances, craft, inventory, slots, themes, type PackRequest } from './shop';
 
 class OpenDto implements PackRequest {
   // Retired single-series packs are accepted only for retries of paid orders.
@@ -30,6 +30,16 @@ class OpenDto implements PackRequest {
   @IsUUID('4') order!: string;
   @IsInt() @Min(1) price!: number;
   @IsInt() @Min(0) opened!: number;
+}
+
+class CraftDto implements CraftItems {
+  @Matches(/^[0-9a-f]{64}$/) revision!: string;
+  @IsArray()
+  @ArrayMinSize(craft.count)
+  @ArrayMaxSize(craft.count)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  ingredients!: string[];
 }
 
 class EquipDto {
@@ -74,6 +84,13 @@ export class ShopController {
   @Throttle({ default: { ttl: 5000, limit: 8, blockDuration: 0 } })
   open(@Current() session: Session, @Body() order: OpenDto) {
     return this.db.tx((c) => inventory(c, session, order));
+  }
+
+  @Post('inventory/craft')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 30 } })
+  craft(@Current() session: Session, @Body() dto: CraftDto) {
+    return this.db.tx((c) => inventory(c, session, dto));
   }
 
   @Post('inventory/equip')

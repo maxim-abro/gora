@@ -3,6 +3,7 @@ import type {
   CosmeticDesign,
   CosmeticItem,
   CosmeticSlot,
+  CraftItems,
   Inventory,
   OpenPack,
   PackTheme,
@@ -23,6 +24,10 @@ export const themes: PackTheme[] = ['frost', 'neon', 'sun', 'forest', 'racing', 
 export const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
 const price = 15;
 export const chances = { common: 55, uncommon: 27, rare: 13, epic: 4, legendary: 1 };
+export const craft: NonNullable<ShopCatalog['craft']> = {
+  count: 10,
+  upgrades: { common: 'uncommon', uncommon: 'rare', rare: 'epic' },
+};
 
 export async function catalog(db: Pool): Promise<ShopCatalog> {
   const { rows } = await db.query<ShopCatalog['editions'][number]>(
@@ -31,7 +36,7 @@ export async function catalog(db: Pool): Promise<ShopCatalog> {
      FROM legendary_editions e LEFT JOIN legendary_returns r USING(theme,slot)
      GROUP BY e.theme,e.slot ORDER BY theme,slot`,
   );
-  return { pack: 'mixed', bulkSize: 5, price, chances, editions: rows };
+  return { pack: 'mixed', bulkSize: 5, price, chances, craft, editions: rows };
 }
 
 export function rarityFor(roll: number): Rarity {
@@ -73,7 +78,55 @@ export async function issueSerial(client: PoolClient, theme: PackTheme, slot: Co
 
 // A retired theme can only identify a receipt for a retry.
 export type PackRequest = OpenPack & { theme?: 'frost' | 'neon' | 'sun' | 'racing' };
-type Action = PackRequest | SellDuplicates | SellStack | { id: string; equipped: boolean };
+type Action = PackRequest | SellDuplicates | SellStack | CraftItems | { id: string; equipped: boolean };
+
+async function craftItem(c: PoolClient, user: string, { ingredients, revision }: CraftItems) {
+  const ids = ingredients.map((id) => id.toLowerCase()).sort();
+  if (ids.length !== craft.count || new Set(ids).size !== craft.count)
+    throw new ConflictException('INVALID_CRAFT');
+
+  // The same ten copies identify a retry even if the request was reordered.
+  // Once the result is gone, the spent IDs can only fail the ownership check.
+  const order = createHash('sha256')
+    .update(['craft', user, ...ids].join(':'))
+    .digest('hex')
+    .slice(0, 32);
+  const previous = await c.query<{ id: string }>(
+    'SELECT id FROM cosmetic_items WHERE owner_id=$1 AND buyer_id IS NULL AND order_id=$2',
+    [user, order],
+  );
+  if (previous.rows.length) return { id: previous.rows[0].id, created: false };
+
+  // Under the owner's progress lock, check even the copies we leave behind.
+  // A concurrent sale must never turn a spare into the last copy without warning.
+  const { items } = await readItems(c, user);
+  if (inventoryHash(items) !== revision) throw new ConflictException('INVENTORY_CHANGED');
+  const selected = items.filter((item) => !item.equipped && ids.includes(item.id));
+  if (selected.length !== craft.count) throw new ConflictException('INVENTORY_CHANGED');
+  const source = selected[0].rarity;
+  const rarity = craft.upgrades[source];
+  if (!rarity || selected.some((item) => item.rarity !== source))
+    throw new ConflictException('INVALID_CRAFT');
+
+  const removed = await c.query(
+    'DELETE FROM cosmetic_items WHERE owner_id=$1 AND NOT equipped AND id=ANY($2::uuid[])',
+    [user, ids],
+  );
+  if (removed.rowCount !== craft.count) throw new ConflictException('INVENTORY_CHANGED');
+  const result = await c.query<{ id: string }>(
+    `INSERT INTO cosmetic_items(owner_id,order_id,theme,slot,rarity)
+     VALUES($1,$2,$3,$4,$5) RETURNING id`,
+    [user, order, themes[randomInt(themes.length)], slots[randomInt(slots.length)], rarity],
+  );
+  // Retain the first craft even if the player later consumes the result.
+  await c.query(
+    `INSERT INTO achievement_notifications(user_id,achievement_id) VALUES($1,'craft')
+     ON CONFLICT (user_id,achievement_id) DO UPDATE SET manual=false
+     WHERE achievement_notifications.manual`,
+    [user],
+  );
+  return { id: result.rows[0].id, created: true };
+}
 
 const design = (item: CosmeticItem) => `${item.theme}:${item.slot}:${item.rarity}`;
 
@@ -248,8 +301,13 @@ export async function inventory(
   let { balance } = await accountWallet(c, user, progress(player));
   let opened = player.packs;
   let orders: string[] | undefined;
+  let crafted: string | undefined;
   let changed = false;
-  if (action && 'order' in action) {
+  if (action && 'ingredients' in action) {
+    const result = await craftItem(c, user, action);
+    crafted = result.id;
+    changed = result.created;
+  } else if (action && 'order' in action) {
     const result = await openPacks(c, user, action, balance, opened);
     orders = result.orders;
     if (result.charged) {
@@ -314,6 +372,8 @@ export async function inventory(
     opened,
     duplicateSale,
     sold,
+    crafted,
+    craftRevision: duplicateSale?.quote ?? inventoryHash(items),
     received: snapshot.received,
   };
 }

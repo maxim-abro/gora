@@ -2,8 +2,38 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
+  craftRecipes, craftExtras,
   collections, tiers, slotKeys, itemName, tint, nickAttrs, artPath, frameShape, stackInventory, isCollectionAchievement, collectionAlbum,
 } from '../app/cosmetics.ts'
+
+test('craft recipes protect worn items and auto-fill keeps one of every design', () => {
+  const rules = { count: 10, upgrades: { common: 'uncommon', uncommon: 'rare', rare: 'epic' } }
+  const base = { theme: 'frost', rarity: 'common', slot: 'frame', equipped: false }
+  const items = [
+    { ...base, id: 'spare' },
+    { ...base, id: 'worn', equipped: true },
+    { ...base, id: 'only', slot: 'nickname' },
+    { ...base, id: 'equipped', slot: 'background', equipped: true },
+    { ...base, id: 'rare', rarity: 'rare' },
+    { ...base, id: 'epic', rarity: 'epic' },
+    { ...base, id: 'serial', rarity: 'legendary' },
+    ...Array.from({ length: 12 }, (_, i) => ({ ...base, theme: 'sun', id: 'copy' + i })),
+  ]
+  const before = structuredClone(items)
+  const recipes = craftRecipes(items, rules)
+  assert.deepEqual(recipes.map(r => [r.source, r.target, r.count]), [
+    ['common', 'uncommon', 14], ['uncommon', 'rare', 0], ['rare', 'epic', 1],
+  ])
+  const { groups } = recipes[0]
+  assert.deepEqual(groups[0].available.map(i => i.id), ['spare'])
+  assert.equal(groups[1].available[0].id, 'only')
+  const all = craftExtras(groups, [], 100)
+  assert.deepEqual(all.map(item => item.id), ['spare', ...items.slice(8).map(item => item.id)])
+  const rest = craftExtras(groups, all.slice(0, 3), rules.count)
+  assert.deepEqual(rest, all.slice(3, 10))
+  assert.deepEqual(craftExtras(groups, all.slice(0, 10), rules.count), [])
+  assert.deepEqual(items, before)
+})
 
 test('the collection filter includes both pack and inventory achievements', () => {
   const badges = ['shop', 'inventory', 'games', 'tests', 'inventory'].map(project => ({ project }))

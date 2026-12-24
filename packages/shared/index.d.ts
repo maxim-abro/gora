@@ -139,6 +139,7 @@ export type CosmeticItem = CosmeticDesign & {
 export type ShopCatalog = {
   pack?: 'mixed'
   bulkSize?: 5
+  craft?: { count: number; upgrades: Partial<Record<Rarity, Rarity>> }
   price: number
   chances: Record<Rarity, number>
   editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number; returned?: number }[]
@@ -151,12 +152,15 @@ export type OpenPack = {
 }
 export type SellDuplicates = { quote: string; keep: string[] }
 export type SellStack = { quote: string; keepId: string }
+export type CraftItems = { ingredients: string[]; revision: string }
 export type Inventory = {
   items: CosmeticItem[]
   collected?: CosmeticDesign[]
   opened: number
   balance: number
   received?: string[]
+  crafted?: string
+  craftRevision?: string
   duplicateSale?: { quote: string; count: number }
   sold?: number
 }

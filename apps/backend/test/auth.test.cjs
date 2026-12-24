@@ -4324,3 +4324,110 @@ test('bulk sale keeps every design in a full seven-series inventory', async () =
   assert.equal(sold.sold, 1);
   assert.equal(sold.balance, 1);
 });
+
+test('crafting upgrades ten exact copies, survives concurrent retries and awards XP once', async (t) => {
+  const { id, request } = await playerForProgress('craft@example.org', '198.51.100.230');
+  const rules = { common: 'uncommon', uncommon: 'rare', rare: 'epic' };
+  const shop = await request('/shop');
+  assert.deepEqual(shop.craft, { count: 10, upgrades: rules });
+  await db.pool.query(
+    `INSERT INTO cosmetic_items(owner_id,order_id,theme,slot,rarity)
+     SELECT $1,gen_random_uuid(),CASE WHEN i=1 THEN 'sun' ELSE 'neon' END,
+       CASE WHEN i=1 THEN 'nickname' ELSE 'background' END,rarity
+     FROM unnest(ARRAY['common','uncommon','rare']) AS rarity
+     CROSS JOIN generate_series(1,10) AS i WHERE i<10 OR rarity='common'`,
+    [id],
+  );
+  const before = await request();
+  t.mock.method(require('node:crypto'), 'randomInt', () => 0);
+  let view = await request('/inventory');
+  let first;
+  for (const [source, target] of Object.entries(rules)) {
+    const ingredients = view.items.filter((item) => item.rarity === source).map((item) => item.id);
+    const revision = view.craftRevision;
+    const body = { ingredients, revision };
+    first ??= body;
+    const [result, retry] = await Promise.all([
+      request('/inventory/craft', body),
+      request('/inventory/craft', { revision, ingredients: ingredients.toReversed() }),
+    ]);
+    assert.deepEqual(retry, result);
+    assert.equal(result.items.length, view.items.length - 9);
+    assert.deepEqual(
+      result.items.filter((item) => item.id !== result.crafted),
+      view.items.filter((item) => !ingredients.includes(item.id)),
+    );
+    const drop = result.items.find((item) => item.id === result.crafted);
+    assert.equal(drop.rarity, target);
+    assert.equal(drop.theme, 'frost');
+    assert.equal(drop.slot, 'frame');
+    assert.equal(drop.serial, null);
+    assert.equal(result.collected.length, view.collected.length + 1);
+    assert.equal(result.opened, 0);
+    assert.equal(result.balance, 0);
+    assert.equal(result.sold, undefined);
+    const progress = await request();
+    assert.equal(progress.notifications.filter((n) => n.id === 'craft').length, 1);
+    assert.ok(earned(progress).includes('craft'));
+    assert.equal(progress.xp, before.xp + 25 + (target === 'epic' ? 25 : 0));
+    assert.notEqual(progress.wallet.inventoryVersion, before.wallet.inventoryVersion);
+    view = result;
+  }
+  assert.equal(view.items.length, 1);
+  assert.equal(view.duplicateSale, undefined);
+  await request('/inventory/craft', first, 409);
+  assert.deepEqual((await request('/inventory')).items, view.items);
+  assert.deepEqual((await request('/shop')).editions, shop.editions);
+});
+
+test('crafting rejects forged, stale, worn, foreign, mixed, epic and numbered items atomically', async () => {
+  const { id, request, accessToken } = await playerForProgress('craft-safe@example.org', '198.51.100.231');
+  const other = await playerForProgress('craft-other@example.org', '198.51.100.232');
+  await db.pool.query(
+    `INSERT INTO cosmetic_items(owner_id,order_id,theme,slot,rarity,serial)
+     SELECT $1::uuid,gen_random_uuid(),'neon','frame',rarity,
+       CASE WHEN rarity='legendary' THEN i+35 END
+     FROM unnest(ARRAY['common','epic','legendary']) AS rarity CROSS JOIN generate_series(1,10) AS i
+     UNION ALL SELECT $2,gen_random_uuid(),'sun','frame','common',NULL`,
+    [id, other.id],
+  );
+  const route = '/inventory/craft';
+  const original = await request('/inventory');
+  const ids = (rarity) => original.items.filter((item) => item.rarity === rarity).map((item) => item.id);
+  const ingredients = ids('common');
+  const body = { ingredients, revision: original.craftRevision };
+  const session = await app.get(require('../dist/auth.service').AuthService).session('Bearer ' + accessToken);
+  const { inventory } = require('../dist/shop');
+  await assert.rejects(db.tx(async (c) => {
+    const result = await inventory(c, session, body);
+    assert.ok(result.crafted);
+    throw new Error('rollback craft');
+  }), /rollback craft/);
+  assert.deepEqual(await request('/inventory'), original);
+  assert.ok(!earned(await request()).includes('craft'));
+  await api('/progress' + route, body, 401);
+  await request(route, { ...body, rarity: 'legendary' }, 400);
+  await request(route, { ...body, ingredients: ingredients.slice(1) }, 400);
+  await request(route, { ...body, ingredients: [...ingredients, randomUUID()] }, 400);
+  await request(route, { ...body, ingredients: Array(10).fill(ingredients[0]) }, 400);
+  await request(route, { ...body, ingredients: ids('epic') }, 409);
+  await request(route, { ...body, ingredients: ids('legendary') }, 409);
+  const foreign = (await other.request('/inventory')).items[0];
+  const duplicate = ingredients.slice(0, 9).find((id) => /[a-f]/.test(id));
+  for (const last of [foreign.id, randomUUID(), ids('epic')[0], duplicate.toUpperCase()]) {
+    await request(route, { ...body, ingredients: [...ingredients.slice(0, 9), last] }, 409);
+  }
+  assert.deepEqual(await request('/inventory'), original);
+  const worn = await request('/inventory/equip', { id: ingredients[0], equipped: true });
+  await request(route, { ...body, revision: worn.craftRevision }, 409);
+  assert.deepEqual((await request('/inventory')).items, worn.items);
+  await request('/inventory/equip', { id: ingredients[0], equipped: false });
+  await db.pool.query(
+    "INSERT INTO cosmetic_items(owner_id,order_id,theme,slot,rarity) VALUES($1,gen_random_uuid(),'sun','frame','rare')",
+    [id],
+  );
+  assert.equal((await request(route, body, 409)).message, 'INVENTORY_CHANGED');
+  assert.equal((await request('/inventory')).items.length, 31);
+  assert.deepEqual((await other.request('/inventory')).items, [foreign]);
+  assert.ok(!earned(await request()).includes('craft'));
+});

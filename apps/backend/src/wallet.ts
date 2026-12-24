@@ -54,7 +54,10 @@ export async function accountWallet(
     adjustment: number;
   }>(
     `SELECT coalesce(avatar_seed, public_id::text) AS seed, (SELECT outfit FROM player_outfits WHERE owner_id=u.id) AS outfit,
-       (SELECT version FROM inventory_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1) AS "inventoryVersion",
+       nullif(concat_ws(':',
+         (SELECT version FROM inventory_changes WHERE user_id=u.id ORDER BY id DESC LIMIT 1),
+         (SELECT id FROM cosmetic_items WHERE owner_id=u.id ORDER BY received_at DESC,id LIMIT 1)
+       ),'') AS "inventoryVersion",
        (SELECT reset_data->>'version' FROM progress_changes WHERE user_id=u.id AND reset_data IS NOT NULL
         ORDER BY id DESC LIMIT 1) AS "resetVersion",
        coalesce((SELECT crystal_adjustment FROM progress_changes

@@ -27,6 +27,7 @@ export type Stats = {
   fivePacks?: boolean;
   styled: boolean;
   sold?: boolean;
+  crafted?: boolean;
   forest?: boolean;
   collection?: {
     designs: number;
@@ -139,6 +140,15 @@ export function progress(s: Stats) {
       'Впервые продай дубликаты в инвентаре.',
       'inventory',
       Number(!!s.sold),
+    ),
+    badge(
+      'craft',
+      'Кузнец',
+      'Создай первый предмет из 10 вещей одной редкости.',
+      'inventory',
+      Number(!!s.crafted),
+      1,
+      25,
     ),
     badge(
       'forest',
