@@ -4,7 +4,7 @@ import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
 import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
 import { a as projects, b as projectPath, o as origin, c as catalogProjects, p as publicPaths, s as sections, l as legalTitles, d as authPages, e as eras, m as museumPath } from '../_/site.mjs';
-import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Rocket, Flag, Timer, ListOrdered, Gauge, Zap, FlaskConical, Target, Hand, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Leaf, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck } from '@lucide/vue';
+import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Rocket, Flag, Timer, ListOrdered, Gauge, Zap, FlaskConical, Target, Hand, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Leaf, Hammer, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
 import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as createElementBlock, D as h, E as ref, F as computed, G as shallowRef, H as cloneVNode, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
@@ -1158,7 +1158,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-CxTYOPYv.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-CEtQUYBx.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1179,7 +1179,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-C0p25MGV.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-BxQv_KLR.mjs'))
 	},
 	{
 		name: "admin",
@@ -1218,12 +1218,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-Cx4YvVRA.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-DsqfmSNQ.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-CuVuGt__.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-bmCh0Uwm.mjs'))
 	},
 	{
 		name: "login",
@@ -1260,7 +1260,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-Cx7vMCRO.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-Dr4Ea4oM.mjs'))
 	},
 	{
 		name: "tests",
@@ -1727,6 +1727,7 @@ var icons = {
 	decisive: Flag,
 	author: PenLine,
 	buyback: HandCoins,
+	craft: Hammer,
 	forest: Leaf,
 	racing: Flag,
 	cinema: Clapperboard,
@@ -2239,7 +2240,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-DXX5A4OE.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-DJLNSQRT.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({

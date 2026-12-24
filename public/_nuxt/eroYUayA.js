@@ -1,0 +1,1 @@
+import{J as e,X as t,nt as n,rt as r,st as i}from"#entry";var a=n(n=>{let a=t.find(e=>e.id===n.params.project);if(!a)throw i({statusCode:404});let o=e(a);if(a.id===`museum`||n.name!==`favorites-project`&&n.path!==o)return r(o,{redirectCode:301,replace:!0})});export{a as default};
