@@ -12,7 +12,7 @@ const router = useRouter()
 const project = projects.find(item => item.id === route.params.project)
 if (!project) throw createError({ statusCode: 404 })
 const info = details[project.id]
-const back = computed(() => ({ path: '/' + section, query: project.id === 'duel' ? {} : route.query }))
+const back = computed(() => ({ path: '/' + section, query: project.id === 'duel' || project.id === 'ascent' ? {} : route.query }))
 const nuxt = useNuxtApp()
 
 // The browser cannot restore focus to a link that disappeared during routing.
@@ -28,6 +28,11 @@ onBeforeRouteLeave(to => {
     })
   })
 })
+
+function selectTrail(mode: string) {
+  router.replace({ query: { ...route.query, mode: mode || undefined },
+    state: { openedFromList: !!router.options.history.state.openedFromList } })
+}
 
 function closeDialog() {
   if (router.options.history.state.openedFromList) router.back()
@@ -55,7 +60,8 @@ function closeDialog() {
         <div class="flex flex-wrap gap-3"><button class="btn primary" @click="adultConfirmed=true">Мне есть 18 лет</button>
         <button class="btn secondary" @click="closeDialog">Вернуться</button></div>
       </section>
-      <LazyAscentGame v-else-if="project.id === 'ascent'" :key="account?.publicId ?? 'guest'" @close="closeDialog" />
+      <LazyAscentModes v-else-if="project.id === 'ascent'" :key="account?.publicId ?? 'guest'"
+        :mode="String(route.query.mode ?? '')" @select="selectTrail" @close="closeDialog" />
       <template v-else-if="project.id === 'choices'">
         <LazyChoicesGame v-if="ready" :key="account?.publicId ?? 'guest'" @close="closeDialog" />
       </template>

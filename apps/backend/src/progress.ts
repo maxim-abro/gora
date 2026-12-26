@@ -18,6 +18,8 @@ export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
   ascents?: number;
+  eruptions?: number;
+  climbs?: number;
   interfaceWins?: number;
   interfacePlayed?: number;
   xpAdjustment?: number;
@@ -85,16 +87,25 @@ export function progress(s: Stats) {
       count: s.duelCredits,
       xp: 25,
     },
-    { label: 'Первые 100 м на маршруте дня в «Восхождении»', count: s.ascents ?? 0, xp: 25 },
+    { label: 'Первые 100 м за день в классическом «Восхождении»', count: s.ascents ?? 0, xp: 25 },
+    { label: 'Первые 100 м за день в «Извержении»', count: s.eruptions ?? 0, xp: 25 },
+    { label: 'Первые 100 м за день в «Ледорубе»', count: s.climbs ?? 0, xp: 25 },
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
   ];
   if (s.privacyCheck) sources.push({ label: 'Архивная награда', count: 1, xp: 5 });
   const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
   const games = Math.min(
     6,
-    [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels, s.interfaceWins, s.ascents].filter(
-      Boolean,
-    ).length,
+    [
+      s.votes,
+      s.portraits,
+      s.colors,
+      s.starts,
+      s.wins,
+      s.duels,
+      s.interfaceWins,
+      s.ascents || s.eruptions || s.climbs,
+    ].filter(Boolean).length,
   );
   // Keep the bonus earned under the original five-game requirement.
   const legacyExplorer = s.earnedExplorer && !s.duels;
@@ -403,9 +414,27 @@ export function progress(s: Stats) {
     badge(
       'ascent',
       'Выше облаков',
-      'Доберись до лагеря на высоте 100 м.',
+      'Доберись до лагеря на высоте 100 м в классическом режиме.',
       'ascent',
       s.ascents ?? 0,
+      1,
+      20,
+    ),
+    badge(
+      'eruption',
+      'По краю кратера',
+      'Поднимись на 100 м в «Извержении».',
+      'ascent',
+      s.eruptions ?? 0,
+      1,
+      20,
+    ),
+    badge(
+      'ice-pick',
+      'Мёртвая хватка',
+      'Поднимись на 100 м в «Ледорубе».',
+      'ascent',
+      s.climbs ?? 0,
       1,
       20,
     ),

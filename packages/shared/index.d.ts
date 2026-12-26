@@ -165,6 +165,7 @@ export type Inventory = {
   sold?: number
 }
 
+export type ExpeditionCompletion = { mode: 'lava' | 'hook'; day: number; frames: number[] }
 export type AscentCompletion = { day: number; jumps: number[] }
 export type AnalyticsProject = 'ascent' | 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
 export type SiteEvent = { browserId: string; launch?: { id: string; project: AnalyticsProject } }
