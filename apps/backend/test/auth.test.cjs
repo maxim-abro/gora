@@ -4546,6 +4546,39 @@ test('trail accounts replay death, bank gold once and persist post-run training 
   assert.equal((await request()).trail, undefined);
 });
 
+test('talent dependencies are checked before spending, terminal talent XP cannot be duplicated', async () => {
+  const { request, id } = await playerForProgress('talent@example.org', '192.0.2.242');
+  const path = '/expedition';
+  const open = async () => (await request(path, { action: 'open' })).trail;
+  const { state, revision } = await open();
+  Object.assign(state, { phase: 'dead', hp: 0, deaths: 1, bank: 600 });
+  await db.pool.query('UPDATE ascent_camps SET state=$2 WHERE user_id=$1', [id, state]);
+  const buy = (perk, revision, status = 200) =>
+    request(path, { action: 'buy', perk, revision }, status);
+  await buy('boots', revision, 400);
+  await buy('sun', revision, 400);
+  await buy('feather', revision, 400);
+  assert.deepEqual(await open(), { state, revision });
+  const first = await buy('heart', revision);
+  await buy('dash', first.trail.revision, 400);
+  const second = await buy('boots', first.trail.revision);
+  const third = await buy('dash', second.trail.revision);
+  assert.equal(third.xp, 15);
+  const [a, b] = await Promise.all([
+    buy('feather', third.trail.revision),
+    buy('feather', third.trail.revision),
+  ]);
+  assert.deepEqual(a.trail, b.trail);
+  assert.equal(a.trail.state.bank, 600 - 6 - 22 - 48 - 89);
+  assert.equal(a.xp, 40);
+  assert.deepEqual(earned(a), ['trail-training', 'trail-mastery']);
+  const purse = await buy('purse', a.trail.revision);
+  const sun = await buy('sun', purse.trail.revision);
+  assert.equal(sun.xp, 40);
+  assert.deepEqual(earned(sun), earned(a));
+  assert.equal((await request()).xp, 40);
+});
+
 test('first guardian is beatable without training, rewards only once, archives survive', async () => {
   const { request, id } = await playerForProgress('summit@example.org', '192.0.2.241');
   const path = '/expedition';

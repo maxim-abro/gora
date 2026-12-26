@@ -18,6 +18,7 @@ export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
   trained?: boolean;
+  trailMaster?: boolean;
   ascents?: number;
   eruptions?: number;
   climbs?: number;
@@ -438,6 +439,15 @@ export function progress(s: Stats) {
       Number(!!s.trained),
       1,
       15,
+    ),
+    badge(
+      'trail-mastery',
+      'До конца ветки',
+      'Изучи «Оберег охотника», «Солнечный щит» или «Перо орла» в дереве талантов.',
+      'ascent',
+      Number(!!s.trailMaster),
+      1,
+      25,
     ),
     badge(
       'trail-days',

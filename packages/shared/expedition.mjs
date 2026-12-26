@@ -22,6 +22,23 @@ export const prices = {
   dash: [48],
   feather: [89],
 }
+// A first rank opens every child. Saves predating the tree keep their learned
+// talents, including the ability to improve them without paying for ancestors.
+export const parents = {
+  heart: null,
+  sword: 'heart',
+  purse: 'heart',
+  boots: 'heart',
+  reach: 'sword',
+  sun: 'purse',
+  dash: 'boots',
+  blood: 'reach',
+  feather: 'dash',
+}
+export function prerequisite(save, key) {
+  const parent = parents[key]
+  return parent && !save.perks[key] && !save.perks[parent] ? parent : null
+}
 export function baseCamp(seed) {
   return {
     seed,
@@ -46,7 +63,7 @@ export function price(save, key) {
 }
 export function upgrade(save, key) {
   const cost = price(save, key)
-  if (save.phase === 'play' || !cost || save.bank < cost) return null
+  if (save.phase === 'play' || !cost || save.bank < cost || prerequisite(save, key)) return null
   return { ...save, bank: save.bank - cost, perks: { ...save.perks, [key]: save.perks[key] + 1 } }
 }
 export function restart(save, seed) {

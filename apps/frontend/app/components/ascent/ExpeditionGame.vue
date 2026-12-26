@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsRight, Feather, Flag, Heart, HeartPulse,
-  Maximize, Minimize, Mountain, Pause, Play, RotateCcw, Shield, Sword, TentTree, Trophy, Volume2, VolumeX,
-  Coins, MoveHorizontal, X, Zap } from '@lucide/vue'
-import { controls, zones, keepers, prices, price, type Perk } from '@gora/shared/expedition.mjs'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsRight, Flag, Heart, Maximize, Minimize,
+  Mountain, Pause, Play, RotateCcw, Shield, Sword, TentTree, Trophy, Volume2, VolumeX, Trees, X } from '@lucide/vue'
+import { controls, zones, keepers, type Perk } from '@gora/shared/expedition.mjs'
+import { talents } from './talents'
+import TalentTree from './TalentTree.vue'
 import { useSession } from '~/account'
 import { useExpedition } from './useExpedition'
 
@@ -16,25 +17,28 @@ const { field, ready, failed, started, paused, best, notice, status, run, reward
   up, key, press, pause, resume, reset, select, checkpoint, pending, issue, storageWarning, climb,
   retry, reload, canRetry } = useExpedition(muted)
 const save = computed(()=>checkpoint.value.state)
-const perks: Record<Perk, [typeof Sword, string, string, string]> = {
-  heart: [Heart, 'Выносливость', '+1 сердце', '#ff96ac'],
-  sword: [Sword, 'Закалка стали', '+1 к урону меча', '#ffd293'],
-  purse: [Coins, 'Старатель', '+35% к добыче с округлением вниз', '#ffcf52'],
-  reach: [MoveHorizontal, 'Длинный клинок', '+13 к дальности удара', '#92ceff'],
-  boots: [ArrowUp, 'Горные ботинки', 'Прыжок выше на ~15%', '#baff65'],
-  sun: [Shield, 'Солнечный щит', '+1 защита на каждом склоне', '#ffe880'],
-  dash: [Zap, 'Второе дыхание', 'Ещё один рывок в воздухе', '#e3b4ff'],
-  blood: [HeartPulse, 'Оберег охотника', '+1 ♥ за 5 врагов, на II ур. за 2', '#ff96ac'],
-  feather: [Feather, 'Перо орла', 'Третий прыжок в воздухе', '#9deaff'],
+const preview = ref(false)
+watch(paused, () => { preview.value=false })
+function showTree(open:boolean) {
+  preview.value=open
+  nextTick(()=>{
+    panel.value?.scrollTo(0,0)
+    panel.value?.focus({preventScroll:true})
+  })
 }
-const skills = Object.keys(perks) as Perk[]
-const shop = computed(()=>skills.map(id=>({id,cost:price(save.value,id),rank:save.value.perks[id]})))
+function handleKey(e: KeyboardEvent) {
+  if(preview.value && e.code==='Escape'){
+    e.stopPropagation()
+    e.preventDefault()
+    if(!e.repeat)showTree(false)
+  } else key(e)
+}
 const pad: [string,number,typeof ArrowUp][] = [
   ['Влево',controls.left,ArrowLeft],['Вправо',controls.right,ArrowRight],['Спуск',controls.drop,ArrowDown],
   ['Рывок',controls.dash,ChevronsRight],['Удар',controls.attack,Sword],['Прыжок',controls.jump,ArrowUp],
 ]
 const overlay = computed(() => !!issue.value || paused.value || run.value.phase !== 'play')
-const picked = computed(() => (Object.keys(perks) as Perk[]).filter(k=>run.value.perks[k]))
+const picked = computed(() => (Object.keys(talents) as Perk[]).filter(k=>run.value.perks[k]))
 const summit = computed(() => run.value.phase === 'summit')
 const lessons: Record<string, string> = {
   'Срыв в пропасть': 'Оставь второй прыжок на момент, когда начнёшь падать.',
@@ -70,7 +74,8 @@ const tip = computed(()=>{
   return ''
 })
 function cancel() {
-  if (paused.value) resume()
+  if (preview.value) showTree(false)
+  else if (paused.value) resume()
   else if (!overlay.value && ready.value) pause()
   else if (failed.value) dialog.value?.close()
 }
@@ -82,7 +87,7 @@ onMounted(() => dialog.value?.showModal())
 
 <template>
   <dialog ref="dialog" class="expedition" :class="{ wide }" @close="$emit('close')"
-    @cancel.prevent="cancel" @keydown="key" aria-label="Восхождение">
+    @cancel.prevent="cancel" @keydown="handleKey" aria-label="Восхождение">
     <div class="shell-game">
       <div class="scene">
         <div ref="field" class="field" :inert="overlay" tabindex="0" role="application" aria-label="Восхождение"
@@ -143,7 +148,7 @@ onMounted(() => dialog.value?.showModal())
             <GameReward :reward="reward" />
             <div class="actions"><button class="primary" :disabled="pending" @click="climb">{{ pending?'Сохраняю…':'Продолжить подъём' }} <ArrowRight/></button></div>
           </section>
-          <section v-else-if="paused" class="summary">
+          <section v-else-if="paused && !preview" class="summary">
             <div class="eyebrow"><Mountain />Восхождение · {{ run.height }} м</div>
             <h2>Привал</h2>
             <div class="route">
@@ -154,43 +159,41 @@ onMounted(() => dialog.value?.showModal())
             <p>Прыгай на врагов, бей мечом и отбивай снаряды. Рывок спасает от шипов. Следи за вспышками на уступах и отыщи целебный эдельвейс.</p>
             <div class="stats"><span><Sword :size="17"/>Враги · {{ run.defeated }}</span><span>Тайники · {{ run.chests }}</span><span><Trophy :size="17"/>{{ best }} м</span></div>
             <div v-if="picked.length" class="picked">
-              <span v-for="id in picked" :key="id" :style="{color:perks[id][3]}">{{ perks[id][1] }} · {{ run.perks[id] }}</span>
+              <span v-for="id in picked" :key="id" :style="{color:talents[id].color}">{{ talents[id].name }} · {{ run.perks[id] }}</span>
             </div>
             <div class="actions">
               <button class="primary" @click="resume"><Play /> Продолжить</button>
+              <button @click="showTree(true)"><Trees /> Таланты</button>
               <button :disabled="pending" @click="reset"><RotateCcw /> Новый поход</button>
             </div>
             <p v-if="status" role="alert">{{ status }}</p>
             <button v-if="status" class="classic" @click="reload">Загрузить сохранение</button>
             <p class="xp">При перезапуске золото текущего похода пропадёт. Улучшения и запас в лагере останутся.</p>
-            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. Три разных дня дают 30 XP, первая прокачка — 15 XP. Войди до старта.</p>
+            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. За три разных дня получишь 30 XP. Первая покупка даёт 15 XP, первый талант в конце ветки — 25 XP. Войди до старта.</p>
             <button v-if="paused" class="classic" @click="$emit('classic')">Классический режим с прицелом <ArrowRight :size="15" /></button>
           </section>
-          <section v-else class="workshop">
-            <div class="eyebrow"><TentTree />Базовый лагерь · {{ run.height }} м</div>
-            <h2>{{ summit ? 'Вершина покорена!' : 'Поход окончен' }}</h2>
-            <p v-if="!summit">{{ run.reason }}. {{ lessons[run.reason] || 'Улучшения останутся навсегда.' }}</p>
-            <p v-else>Пять склонов пройдены. Впереди новый маршрут с твоими улучшениями.</p>
-            <div class="ledger">
-              <span>За поход <b>+{{ run.gold }}</b></span>
-              <span><i class="gem"/> В лагере <b>{{ save.bank }}</b></span>
-              <span><Trophy :size="15"/> {{ best }} м</span>
+          <section v-else class="workshop" aria-labelledby="talents-title">
+            <div class="tree-head">
+              <div>
+                <div class="eyebrow"><TentTree :size="16"/>{{ preview ? 'Привал' : summit ? 'Вершина покорена!' : 'Базовый лагерь' }} · {{ run.height }} м</div>
+                <h2 id="talents-title">Дерево талантов</h2>
+              </div>
+              <div class="ledger">
+                <span>В лагере</span>
+                <strong><i class="gem" /><b>{{ save.bank }}</b></strong>
+                <small v-if="!preview && !pending">+{{ run.gold }} за поход</small>
+              </div>
             </div>
-            <div class="skills">
-              <button v-for="{id,cost,rank} in shop" :key="id" :style="{ '--card': perks[id][3] }" :disabled="pending || cost===null || save.bank<cost"
-                @click="select(id)" :class="{maxed:cost===null}">
-                <component :is="perks[id][0]" :size="21"/>
-                <strong>{{ perks[id][1] }}</strong>
-                <span>{{ perks[id][2] }}</span>
-                <small>{{ rank }} / {{ prices[id].length }}</small>
-                <b v-if="cost!==null"><i class="gem"/>{{ cost }}</b><b v-else>Макс.</b>
-              </button>
-            </div>
+            <p class="lesson" v-if="preview">Изучай таланты после гибели или победы. Всё купленное останется в следующих походах.</p>
+            <p class="lesson" v-else-if="!summit">{{ run.reason }}. {{ lessons[run.reason] || 'Улучшения останутся навсегда.' }}</p>
+            <p class="lesson" v-else>Пять склонов пройдены. Впереди новый маршрут с твоими улучшениями.</p>
+            <TalentTree :save="save" :pending="pending" :preview="preview" @buy="select" />
             <p v-if="storageWarning" role="alert">Браузер блокирует сохранение. Прогресс доступен только в этой вкладке.</p>
             <GameReward :reward="reward" />
             <div class="actions">
-              <button class="primary" :disabled="pending" @click="reset"><RotateCcw /> {{ pending?'Сохраняю…':'Новый поход' }}</button>
               <span>{{ 3+save.perks.heart }} ♥ · Урон {{ 1+save.perks.sword }} · Смертей {{ save.deaths }}</span>
+              <button v-if="preview" class="primary" @click="showTree(false)"><ArrowLeft /> К привалу</button>
+              <button v-else class="primary" :disabled="pending" @click="reset"><RotateCcw /> {{ pending?'Сохраняю…':'Новый поход' }}</button>
             </div>
           </section>
         </div>
@@ -248,33 +251,29 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
 .overlay section{width:min(100%,760px);margin:auto;text-align:center;border-radius:20px;background:#0d1426f7;box-shadow:0 16px 70px #08051db0;border:1px solid #ffffff2b;padding:clamp(16px,3vw,30px)}
 .overlay .summary{max-width:510px}
 .overlay{outline:none}
-.overlay .workshop{width:min(100%,850px);padding:20px}
-.workshop .actions{margin-bottom:0;font-size:13px;color:#c3cee2}
-.workshop h2{margin:5px 0;font-size:26px}
-.ledger,.ledger span,.skills b{display:flex;align-items:center;justify-content:center;gap:6px}
-.ledger{font-size:14px;gap:22px;margin:12px auto;font-weight:650}
-.ledger b,.skills b{color:#ffdc76}
-.skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.skills button{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:4px 8px;padding:12px;text-align:left;background:linear-gradient(140deg,color-mix(in srgb,var(--card) 10%,#101930),#111c31);border:1px solid color-mix(in srgb,var(--card) 45%,transparent);border-radius:11px;line-height:1.28}
-.skills button:disabled{opacity:.72;border-color:#ffffff12;background:#ffffff06}
-.skills button.maxed{opacity:1}.skills .maxed b{color:#baff78}
-.skills button:enabled:hover{border-color:var(--card);box-shadow:inset 0 0 0 1px var(--card)}
-.skills strong,.skills svg{color:var(--card)}
-.skills strong{font-size:14px}
-.skills span{font-size:12px;color:#d4def2;grid-area:2/1/3/3}
-.skills small{font-size:11px;color:#d3d9ea;text-align:right;grid-area:1/3}
-.skills b{font-size:13px;grid-area:2/3;justify-content:flex-end}
-.skills .gem{width:11px;height:12px}
+.overlay .workshop{width:min(100%,945px);padding:19px 24px;text-align:left;background:#0b1429f7}
+.tree-head,.ledger strong{display:flex;align-items:center;justify-content:space-between}
+.tree-head .eyebrow{justify-content:flex-start;font-size:12px;gap:6px}
+.workshop .tree-head h2{margin:4px 0 0;font-size:clamp(20px,2.1vw,27px)}
+.ledger{text-align:right;font-size:12px;color:#cbd6e9;white-space:nowrap;line-height:1.28}
+.ledger strong{color:#ffdc76;justify-content:flex-end;gap:6px;font-size:20px}
+.ledger small{font-size:11px;color:#ffdc76}
+.workshop .lesson{margin:6px 0 13px;font-size:13px}
+.overlay .workshop .actions{margin:12px 0 0;justify-content:space-between;color:#c8d3e6;font-size:13px}
+.overlay .workshop .primary{padding:10px 15px}
 .summary .xp{margin-top:8px}
-@media(max-width:850px){.skills{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){
-  .skills{grid-template-columns:1fr;gap:5px}
-  .skills button{padding:7px 10px;gap:2px 6px}
-  .skills span{grid-area:2/2}
-  .overlay .workshop{padding:10px 8px}
-  .ledger{font-size:12px;gap:10px;flex-wrap:wrap}
-  .workshop .actions{position:sticky;bottom:-6px;background:#0d1426;box-shadow:0 -6px 12px #0d1426;border-radius:10px;padding-block:6px;gap:5px}
-  .workshop .actions span{font-size:11px}
+@media(max-width:720px){
+ .overlay .workshop{padding:12px 9px;border-radius:15px}
+ .overlay .workshop .actions{font-size:11px;margin-top:8px;gap:6px}
+ .overlay .workshop .primary{padding:10px 9px;font-size:12px}
+ .tree-head .eyebrow{font-size:11px}
+ .workshop .lesson{margin:6px 0 9px;font-size:12px}
+ .ledger strong{font-size:16px}
+}
+@media (max-height:660px){
+ .overlay .workshop{padding:10px}
+ .overlay .workshop .actions{margin-top:6px}
+ .workshop .lesson{margin:4px 0 8px}
 }
 .eyebrow{font-weight:680;gap:8px;font-size:14px;color:#c0ff83}
 .overlay h2{font-size:clamp(25px,3vw,36px);line-height:1.15;letter-spacing:-.04em;font-weight:790;margin:10px 0}

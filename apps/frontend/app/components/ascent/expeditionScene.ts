@@ -1,6 +1,7 @@
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js'
 import type { Run } from '@gora/shared/expedition.mjs'
-import { explorer, guardian, marker, tent } from './art'
+import { explorer, guardian, marker, tent, travelPoses } from './art'
+import { trailMotion, trailCamera } from './trailMotion'
 import { beasts, crag, equipment } from './trailArt'
 
 const backgrounds = ['ascent-forest', 'ascent-mine', 'ascent', 'ascent-lava', 'ascent-night']
@@ -35,6 +36,9 @@ export async function expeditionScene(host: HTMLElement) {
     summit: marker(true),
     tent: tent(),
   }
+  const motion = trailMotion()
+  const camera = trailCamera()
+  const poses = travelPoses()
   const hero = world.addChild(new Sprite(gear.idle))
   hero.anchor.set(0.5, 1)
   const fx = world.addChild(new Graphics())
@@ -45,9 +49,7 @@ export async function expeditionScene(host: HTMLElement) {
   let w = 0,
     h = 0,
     scale = 1,
-    camX = 0,
-    camY = 0,
-    look = 0.36,
+    lastAlpha = 1,
     clock = 0,
     bump = 0
   let last: Run | undefined, previous: Run['rocks'] | undefined
@@ -59,7 +61,7 @@ export async function expeditionScene(host: HTMLElement) {
     scale = Math.min(w / 516, h / 410, Math.max(w / 904, h / 575))
     world.scale.set(scale)
     veil.clear().rect(0, 0, w, h).fill({ color: 0x10102b, alpha: 0.16 })
-    if (last) draw(last, 0)
+    if (last) draw(last, 0, lastAlpha)
   }
   resize()
   const observer = new ResizeObserver(resize)
@@ -82,9 +84,7 @@ export async function expeditionScene(host: HTMLElement) {
     clear()
     previous = s.rocks
     sky.texture = skies[s.zone]
-    look = 0.36
-    camX = s.x
-    camY = s.y
+    camera.reset(s.x, s.y)
     bump = 0
     for (const p of s.rocks) {
       if (p.kind === 'start') {
@@ -138,41 +138,40 @@ export async function expeditionScene(host: HTMLElement) {
     }
   }
 
-  function draw(s: Run, dt: number) {
+  function draw(s: Run, dt: number, alpha = 1) {
+    lastAlpha = alpha
     last = s
     if (previous !== s.rocks) build(s)
     clock += dt
     const view = w / scale,
       depth = h / scale
-    // Follow the ledges rather than oscillating with every jump.
-    const blend = 1 - Math.exp(-dt * 9)
-    camX += (s.x - camX) * blend
-    const foot = s.floor?.y ?? Math.min(s.safe.y, s.y + 115)
-    camY += (foot - camY) * blend
-    if (s.vx) look += ((s.vx < 0 ? 0.58 : 0.36) - look) * (1 - Math.exp(-dt * 2.7))
-    const left = Math.max(0, Math.min(s.camp.x + 130 - view, camX - view * look))
-    const top = Math.max(
-      s.y - depth * 0.86,
-      Math.min(s.y - depth * 0.24, camY - depth * (depth > view ? 0.59 : 0.65)),
-    )
-    world.position.set(Math.round(-left * scale + bump * Math.sin(clock * 149)), Math.round(-top * scale))
+    const frame = motion.sample(s, alpha)
+    const { x, y, xOf, yOf } = frame
+    if (frame.snap) camera.reset(x, y)
+    const { left, top } = camera.follow(s, frame, view, depth, dt)
+    world.position.set(-left * scale + bump * Math.sin(clock * 149), -top * scale)
     bump = Math.max(0, bump - dt * 28)
     sky.scale.set(Math.max(w / sky.texture.width, h / sky.texture.height) * 1.12)
-    sky.position.set(w / 2 - (s.x / s.camp.x - 0.5) * w * 0.1, h / 2 + (s.y / s.camp.y - 0.5) * h * 0.085)
+    sky.position.set(w / 2 - (x / s.camp.x - 0.5) * w * 0.1, h / 2 + (y / s.camp.y - 0.5) * h * 0.085)
     ink.clear()
     fx.clear()
     const visible = (x: number) => x >= left - 140 && x < left + view + 140
 
     for (const p of s.rocks) {
       const tile = platforms[p.id]
-      tile.visible = p.timer >= 0
+      tile.visible =
+        p.timer >= 0 &&
+        p.x + p.w / 2 >= left &&
+        p.x - p.w / 2 <= left + view &&
+        p.y > top - 430 &&
+        p.y < top + depth + 44
       if (p.kind === 'lift') {
-        tile.x = p.x
-        ink.rect(p.home - p.w / 2 - 31, p.y + 5, p.w + 62, 3).fill({ color: 0x8defff, alpha: 0.4 })
+        tile.x = xOf(p)
+        ink.rect(p.home - p.w / 2 - 36, p.y + 5, p.w + 72, 3).fill({ color: 0x8defff, alpha: 0.4 })
       }
       if (p.kind === 'crack') {
         tile.x = p.x + (p.timer > 0 && !reduced ? Math.sin(clock * 65) * 2 : 0)
-        if (!tile.visible && visible(p.x))
+        if (p.timer < 0 && visible(p.x))
           ink.rect(p.x - p.w / 2, p.y, p.w, 3).fill({ color: 0xffae64, alpha: 0.4 })
       }
     }
@@ -224,12 +223,12 @@ export async function expeditionScene(host: HTMLElement) {
     }
     s.loot.forEach((v, i) => {
       const obj = items[i]
-      obj.x = v.x
+      obj.x = xOf(v.p)
       obj.visible = !v.taken && visible(v.x)
       if (!obj.visible) return
       if (v.kind === 'gem') {
         obj.y = v.y + (reduced ? 0 : Math.sin(clock * 4 + i) * 3)
-        ink.circle(v.x, obj.y - 8, 15).fill({ color: 0xffca36, alpha: 0.13 })
+        ink.circle(obj.x, obj.y - 8, 15).fill({ color: 0xffca36, alpha: 0.13 })
       } else if (v.kind === 'flower') {
         ink.circle(v.x, v.y - 20, 32 + Math.sin(clock * 4) * 3).fill({ color: 0xffe778, alpha: 0.25 })
       } else {
@@ -259,7 +258,7 @@ export async function expeditionScene(host: HTMLElement) {
           : m.kind === 'turret' || bat
             ? 0
             : Math.abs(Math.sin(clock * 8)) * 2
-      obj.position.set(m.x, m.y - (reduced ? 0 : float))
+      obj.position.set(xOf(m), yOf(m) - (reduced ? 0 : float))
       obj.tint =
         m.stun > 6 ? 0xffafb0 : boss ? [0xc8bdff, 0xffd5ff, 0xbbffff, 0xff7432, 0xffcb69][s.zone] : 0xffffff
       if (m.action && !reduced) {
@@ -273,7 +272,7 @@ export async function expeditionScene(host: HTMLElement) {
             )
             .fill({ color: 0xffba70, alpha: 0.75 })
       }
-      const x = m.x,
+      const x = obj.x,
         y = obj.y - obj.height - 9
       const width = m.kind === 'boss' ? 78 : 30
       ink.roundRect(x - width / 2 - 2, y - 2, width + 4, 8, 2).fill(0x17142f)
@@ -291,15 +290,21 @@ export async function expeditionScene(host: HTMLElement) {
       }
     })
     for (const b of s.shots) {
-      ink.circle(b.x, b.y, 10).fill({ color: 0xff6742, alpha: 0.44 })
-      ink.circle(b.x, b.y, 6).fill(0xff4526).circle(b.x, b.y, 3).fill(0xffff93)
+      const bx = xOf(b),
+        by = yOf(b)
+      ink.circle(bx, by, 10).fill({ color: 0xff6742, alpha: 0.44 })
+      ink.circle(bx, by, 6).fill(0xff4526).circle(bx, by, 3).fill(0xffff93)
     }
 
-    const { x, y, facing } = s
+    const { facing } = s
     const stride = s.floor && Math.abs(s.vx) > 1
-    hero.texture = !s.floor || (stride && Math.cos(clock * 23) > 0) ? gear.air : gear.idle
-    hero.position.set(x, y - (stride ? Math.abs(Math.sin(clock * 13)) * 3 : 0))
-    hero.scale.set(facing * 2.15, 2.15 + (s.floor?.id === 0 ? Math.sin(clock * 3) * 0.035 : 0))
+    const step = frame.step / 7
+    if (s.dash) hero.texture = gear.air
+    else if (!s.floor) hero.texture = s.vy < -2 ? gear.air : s.vy < 2 ? poses.apex : poses.fall
+    else hero.texture = stride ? poses.steps[Math.floor(step) % poses.steps.length] : gear.idle
+    const bob = stride && !reduced ? 1 - Math.cos((step * Math.PI * 2) / 3) : 0
+    hero.position.set(x, y - bob)
+    hero.scale.set(facing * 2.15, 2.15)
     hero.rotation = s.dash ? facing * 0.33 : 0
     hero.alpha = s.hurt && !reduced && s.tick % 10 < 4 ? 0.45 : 1
     ink.ellipse(x, y + 1, 19, 3).fill({ color: 0x120c2e, alpha: s.floor ? 0.53 : 0 })
@@ -311,7 +316,7 @@ export async function expeditionScene(host: HTMLElement) {
     }
     if (s.shield) fx.circle(x, y - 20, 29).stroke({ color: 0x8befff, width: 2 })
     if (s.slash > 15) {
-      const t = (24 - s.slash) / 8
+      const t = (24 - s.slash + frame.t) / 9
       const range = 48 + s.perks.reach * 13
       const angle = (a: number) => (facing > 0 ? a : Math.PI - a)
       const a = angle(-1.32 + t * 2.1)
@@ -342,13 +347,14 @@ export async function expeditionScene(host: HTMLElement) {
     app.render()
   }
   return {
+    capture: motion.capture,
     draw,
     event,
     destroy() {
       observer.disconnect()
       clear()
       app.destroy({ removeView: true }, { children: true })
-      Object.values(gear).forEach(texture => texture.destroy(true))
+      for (const t of [...Object.values(gear), ...poses.steps, poses.apex, poses.fall]) t.destroy(true)
     },
   }
 }

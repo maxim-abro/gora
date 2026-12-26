@@ -96,6 +96,8 @@ export const keepers: string[]
 export const maxTicks: number
 export const prices: Record<Perk, number[]>
 export const controls: Record<'left' | 'right' | 'jump' | 'dash' | 'attack' | 'drop', number>
+export const parents: Readonly<Record<Perk, Perk | null>>
+export function prerequisite(save: Save, key: Perk): Perk | null
 export function baseCamp(seed: number): Save
 export function price(save: Save, key: Perk): number | null
 export function upgrade(save: Save, key: Perk): Save | null

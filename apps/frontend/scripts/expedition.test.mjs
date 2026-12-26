@@ -6,6 +6,8 @@ import {
   expedition,
   settle,
   prices,
+  parents,
+  prerequisite,
   price,
   upgrade,
   restart,
@@ -167,4 +169,49 @@ test('spikes hit on contact, a dash protects, fire gives a warning before firing
   assert.equal(s.hp, 3)
   for (let i = 0; i < 50; i++) advance(s, 0)
   assert.equal(s.hp, 2)
+})
+
+test('each talent unlocks from its parent, with a choice of branches after the first heart', () => {
+  let save = { ...baseCamp(0), phase: 'dead', bank: 9999 }
+  assert.deepEqual(Object.keys(parents).sort(), Object.keys(prices).sort())
+  const available = () => Object.keys(parents).filter(k => upgrade(save, k))
+  assert.deepEqual(available(), ['heart'])
+  const initial = save
+  save = upgrade(save, 'heart')
+  assert.deepEqual(available(), ['heart', 'sword', 'purse', 'boots'])
+  assert.equal(initial.perks.heart, 0)
+  for (const [second, third, final] of [
+    ['sword', 'reach', 'blood'],
+    ['purse', 'sun'],
+    ['boots', 'dash', 'feather'],
+  ]) {
+    assert.equal(prerequisite(save, third), second)
+    const next = upgrade(save, second)
+    assert.equal(prerequisite(next, third), null)
+    if (final) {
+      assert.equal(upgrade(next, final), null)
+      assert.ok(upgrade(upgrade(next, third), final))
+    }
+  }
+  save = initial
+  for (const key of Object.keys(parents)) {
+    for (const cost of prices[key]) {
+      const bank = save.bank
+      save = upgrade(save, key)
+      assert.equal(save.bank, bank - cost)
+    }
+    assert.equal(upgrade(save, key), null)
+  }
+  assert.equal(available().length, 0)
+})
+
+test('old saves keep disconnected talents, including their upgrades and children', () => {
+  const save = { ...baseCamp(9), phase: 'dead', bank: 200 }
+  save.perks.reach = 1
+  assert.ok(upgrade(save, 'reach'))
+  assert.ok(upgrade(save, 'blood'))
+  assert.equal(upgrade(save, 'sword'), null)
+  const next = restart(save, 37)
+  assert.equal(next.perks.reach, 1)
+  assert.equal(upgrade(next, 'blood'), null)
 })

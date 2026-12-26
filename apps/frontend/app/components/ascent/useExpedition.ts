@@ -120,7 +120,7 @@ export function useExpedition(muted: Ref<boolean>) {
   }
   function resume() {
     paused.value = false
-    last = elapsed = idleTicks = 0
+    last = idleTicks = 0
     focus()
   }
   // Local expeditions are independent of authenticated saves, even on the same device.
@@ -175,6 +175,7 @@ export function useExpedition(muted: Ref<boolean>) {
     release()
     run.value = expedition(checkpoint.value.state)
     status.value = notice.value = ''
+    elapsed = 0
     frames.length = 0
     started.value = false
     launch.reset()
@@ -231,6 +232,7 @@ export function useExpedition(muted: Ref<boolean>) {
     const next = checkpoint.value.state
     release()
     run.value = expedition(next)
+    elapsed = 0
     frames.length = 0
     notice.value = status.value = ''
     reward.value = undefined
@@ -257,6 +259,7 @@ export function useExpedition(muted: Ref<boolean>) {
         status.value = 'Лимит записи исчерпан. Прогресс этого склона не сохранится.'
     }
     const coins = s.gold
+    scene?.capture(s)
     advance(s, mask)
     if (s.height > best.value) {
       best.value = s.height
@@ -319,7 +322,7 @@ export function useExpedition(muted: Ref<boolean>) {
   function render(now: number) {
     if (disposed || !scene) return
     raf = requestAnimationFrame(render)
-    const dt = last ? Math.min((now - last) / 1000, 0.1) : 0
+    const dt = last ? Math.max(0, Math.min((now - last) / 1000, 0.1)) : 0
     last = now
     if (blocked()) return
     if (until > 0 && (until -= dt) <= 0) notice.value = ''
@@ -327,14 +330,14 @@ export function useExpedition(muted: Ref<boolean>) {
       const s = run.value
       const { floor, hp, gold, shield, phase } = s
       elapsed += dt
-      while (elapsed >= 1 / 60 && !blocked()) {
+      while (elapsed + 1e-10 >= 1 / 60 && !blocked()) {
+        elapsed = Math.max(0, elapsed - 1 / 60)
         tick()
-        elapsed -= 1 / 60
       }
       if (s.floor !== floor || s.hp !== hp || s.gold !== gold || s.shield !== shield || s.phase !== phase)
         triggerRef(run)
     }
-    scene.draw(run.value, dt)
+    scene.draw(run.value, dt, elapsed * 60)
   }
   function up(e: PointerEvent) {
     presses.delete(e.pointerId)

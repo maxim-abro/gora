@@ -27,9 +27,8 @@ const coat = {
   w: '#fffbe6', b: '#4787c5', l: '#5beaff', z: '#234487', o: '#ff901c', y: '#ffdd5f',
 }
 
-// Separate flight pose and animated scarf make direction readable on small screens.
-export function explorer(flying: boolean) {
-  return pixels([
+// The helmet and backpack use the same registration point for every pose.
+const jacket = [
     '.......kkk.......',
     '......kwwbk......',
     '......kbybk......',
@@ -43,14 +42,48 @@ export function explorer(flying: boolean) {
     'kbbkkvkkkkkkkkk..',
     'klbkkoyyyyyyok...',
     'kbbvkmkoooookk...',
-    flying ? 'kbvkrhrkrwrrkvkk.' : 'kbvkrhrkrwrrkrk..',
-    flying ? 'kvkvkrmkmwrrkrhk.' : 'kvvkrmrkmwrrkmk..',
-    flying ? '.kkrmkkmkmrmkk...' : 'kvvkvvkmkmrmkvk..',
-    flying ? '.kvvkzzkkkkkk....' : '.kkkkkkkkkkkkk...',
-    flying ? '.kkkvkbkvzzkbk...' : '....kzzzkzzzk....',
-    flying ? '....kkk..kkkvvk..' : '...kvvvkkkvvvk...',
-    flying ? '..........kkkkk..' : '...kkkkk.kkkkk...',
-  ], coat)
+]
+const idle = [
+  'kbvkrhrkrwrrkrk..',
+  'kvvkrmrkmwrrkmk..',
+  'kvvkvvkmkmrmkvk..',
+  '.kkkkkkkkkkkkk...',
+  '....kzzzkzzzk....',
+  '...kvvvkkkvvvk...',
+  '...kkkkk.kkkkk...',
+]
+const rising = [
+  'kbvkrhrkrwrrkvkk.',
+  'kvkvkrmkmwrrkrhk.',
+  '.kkrmkkmkmrmkk...',
+  '.kvvkzzkkkkkk....',
+  '.kkkvkbkvzzkbk...',
+  '....kkk..kkkvvk..',
+  '..........kkkkk..',
+]
+export function explorer(flying: boolean) {
+  return pixels([...jacket, ...(flying ? rising : idle)], coat)
+}
+
+export function travelPoses() {
+  const pose = (...legs:string[]) => pixels([...jacket,...legs],coat)
+  const run = (a:string,b:string,c:string,d:string,forward:boolean) =>
+    pose(forward?'kbvkrhrkrwrrkvkk.':'kbvkrhrkrwrrkrk..',
+      forward?'kvkvkrmkmwrrkrhk.':'kvvkrmrkmwrrkmk..',
+      forward?'.kkrmkkmkmrmkk...':'kvvkvvkmkmrmkvk..',a,b,c,d)
+  const steps=[
+    run('...kkzzkkzzzzkk..','..kkzzkk..kzzvk..','.kvvvk....kvvvk..','.kkkkk....kkkkk..',true),
+    run('....kzzzkkzzk....','....kvvkkzzk.....','....kkk.kvvvk....','........kkkkk....',true),
+    run('....kkzzkzzk.....','....kvvkkzzvk....','....kkk.kvvvk....','........kkkkk....',false),
+    run('...kkzzkkzzzzkk..','..kkzzkk..kzzvk..','.kvvvk....kvvvk..','.kkkkk....kkkkk..',false),
+    run('....kzzkkzzzk....','....kzzkkvvvk....','....kvvvkkkk.....','....kkkkk........',false),
+    run('....kzzkkzzk.....','....kzzvkkvvk....','....kvvvk.kkk....','....kkkkk........',true),
+  ]
+  const apex = pose('kbvkrhrkrwrrkrhk.','kvkvkrmkmwrrkkk..','.kkrmkkmkmrmkk...',
+    '..kvvzzkkzzzzk...','..kkkvvk.kzzvvk..','.....kkk..kkkkk..','.................')
+  const fall = pose('kbvkrhrkrwrrkrhk.','kvkkkrmkmwrrkkk..','.kkkvvkmkmrmkk...',
+    '....kzzzkzzzk....','....kzzk.kzzk....','...kvvvk.kvvvk...','...kkkkk.kkkkk...')
+  return {steps,apex,fall}
 }
 
 export function marker(best: boolean) {

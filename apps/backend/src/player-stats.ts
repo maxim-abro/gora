@@ -132,8 +132,10 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
        m.moves AS "bestMoves", m.ms::float8 AS "bestTime",
        (SELECT count(*)::int FROM ascent_summits WHERE user_id=u.id) AS ascents,
-       EXISTS(SELECT 1 FROM ascent_camps WHERE user_id=u.id AND trained) AS trained,
-       (SELECT revision FROM ascent_camps WHERE user_id=u.id) AS "campRevision",
+       COALESCE(camp.trained, false) AS trained, camp.revision AS "campRevision",
+       GREATEST(0, (camp.state->'perks'->>'sun')::int,
+         (camp.state->'perks'->>'blood')::int,
+         (camp.state->'perks'->>'feather')::int) > 0 AS "trailMaster",
        (SELECT count(*)::int FROM ascent_trials WHERE user_id=u.id AND mode='lava') AS eruptions,
        (SELECT count(*)::int FROM ascent_trials WHERE user_id=u.id AND mode='hook') AS climbs,
        coalesce(p.quizzes,0) AS quizzes, coalesce(p.tests,0) AS tests,
@@ -147,6 +149,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(c.colors,0) AS colors, coalesce(p.color_best>=950,false)::int AS precise,
        p.color_best::float8/10 AS "colorAccuracy"
      FROM eligible u
+     LEFT JOIN ascent_camps camp ON camp.user_id=u.id
      LEFT JOIN sharing_permissions sp ON sp.user_id=u.id
      LEFT JOIN player_outfits o ON o.owner_id=u.id
      LEFT JOIN collections col ON col.user_id=u.id
