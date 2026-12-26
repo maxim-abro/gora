@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{$t as e,Mt as t,Xt as n,an as r,jt as i,n as a,r as o,ut as s,vn as c}from"#entry";var l={},u={class:`account-scene`,"aria-labelledby":`account-head`},d={class:`shell`},f=a(l,[[`render`,function(a,l){return n(),t(o,{name:`default`},{default:r(()=>[i(`section`,u,[i(`div`,d,[i(`div`,{class:c([`auth-content`,{"profile-content":(a._.provides[s]||a.$route).name===`account`}])},[e(a.$slots,`default`)],2)])])]),_:3})}]]);export{f as default};

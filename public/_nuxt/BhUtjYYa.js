@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import{A as e,Cn as t,It as n,Nt as r,Qt as i,Rt as a,Vt as o,X as s,Y as c,vn as l,zt as u}from"#entry";import{t as d}from"./DkqidX-i.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=o({__name:`index`,setup(o){let h=s(`games`);return(o,s)=>(i(),n(`section`,f,[r(`div`,p,[r(`h1`,m,[u(l(e)),a(t(l(c).games),1)])]),u(d,{projects:l(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};
