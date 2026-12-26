@@ -4478,52 +4478,55 @@ test('ascent checks every jump and credits the first camp once per route, with a
   assert.equal((await db.pool.query('SELECT * FROM ascent_summits WHERE user_id=$1', [id])).rowCount, 2);
 });
 
-test('the two ascent challenges validate inputs, then award daily XP and separate badges only once', async () => {
+test('first camp checks the trail replay and pays once per day, preserving retired badges', async () => {
   const { dayNumber } = require('@gora/shared/ascent.mjs');
   const { request, id } = await playerForProgress('expedition@example.org', '192.0.2.239');
   const day = dayNumber();
-  // Input recordings stop at the exact landing tick. Each pair is duration, controls.
-  const lava = {
-    mode: 'lava',
+  // Recorded inputs end on the tick we reach the first camp.
+  const trail = {
     day,
+    seed: 1,
     frames: [
-      1, 6, 18, 2, 23, 0, 1, 6, 21, 2, 20, 0, 1, 5, 23, 1, 18, 0, 1, 5, 23, 1, 18, 0, 1, 6, 18, 2,
-      16, 0,
-    ],
-  };
-  const hook = {
-    mode: 'hook',
-    day,
-    frames: [
-      1, 163361, 27, 105011, 30, 0, 1, 163372, 27, 105011, 30, 0, 1, 163146, 27, 105011, 30, 0, 1,
-      163145, 27, 105011, 30, 0, 1, 163361, 27, 105011, 15, 0,
+      13, 18, 1, 22, 22, 18, 1, 22, 22, 18, 23, 16, 1, 22, 22, 18, 1, 22, 22, 18, 2, 16, 3, 17, 17,
+      16, 1, 22, 22, 18, 1, 22, 17, 18, 23, 16, 1, 22, 22, 18, 1, 22, 21, 18, 3, 16, 1, 17, 20, 16,
+      1, 22, 45, 18, 1, 22, 22, 18, 1, 22, 23, 18, 19, 16, 1, 22, 42, 18, 1, 22, 43, 18, 1, 22, 22,
+      18, 1, 22, 12, 18, 3, 16, 2, 17, 26, 16, 1, 22, 22, 18, 1, 22, 10, 18, 31, 16, 1, 22, 38, 18,
+      1, 22, 22, 18, 1, 22, 23, 18, 17, 16, 1, 22, 41, 18, 1, 22, 22, 18, 1, 22, 23, 18, 20, 16, 1,
+      22, 42, 18, 2, 16, 1, 22, 22, 18, 1, 22, 6, 18, 3, 16, 2, 17, 31, 16, 1, 22, 22, 18, 1, 22,
+      10, 18, 32, 16, 7, 18, 1, 22, 22, 18, 1, 22, 23, 18, 21, 16,
     ],
   };
   const path = '/expedition';
-  await api('/progress' + path, hook, 401);
+  await api('/progress' + path, trail, 401);
   for (const bad of [
-    { mode: 'ice' },
-    { day: day + 1 },
-    { frames: [21601, 0] },
-    { frames: [999, 0] },
+    { mode: 'hook' },
+    { seed: -1 },
+    { day: day - 1 },
+    { frames: [36001, 0] },
+    { frames: [900, 0] },
     { height: 100 },
-    { frames: hook.frames },
+    { frames: trail.frames.slice(0, -2) },
   ])
-    await request(path, { ...lava, ...bad }, 400);
-  const runs = await Promise.all([request(path, lava), request(path, lava)]);
-  assert.deepEqual(
-    runs.map((s) => s.xp),
-    [60, 60],
+    await request(path, { ...trail, ...bad }, 400);
+  const runs = await Promise.all([request(path, trail), request(path, trail)]);
+  for (const run of runs) {
+    assert.equal(run.xp, 60);
+    assert.deepEqual(earned(run), ['first', 'eruption']);
+    assert.equal(run.wallet.earned, 5);
+    assert.ok(!run.achievements.some((a) => a.id === 'ice-pick'));
+  }
+  await db.pool.query(
+    "INSERT INTO ascent_trials(user_id,mode,route_day) VALUES ($1,'lava',$2),($1,'lava',$3),($1,'hook',$2)",
+    [id, day - 1, day - 2],
   );
-  const both = await request(path, hook);
-  assert.equal(both.xp, 105);
-  assert.deepEqual(earned(both), ['first', 'eruption', 'ice-pick']);
-  assert.equal((await request(path, hook)).xp, 105);
-  const anotherDay = await request(path, { ...hook, day: day - 1 });
-  assert.equal(anotherDay.xp, 130);
-  assert.equal(anotherDay.wallet.earned, 15);
+  for (let i = 0; i < 2; i++) {
+    const run = await request(path, trail);
+    assert.equal(run.xp, 60 + 50 + 30 + 25 + 20);
+    assert.deepEqual(earned(run), ['first', 'eruption', 'trail-days', 'ice-pick']);
+    assert.equal(run.wallet.earned, 20);
+  }
   assert.equal(
     (await db.pool.query('SELECT * FROM ascent_trials WHERE user_id=$1', [id])).rowCount,
-    3,
+    4,
   );
 });

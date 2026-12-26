@@ -88,8 +88,8 @@ export function progress(s: Stats) {
       xp: 25,
     },
     { label: 'Первые 100 м за день в классическом «Восхождении»', count: s.ascents ?? 0, xp: 25 },
-    { label: 'Первые 100 м за день в «Извержении»', count: s.eruptions ?? 0, xp: 25 },
-    { label: 'Первые 100 м за день в «Ледорубе»', count: s.climbs ?? 0, xp: 25 },
+    { label: 'Первый лагерь за день в «Восхождении»', count: s.eruptions ?? 0, xp: 25 },
+    ...(s.climbs ? [{ label: 'Архивные подъёмы', count: s.climbs, xp: 25 }] : []),
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
   ];
   if (s.privacyCheck) sources.push({ label: 'Архивная награда', count: 1, xp: 5 });
@@ -422,22 +422,35 @@ export function progress(s: Stats) {
     ),
     badge(
       'eruption',
-      'По краю кратера',
-      'Поднимись на 100 м в «Извержении».',
+      'Первый привал',
+      'Доберись до первого лагеря в «Восхождении» на высоте 100 м.',
       'ascent',
       s.eruptions ?? 0,
       1,
       20,
     ),
     badge(
-      'ice-pick',
-      'Мёртвая хватка',
-      'Поднимись на 100 м в «Ледорубе».',
+      'trail-days',
+      'Снова в горы',
+      'Доберись до первого лагеря в три разных дня.',
       'ascent',
-      s.climbs ?? 0,
-      1,
-      20,
+      s.eruptions ?? 0,
+      3,
+      30,
     ),
+    ...(s.climbs || s.granted?.includes('ice-pick')
+      ? [
+          badge(
+            'ice-pick',
+            'Мёртвая хватка',
+            'Архивное достижение за подъём на 100 м.',
+            'ascent',
+            s.climbs ?? 0,
+            1,
+            20,
+          ),
+        ]
+      : []),
     badge('memory', 'Пара за парой', 'Найди все пары в «Пиксельной памяти».', 'memory', s.wins),
     badge(
       'sharp',

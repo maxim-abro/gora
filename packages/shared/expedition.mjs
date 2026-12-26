@@ -1,341 +1,402 @@
-// Fixed 60 Hz simulation. Positions use feet as the origin and positive Y up.
-// Both clients and the server use the same inputs up to the first supply drop.
-export const spacing = 80
-export const width = 480
-export const reach = 184
-export const maxTicks = 21600
-const dt = 1 / 60
-const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
-const approach = (x, target, step) => x + clamp(target - x, -step, step)
-const distance = (x, y) => Math.sqrt(x * x + y * y)
+// Fixed 60 Hz simulation. Positions are in world pixels, positive Y points down.
+// Player and enemy coordinates refer to their feet, ledges to their top centre.
+export const zones = ['У подножия', 'Аметистовые шахты', 'Снежный перевал', 'Сердце вулкана', 'Ледяной пик']
+export const maxTicks = 36000
+export const controls = { left: 1, right: 2, jump: 4, dash: 8, attack: 16, drop: 32 }
+const limits = { feather: 1, sword: 2, heart: 2, boots: 2, sun: 1, dash: 1, blood: 1, wings: 1 }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 
-function hash(day, n) {
-  let x = Math.imul(day + 3, 0x9e3779b1) ^ Math.imul(n + 11, 0x45d9f3b)
-  x = Math.imul(x ^ x >>> 16, 0x7feb352d)
-  return (x ^ x >>> 15) >>> 0
+function random(seed, zone) {
+  let n = (seed ^ Math.imul(zone + 1, 0x9e3779b9)) >>> 0
+  return (a, b) => {
+    n = (n + 0x6d2b79f5) >>> 0
+    let x = Math.imul(n ^ (n >>> 15), n | 1)
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
+    return a + Math.floor((((x ^ (x >>> 14)) >>> 0) / 4294967296) * (b - a + 1))
+  }
 }
 
-export function expedition(mode, day, seed = 0) {
-  if (mode !== 'hook' && mode !== 'lava') throw new RangeError('mode')
+function mountain(seed, zone) {
+  const rand = random(seed, zone)
+  const rocks = [],
+    mobs = [],
+    loot = []
+  function add(x, y, w, kind = 'rock') {
+    const p = { x, y, w, kind, id: rocks.length, timer: 0 }
+    rocks.push(p)
+    return p
+  }
+  function guard(p, kind = 'guard') {
+    const hp = kind === 'boss' ? 18 : kind === 'mage' ? 2 : 2 + Math.floor(zone / 2)
+    mobs.push({ p, kind, x: p.x, y: p.y, direction: -1, hp, max: hp, stun: 0, cooldown: rand(64, 110) })
+  }
+  function treasure(p, kind) {
+    loot.push({ p, kind, x: p.x, y: p.y - (kind === 'gem' ? 25 : 0), taken: false })
+  }
+  // Approach, optional two-storey paths and safe ridges. Both paths can
+  // be climbed without perks, including the last step back to a ridge.
+  const base = add(138, 0, 340, 'start')
+  let x = rand(411, 450),
+    y = -rand(38, 67)
+  treasure(add(x, y, rand(128, 158)), 'gem')
+  const sections = zone < 2 ? 2 : 3
+  for (let section = 0; section < sections; section++) {
+    x += rand(198, 226)
+    y -= rand(28, 64)
+    const fork = add(x, y, 184, 'fork')
+    if (section || zone) guard(fork)
+    const count = rand(3, 5)
+    const cache = rand(1, count - 1)
+    const fragile = rand(1, count - 1)
+    for (let j = 0; j < count; j++) {
+      x += rand(176, 222)
+      y -= rand(18, 54)
+      const gap = j === count - 1 ? 64 : rand(72, 94)
+      const low = add(x, y + gap, rand(135, 174), 'low')
+      const top = add(
+        x + rand(-15, 15),
+        y - rand(62, 92),
+        rand(86, 124) - zone * 4,
+        j === fragile && (section || zone) ? 'crack' : 'high',
+      )
+      if (j === cache) {
+        treasure(low, 'chest')
+        guard(low)
+      } else if (j === 0 || rand(0, 2)) guard(low, zone > 0 && rand(0, 2) === 0 ? 'mage' : 'guard')
+      else treasure(low, 'gem')
+      if (j === cache && zone >= 1) guard(top, 'mage')
+      else if (j !== fragile || !zone) treasure(top, 'gem')
+    }
+    x += rand(180, 214)
+    y -= rand(18, 40)
+    add(x, y, 167, 'ridge')
+    // A steeper stretch with an optional cache off the main line.
+    const rise = rand(2, 4)
+    for (let j = 0; j < rise; j++) {
+      x += rand(134, 184)
+      y -= rand(65, 98)
+      const step = add(x, y, rand(106, 148))
+      if (j === 0 && (section || zone)) {
+        treasure(add(x - 136, y - 104, 98, 'nook'), 'chest')
+      }
+      if (j === rise - 1 || (j === 1 && zone >= 3)) guard(step, zone > 1 && rand(0, 1) ? 'mage' : 'guard')
+      else treasure(step, 'gem')
+    }
+  }
+  if (zone === zones.length - 1) {
+    x += 350
+    y -= 42
+    guard(add(x, y, 470, 'arena'), 'boss')
+    x += 200
+  }
+  const camp = add(x + 255, y - rand(32, 67), 276, 'camp')
+  // One side trail climbs back towards the valley. Keep it out of the
+  // main jump arcs and use a separate draw after generating the main path.
+  const forks = rocks.filter(p => p.kind === 'fork')
+  const turn = forks[rand(0, forks.length - 1)]
+  const bend = add(turn.x - 30, turn.y - 250, 96, 'nook')
+  treasure(bend, 'gem')
+  const peak = add(bend.x - rand(138, 183), bend.y - rand(68, 96), 90, 'nook')
+  treasure(peak, 'gem')
+  treasure(add(peak.x - rand(128, 180), peak.y - rand(55, 96), 124, 'nook'), 'flower')
+  return { rocks, mobs, loot, camp, floor: base, safe: base, x: base.x, y: base.y }
+}
+
+function stage(seed, zone) {
   return {
-    mode, day, seed, tick: 0, x: 182, y: 0, vx: 0, vy: 0, facing: 1,
-    floor: 0, high: 0, air: 1, dash: 0, charge: 1, buffer: 0, grace: 6,
-    wall: 0, invincible: 0, anchor: null, lava: -68, dead: false,
-    perks: [], offer: [], draft: 0, shields: 0, revives: 0, ice: 0,
-    meteor: null, ledges: [], event: '', stash: 0, defeated: 0,
+    ...mountain(seed, zone),
+    zone,
+    tick: 0,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    grace: 6,
+    buffer: 0,
+    jumps: 0,
+    dashes: 0,
+    dash: 0,
+    slash: 0,
+    shield: 0,
+    hurt: 0,
+    shots: [],
+    offer: [],
+    phase: 'play',
+    event: '',
+    eventX: 0,
+    eventY: 0,
+    paid: false,
   }
 }
 
-export function ledge(s, n) {
-  while (s.ledges.length <= n) {
-    const i = s.ledges.length
-    const lava = s.mode === 'lava'
-    const r = hash(s.day + (lava && i > 5 ? s.seed : 0), i)
-    const last = i ? s.ledges[i - 1].x : 0
-    const delta = 80 + r % (lava ? 63 : 49)
-    const right = last - delta < 55 || (last + delta < width - 55 && (r & 256))
-    const x = [240, 278, 385, 266, 146, 242][i] ?? last + (right ? delta : -delta)
-    const boss = lava && i > 0 && i % 15 === 0
-    const special = lava && i > 5 && i % 5 !== 0
-    const kind = !i ? 'base' : boss ? 'boss' : !(i % 5) ? 'flag' :
-      special && i % 5 === 3 ? 'crack' : special && i % 5 === 2 ? 'slide' : 'rock'
-    const span = !i ? width : boss ? 182 : kind === 'flag' ? 142 :
-      (lava ? 112 : 102) + (r >>> 12) % 17 - Math.min(46, i * 2)
-    s.ledges.push({
-      i, x: clamp(x, span / 2 + (i ? 2 : 0), width - span / 2 - (i ? 2 : 0)),
-      y: i * spacing, span, kind, broken: 0,
-      hp: boss ? 2 : special && i % 5 === 4 && (i < 25 || (r & 32)) ? 1 : 0,
-      chest: special && i % 10 === 6,
-    })
+export function expedition(seed) {
+  return {
+    seed,
+    ...stage(seed, 0),
+    hp: 5,
+    maxHp: 5,
+    gems: 0,
+    defeated: 0,
+    chests: 0,
+    flowers: 0,
+    height: 0,
+    perks: Object.fromEntries(Object.keys(limits).map(key => [key, 0])),
   }
-  return s.ledges[n]
 }
 
-// A triangle wave avoids clock- or renderer-dependent collision positions.
-const wave = tick => 1 - Math.abs(tick % 180 - 90) / 45
-export const center = (s, p) => p.kind === 'slide' ?
-  clamp(p.x + wave(s.tick + p.i * 23) * 35, p.span / 2, width - p.span / 2) : p.x
-export const enemy = (s, p) => center(s, p) + wave(s.tick + p.i * 19) * (p.span / 2 - 22)
-export const intact = (s, p) => !p.broken || s.tick < p.broken || s.tick >= p.broken + 145
-export const height = s => s.high * 20
-const count = (s, name) => s.perks.filter(id => id === name).length
-
-// The pick can grip any point on the top edge of a reachable rock.
-export function grip(s, x, y) {
-  let best = null, error = 46
-  const level = Math.floor(s.y / spacing)
-  for (let i = Math.max(0, level - 2); i <= level + 3; i++) {
-    const p = ledge(s, i)
-    const dy = p.y - s.y - 16
-    if (Math.abs(dy) > reach) continue
-    const radius = Math.sqrt(reach * reach - dy * dy)
-    const lo = Math.max(p.x - p.span / 2 + 2, s.x - radius)
-    const hi = Math.min(p.x + p.span / 2 - 2, s.x + radius)
-    if (lo > hi) continue
-    const ax = clamp(x, lo, hi)
-    const diff = distance(x - ax, y - p.y)
-    if (diff < error) {
-      best = { x: ax, y: p.y, i }
-      error = diff
-    }
-  }
-  return best
+function event(s, name, x = s.x, y = s.y - 16) {
+  s.event = name
+  s.eventX = x
+  s.eventY = y
 }
 
-// Signed cursor offset from the harness (reach) or original grip (pull).
-// One integer per tick makes recorded controls cheap to validate and transmit.
-export function pickInput(dx, dy) {
-  return 1 + clamp(Math.round(dx), -255, 255) + 255 + (clamp(Math.round(dy), -255, 255) + 255) * 511
-}
-
-function climb(s, input) {
-  if (!input) {
-    if (s.anchor) s.event = 'release'
-    s.anchor = null
-    s.vy -= 1120 * dt
-    s.vx = approach(s.vx, 0, (s.floor >= 0 ? 1750 : 55) * dt)
+function reachCamp(s) {
+  s.height = (s.zone + 1) * 100
+  if (s.zone === zones.length - 1) {
+    s.phase = 'summit'
     return
   }
-  const dx = (input - 1) % 511 - 255, dy = Math.floor((input - 1) / 511) - 255
-  if (!s.anchor) {
-    const a = grip(s, s.x + dx, s.y + 16 + dy)
-    if (!a) return climb(s, 0)
-    s.anchor = a
-    s.facing = a.x < s.x ? -1 : 1
-    s.event = 'hook'
-    s.vx *= .45
-    s.vy *= .3
-  }
-  const a = s.anchor
-  // A damped spring drives the two-handed shaft. The head remains pinned to
-  // the rock. Pushing down lifts the climber, and release keeps the momentum.
-  const scale = Math.min(1, reach / Math.max(1, distance(dx, dy)))
-  const tx = a.x - dx * scale
-  const ty = a.y - 16 - dy * scale
-  s.vx = approach(s.vx, clamp((tx - s.x) * 16, -550, 550), 92)
-  s.vy = approach(s.vy, clamp((ty - s.y) * 16, -620, 620), 105)
+  s.phase = 'camp'
+  s.hp = Math.min(s.maxHp, s.hp + 1)
+  const rand = random(s.seed, 10 + s.zone)
+  const pool = Object.keys(limits).filter(key => s.perks[key] < limits[key])
+  while (pool.length && s.offer.length < 3) s.offer.push(...pool.splice(rand(0, pool.length - 1), 1))
 }
 
-function run(s, input) {
-  const dir = (input >> 1 & 1) - (input & 1)
-  if (dir && !s.dash) s.facing = dir
-  if (input & 4) s.buffer = 7
-  if (s.floor >= 0) {
-    const p = ledge(s, s.floor)
-    if (!intact(s, p)) s.floor = -1
-    else if (p.kind === 'slide') {
-      s.x += center(s, p) - center({ tick: s.tick - 1 }, p)
-    }
-  }
-  const wall = s.x <= 11 ? 1 : s.x >= width - 11 ? -1 : 0
-  if (input & 8 && s.charge && !s.dash) {
-    s.charge--
-    s.dash = 9
-    s.event = 'dash'
-  }
-  if (s.dash) {
-    s.vx = 680 * s.facing
-    s.vy = 120
-    s.dash--
+// One free upgrade on departure. Supplies buy a meal or one extra perk.
+export function choose(s, key, extra = false) {
+  if (s.phase !== 'camp') return
+  if (key === 'meal') {
+    if (s.gems < 3 || s.hp === s.maxHp) return
+    s.gems -= 3
+    s.hp = Math.min(s.maxHp, s.hp + 2)
     return
   }
-  if (s.wall) s.wall--
-  else s.vx = approach(s.vx, dir * 300, dir ? 51 : 56)
-  if (s.buffer && (s.grace || s.air || wall)) {
-    if (!s.grace && wall) {
-      s.vx = 320 * wall
-      s.facing = wall
-      s.wall = 8
-    } else if (!s.grace) s.air--
-    s.vy = 600 + count(s, 'spring') * 42
-    s.grace = s.buffer = 0
-    s.event = 'jump'
+  if (!s.offer.includes(key)) return
+  if (extra) {
+    if (s.paid || s.gems < 8 || s.offer.length < 2) return
+    s.paid = true
+    s.gems -= 8
+    s.offer.splice(s.offer.indexOf(key), 1)
   }
-  if (s.buffer) s.buffer--
-  if (s.grace) s.grace--
-  s.vy = Math.max(wall ? -175 : -760, s.vy - 1550 * dt)
+  s.perks[key]++
+  if (key === 'heart') {
+    s.maxHp += 2
+    s.hp += 2
+  }
+  if (!extra) {
+    Object.assign(s, stage(s.seed, s.zone + 1))
+    s.shield = s.perks.sun
+  }
 }
 
-function fight(s, p, lastY) {
-  if (!p.hp || s.invincible || Math.abs(s.x - enemy(s, p)) > (p.kind === 'boss' ? 26 : 20)) return
-  const head = p.y + (p.kind === 'boss' ? 36 : 22)
-  if (s.y > head || s.y < p.y - 5) return
-  if ((s.vy <= 0 && lastY >= head - 5) || s.dash > 0) {
-    p.hp--
-    s.defeated += Number(!p.hp)
-    s.vy = 480
-    s.dash = 0
-    s.air = Math.max(1, s.air)
-    s.invincible = 30
-    s.floor = -1
-    s.event = 'hit'
+function damage(s, fall, direction = 0) {
+  if (!fall && (s.hurt || s.dash)) return
+  if (s.shield) s.shield--
+  else s.hp--
+  s.hurt = 90
+  event(s, fall ? 'fall' : 'hurt')
+  if (s.hp <= 0) {
+    s.phase = 'dead'
+    return
+  }
+  if (fall) {
+    s.floor = s.safe
+    s.x = s.safe.x
+    s.y = s.safe.y
+    s.vx = s.vy = s.jumps = s.dash = s.dashes = 0
+    s.grace = 6
   } else {
-    if (s.shields) s.shields--
-    else {
-      s.vx = s.x > enemy(s, p) ? 370 : -370
-      s.vy = 280
-      s.wall = 13
-      s.floor = -1
-      s.lava += 36
+    s.vx = direction * 4
+    s.vy = -5
+    s.floor = null
+  }
+}
+
+function move(s, mask) {
+  const dir = (mask & 2 ? 1 : 0) - (mask & 1 ? 1 : 0)
+  if (s.hurt) s.hurt--
+  if (s.slash) s.slash--
+  if (!s.dash) {
+    if (dir && s.slash < 12) s.facing = dir
+    const acceleration = s.floor ? 1.32 : 0.84
+    s.vx += clamp(dir * 4.65 - s.vx, -acceleration, acceleration)
+  }
+  if (mask & 16 && !s.slash) {
+    s.slash = 20
+    event(s, 'slash')
+  }
+  if (mask & 32 && s.floor && s.floor.kind !== 'start') {
+    s.y += 3
+    s.floor = null
+    s.vy = 3
+    s.grace = 0
+    s.jumps = 1
+  }
+  if (s.floor) s.grace = 6
+  else if (s.grace) s.grace--
+  if (mask & 4) s.buffer = 7
+  if (s.buffer && !s.dash) {
+    if (!s.grace && !s.jumps) s.jumps = 1
+    if (s.jumps < 2 + s.perks.feather) {
+      s.vy = -11.5 - s.perks.boots * 0.85
+      s.floor = null
+      s.buffer = s.grace = 0
+      s.jumps++
+      event(s, 'jump', s.x, s.y)
+    } else s.buffer--
+  }
+  if (mask & 8 && !s.dash && s.dashes < 1 + s.perks.dash) {
+    s.dash = 10
+    s.dashes++
+    event(s, 'dash')
+  }
+  const prev = s.y
+  if (s.dash) {
+    s.vx = s.facing * 12
+    s.vy = 0
+    s.dash--
+  } else s.vy = Math.min(s.vy + 0.56, s.perks.wings ? 5 : 12)
+  s.x = clamp(s.x + s.vx, 18, s.camp.x + 106)
+  s.y += s.vy
+  const last = s.floor
+  s.floor = null
+  let bottom = -Infinity
+  for (const p of s.rocks) {
+    if (p.timer === 1) p.timer = -120
+    else if (p.timer) p.timer += p.timer > 0 ? -1 : 1
+    if (Math.abs(s.x - p.x) > p.w / 2 + 145) continue
+    bottom = Math.max(bottom, p.y)
+    if (p.timer < 0 || Math.abs(s.x - p.x) > p.w / 2 + 8 || prev > p.y || s.y < p.y || s.vy < 0) continue
+    s.floor = p
+    s.y = p.y
+    s.vy = s.dashes = s.jumps = 0
+    if (p.kind !== 'crack') s.safe = p
+    else if (!p.timer) p.timer = 35
+    if (!last) event(s, 'land', s.x, s.y)
+    s.height = Math.max(
+      s.height,
+      s.zone * 100 + clamp(Math.floor(((p.x - 138) / (s.camp.x - 138)) * 100), 0, 99),
+    )
+  }
+  if (s.y > bottom + 165) damage(s, true)
+}
+
+function combat(s) {
+  for (const m of s.mobs) {
+    if (!m.hp || Math.abs(m.x - s.x) > 540) continue
+    const boss = m.kind === 'boss'
+    const size = boss ? 33 : 16
+    if (m.stun) m.stun--
+    const edge = m.p.w / 2 - size
+    if (!m.stun) {
+      m.x += m.direction * (boss ? 1.62 : 0.78 + 0.09 * s.zone)
+      if (Math.abs(m.x - m.p.x) > edge) m.direction = m.x > m.p.x ? -1 : 1
+      if (m.kind !== 'guard' && Math.abs(m.x - s.x) < 345 && --m.cooldown <= 0) {
+        const dx = s.x - m.x,
+          dy = s.y - 15 - (m.y - size)
+        const speed = (boss ? 3.9 : 3.1) / Math.max(1, Math.hypot(dx, dy))
+        for (const offset of boss ? [-0.85, 0, 0.85] : [0]) {
+          s.shots.push({ x: m.x, y: m.y - size, vx: dx * speed, vy: dy * speed + offset, life: 133 })
+        }
+        m.cooldown = boss ? 75 : 125
+      }
     }
-    s.invincible = 70
-    s.event = 'hurt'
-  }
-}
-
-// The target locks first, leaving a visible escape window before impact.
-function rockfall(s) {
-  if (s.high < 5) return
-  if (!s.meteor && s.tick % 280 === 0) {
-    s.meteor = { x: s.x, y: s.y + 400, warning: 60 }
-    s.event = 'quake'
-  }
-  const m = s.meteor
-  if (!m) return
-  if (m.warning > 0) {
-    m.warning--
-    m.y = s.y + 355
-    return
-  }
-  m.y -= 9
-  if (Math.abs(s.x - m.x) < 21 && Math.abs(s.y + 14 - m.y) < 26 && !s.invincible) {
-    if (s.dash) s.event = 'hit'
-    else if (s.shields) s.shields--
-    else {
-      s.vy = -320
-      s.invincible = 50
-      s.lava += 42
-      s.event = 'rock'
+    const dx = m.x - s.x,
+      dy = m.y - s.y
+    const close = Math.abs(dx) < size + 10
+    const stomp = close && s.vy > 1 && dy > size * 1.15 && dy <= size * 2 + 5
+    const swing =
+      s.slash > 11 && dx * s.facing > -size && dx * s.facing < size + 53 && dy > -32 && dy < size * 2 + 15
+    if (!m.stun && (stomp || swing || (s.dash && close && Math.abs(dy) < size * 2))) {
+      m.hp = Math.max(0, m.hp - (swing ? 1 + s.perks.sword : 1))
+      m.stun = 13
+      if (stomp) {
+        s.vy = -8.8
+        s.jumps = 1
+        s.dashes = 0
+      }
+      if (!m.hp) {
+        s.defeated++
+        s.gems++
+        if (s.perks.blood && s.defeated % 2 === 0) s.hp = Math.min(s.maxHp, s.hp + 1)
+        if (boss) s.shots.length = 0
+      }
+      event(s, m.hp ? 'hit' : 'kill', m.x, m.y - size)
+    } else if (!m.stun && close && dy > -30 && dy < size * 1.65) {
+      damage(s, false, dx < 0 ? 1 : -1)
+      if (!s.hp) return
     }
-    s.meteor = null
-  } else if (m.y < s.lava) s.meteor = null
+  }
+  for (const b of s.shots) {
+    b.x += b.vx
+    b.y += b.vy
+    b.life--
+    if (Math.abs(b.y - s.y + 16) > 19) continue
+    if (s.slash > 11 && Math.abs(b.x - s.x) < 51) b.life = 0
+    else if (Math.abs(b.x - s.x) < 14) {
+      b.life = 0
+      damage(s, false, Math.sign(b.vx))
+      if (!s.hp) return
+    }
+  }
+  if (s.shots.length) s.shots = s.shots.filter(b => b.life > 0)
 }
 
-function supplies(s) {
-  const limits = { feather: 2, spring: 3, dash: 2, frost: 4, phoenix: 1, armor: 3, freeze: Infinity, boost: Infinity, guard: Infinity }
-  const pool = Object.keys(limits).filter(id => count(s, id) < limits[id])
-  for (let n = 0; n < 3; n++) {
-    const index = hash(s.seed + s.day, s.draft * 3 + n) % pool.length
-    s.offer.push(...pool.splice(index, 1))
-  }
-}
-
-export function choose(s, slot) {
-  const id = s.offer[slot]
-  if (!id) return
-  s.offer.length = 0
-  if (id === 'freeze') s.ice += 480
-  else if (id === 'boost') { s.vy = 925; s.floor = -1; s.grace = 0 }
-  else if (id === 'guard') s.shields += 3
-  else {
-    s.perks.push(id)
-    if (id === 'phoenix') s.revives++
-    if (id === 'armor') s.shields += 2
-    if (id === 'dash') s.charge++
-    if (id === 'feather') s.air++
-  }
-}
-
-function land(s, p) {
-  s.y = p.y
-  s.vy = 0
-  s.floor = p.i
-  if (p.i > s.high && !(p.kind === 'boss' && p.hp)) s.high = p.i
-  if (s.mode !== 'lava') return
-  s.air = 1 + count(s, 'feather')
-  s.charge = 1 + count(s, 'dash')
-  s.grace = 6
-  if (p.kind === 'crack' && (!p.broken || s.tick >= p.broken + 145)) p.broken = s.tick + 40
-  if (p.chest && Math.abs(center(s, p) - s.x) < 27) {
-    p.chest = false
-    s.stash++
-    s.shields++
-    s.ice += 120
-    s.event = 'chest'
-  }
-  if (s.high >= (s.draft + 1) * 5) {
-    s.draft++
-    s.shields += count(s, 'armor')
-    supplies(s)
-  }
-}
-
-export function advance(s, input) {
-  if (s.dead || s.offer.length) return
-  s.event = ''
+export function advance(s, mask) {
+  if (s.phase !== 'play') return
   s.tick++
-  const lava = s.mode === 'lava'
-  if (s.invincible) s.invincible--
-  if (lava) run(s, input)
-  else climb(s, input)
-  const lastY = s.y
-  const before = s.floor
-  s.x = clamp(s.x + s.vx * dt, 10, width - 10)
-  s.y += s.vy * dt
-  s.floor = -1
-  if (s.anchor) {
-    // At full extension the shaft redirects outward momentum into a swing.
-    const dx = s.x - s.anchor.x, dy = s.y + 16 - s.anchor.y
-    const radius = distance(dx, dy)
-    if (radius > reach) {
-      const out = Math.max(0, (s.vx * dx + s.vy * dy) / (radius * radius))
-      s.vx -= out * dx
-      s.vy -= out * dy
-      s.x = s.anchor.x + dx * reach / radius
-      s.y = s.anchor.y - 16 + dy * reach / radius
-    }
+  s.event = ''
+  move(s, mask)
+  if (!s.hp) return
+  combat(s)
+  if (!s.hp) return
+  for (const item of s.loot) {
+    if (item.taken || Math.abs(s.x - item.x) > 28 || Math.abs(s.y - 13 - item.y) > 34) continue
+    if (item.kind === 'chest') {
+      if (s.mobs.some(m => m.hp && m.p === item.p)) continue
+      s.chests++
+      s.gems += 5
+    } else if (item.kind === 'flower') {
+      s.flowers++
+      s.hp = Math.min(s.maxHp, s.hp + 2)
+      s.shield = 1
+    } else s.gems++
+    item.taken = true
+    event(s, item.kind, item.x, item.y)
   }
-  const level = Math.floor(lastY / spacing)
-  if (s.vy <= 0) {
-    for (let i = level; i >= Math.max(0, level - 1); i--) {
-      const p = ledge(s, i)
-      if (s.y > p.y || !intact(s, p) || Math.abs(s.x - center(s, p)) > p.span / 2 + 6) continue
-      land(s, p)
-      if (before !== i && !s.event) s.event = 'land'
-      break
-    }
-  }
-  if (!lava) return
-  // A guardian seals the pass. It can be beaten by a stomp or a dash.
-  const gate = (Math.floor(s.high / 15) + 1) * 15
-  const guardian = ledge(s, gate)
-  if (guardian.hp && s.y > guardian.y + 68) {
-    s.y = guardian.y + 68
-    s.vy = Math.min(0, s.vy)
-  }
-  const i = Math.floor(s.y / spacing)
-  if (i > 0) fight(s, ledge(s, i), lastY)
-  rockfall(s)
-  if (s.ice) s.ice--
-  else {
-    const speed = (14 + Math.min(49, s.high * .76)) * (.84 ** count(s, 'frost'))
-    s.lava = Math.max(s.high * spacing - 194, s.lava + speed * dt)
-  }
-  if (s.y <= s.lava) {
-    if (!s.revives) { s.dead = true; return }
-    s.revives--
-    s.lava = s.high * spacing - 215
-    s.y = s.high * spacing + 15
-    s.x = center(s, ledge(s, s.high))
-    s.vy = 490
-    s.invincible = 100
-    s.event = 'revive'
+  if (s.floor === s.camp && s.x >= s.camp.x - 40) {
+    if (s.mobs.some(m => m.kind === 'boss' && m.hp)) event(s, 'locked')
+    else reachCamp(s)
   }
 }
 
-// Input runs store [duration in frames, input]. No score, timestamps or
-// upgrade choices are trusted. Stop before any ability can affect a replay.
-export function cleared(mode, day, frames) {
-  if (frames.length % 2 || frames.length > 2400) return false
-  const s = expedition(mode, day)
+export function cleared(seed, frames) {
+  if (
+    !Number.isInteger(seed) ||
+    seed < 0 ||
+    seed > 0xffffffff ||
+    !Array.isArray(frames) ||
+    !frames.length ||
+    frames.length > 2400 ||
+    frames.length % 2
+  )
+    return false
+  const s = expedition(seed)
   for (let i = 0; i < frames.length; i += 2) {
-    const ticks = frames[i], action = frames[i + 1]
-    if (!Number.isInteger(ticks) || ticks < 1 || s.tick + ticks > maxTicks ||
-        !Number.isInteger(action) || action < 0 || action > (mode === 'lava' ? 15 : 511 * 511)) return false
-    for (let j = 0; j < ticks; j++) {
-      advance(s, action)
-      if (s.dead) return false
-      if (height(s) >= 100) return i + 2 === frames.length && j === ticks - 1
+    const n = frames[i],
+      mask = frames[i + 1]
+    if (
+      !Number.isInteger(n) ||
+      n < 1 ||
+      n + s.tick > maxTicks ||
+      !Number.isInteger(mask) ||
+      mask < 0 ||
+      mask > 63
+    )
+      return false
+    for (let j = 0; j < n; j++) {
+      advance(s, mask)
+      if (s.phase !== 'play') return s.phase === 'camp' && j === n - 1 && i === frames.length - 2
     }
   }
   return false

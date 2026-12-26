@@ -1,129 +1,122 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, choose, cleared, expedition, grip, height, intact, ledge, enemy, pickInput, reach, spacing } from '@gora/shared/expedition.mjs'
+import { advance, choose, cleared, expedition, maxTicks } from '@gora/shared/expedition.mjs'
 
-const hold = (s, n, action = 0) => {
-  for (let i = 0; i < n; i++) advance(s, action)
+// A controller that only sends inputs. No teleportation or changed stats.
+function play(s, lane = 'high') {
+  const steps = s.rocks.filter(
+    p => p.kind !== 'nook' && (lane === 'low' ? !['high', 'crack'].includes(p.kind) : p.kind !== 'low'),
+  )
+  if (lane === 'flower') {
+    const detour = s.rocks.slice(-3)
+    const fork = steps.findIndex(p => p.kind === 'fork' && p.x === detour[0].x + 30)
+    steps.splice(fork + 2, steps.length, ...detour)
+  }
+  let i = 1,
+    airtime = 0
+  const frames = []
+  for (let t = 0; t < 5000 && s.phase === 'play'; t++) {
+    if (lane === 'flower' && s.flowers) break
+    const boss = s.mobs.find(m => m.kind === 'boss' && m.hp)
+    if (s.floor === steps[i] && i < steps.length - 1 && !(boss && s.floor.kind === 'arena')) i++
+    const p = steps[i]
+    const goal = p.kind === 'arena' && boss ? boss.x : p.x
+    const d = goal - s.x - s.vx * 1.9
+    let mask = 16 | (Math.abs(d) > 4 ? (d < 0 ? 1 : 2) : 0)
+    if (s.floor) {
+      airtime = 0
+      if (p.kind === 'low' && s.floor.kind === 'high' && Math.abs(d) < 45) mask |= 32
+      else if (s.floor !== p && Math.abs(goal - s.x) < 230) mask |= 4
+    } else if (++airtime === 23 && s.y > p.y - 76) mask |= 4
+    if (frames.at(-1) === mask) frames[frames.length - 2]++
+    else frames.push(1, mask)
+    advance(s, mask)
+  }
+  return frames
 }
-
-test('the pick grips a rock, lifts the player and lets go with inertia, across 40 daily routes', () => {
-  for (let day = 20100; day < 20140; day++) {
-    const s = expedition('hook',day)
-    for (let i=1;i<=120;i++) {
-      const p = ledge(s,i)
-      advance(s,pickInput(p.x-s.x,p.y-s.y-16))
-      assert.equal(s.anchor?.i,i)
-      hold(s,27,pickInput(0,-50))
-      assert.ok(s.y > p.y)
-      hold(s,30)
-      assert.equal(s.floor,i)
-      assert.equal(s.anchor,null)
+test('the two paths rejoin, caches reward exploring and a recording stops at camp', () => {
+  for (let seed = 0; seed < 10; seed++) {
+    const s = expedition(seed)
+    const f = play(s, 'low')
+    assert.ok(cleared(seed, f))
+    assert.equal(s.height, 100)
+    assert.equal(s.phase, 'camp')
+    assert.ok(s.defeated > 0)
+    assert.ok(!cleared(seed, f.slice(0, -2)))
+    assert.ok(!cleared(seed, [...f, 1, 0]))
+    assert.ok(!cleared(seed, [1, 64]))
+    assert.ok(!cleared(seed, [1, 0, 1]))
+    assert.ok(!cleared(seed, [maxTicks + 1, 0]))
+    if (seed === 0) assert.ok(s.chests >= 2)
+  }
+})
+test('new mountains have different maps and the summit is reachable using ordinary controls', () => {
+  const routes = new Set()
+  for (const seed of [0, 2, 3, 4, 5, 6, 7]) {
+    const s = expedition(seed)
+    for (let i = 0; i < 5; i++) {
+      const key = JSON.stringify(s.rocks)
+      assert.ok(!routes.has(key))
+      routes.add(key)
+      play(s)
+      assert.equal(s.height, (i + 1) * 100)
+      if (i === 4) {
+        assert.equal(s.phase, 'summit')
+        assert.equal(s.mobs.find(m => m.kind === 'boss').hp, 0)
+      } else {
+        assert.equal(s.phase, 'camp')
+        assert.equal(new Set(s.offer).size, 3)
+        choose(s, s.offer.includes('sword') ? 'sword' : s.offer[0])
+      }
     }
-    assert.equal(height(s),2400)
-    assert.equal(grip(s,0,s.y+300),null)
-    advance(s,pickInput(0,-16))
-    hold(s,6,pickInput(-150,-190))
-    const vx=s.vx
-    assert.ok(vx>100)
-    advance(s,0)
-    assert.ok(s.vx>0)
-    assert.ok(Math.hypot(s.x-ledge(s,120).x,s.y+16-120*spacing)<reach+15)
   }
 })
-
-test('no checkpoints in hook mode, even after 100 m', () => {
-  const s = expedition('hook',20455)
-  Object.assign(s,{floor:-1,high:5,x:12,y:410})
-  hold(s,95)
-  assert.equal(s.floor,0)
-  assert.equal(height(s),100)
-  assert.equal(s.dead,false)
+test('supplies buy one extra perk and a meal, the free pick starts the next zone', () => {
+  const s = expedition(1)
+  play(s, 'low')
+  const [a, b] = s.offer
+  const was = s.gems
+  const hp = s.hp
+  choose(s, 'meal')
+  assert.equal(s.hp, 5)
+  assert.equal(s.gems, was - (hp === 5 ? 0 : 3))
+  const gems = s.gems
+  choose(s, a, true)
+  choose(s, b, true)
+  assert.equal(s.gems, gems - 8)
+  assert.equal(s.phase, 'camp')
+  assert.equal(s.perks[a], 1)
+  assert.equal(s.perks[b], 0)
+  choose(s, b)
+  assert.equal(s.zone, 1)
+  assert.equal(s.perks[b], 1)
+  assert.equal(s.phase, 'play')
+  assert.equal(s.x, s.rocks[0].x)
+})
+test('no pursuit or chip damage at rest, death ends a run, fresh starts reset buffs and supplies', () => {
+  const s = expedition(903)
+  for (let i = 0; i < 6000; i++) advance(s, 0)
+  assert.equal(s.hp, 5)
+  assert.equal(s.y, 0)
+  for (let i = 0; i < 1000 && s.phase === 'play'; i++) advance(s, 2)
+  assert.equal(s.phase, 'dead')
+  const tick = s.tick
+  advance(s, 4)
+  assert.equal(s.tick, tick)
+  const fresh = expedition(904)
+  assert.equal(fresh.height, 0)
+  assert.equal(fresh.gems, 0)
+  assert.equal(fresh.hp, 5)
+  assert.ok(Object.values(fresh.perks).every(v => !v))
+  assert.notDeepEqual(fresh.rocks, s.rocks)
 })
 
-test('the first bonus waits for a decision, then applies just the selected effect', () => {
-  const options = new Set()
-  for (let seed=0;seed<50;seed++) {
-    const s = expedition('lava',20700,seed)
-    for (let i=1;i<=5;i++) {
-      const dx=ledge(s,i).x-s.x, steps=Math.round(Math.abs(dx)/5)
-      const dir=dx>0?2:1
-      advance(s,dir | 4)
-      hold(s,steps-1,dir)
-      hold(s,42-steps)
-    }
-    assert.equal(s.high,5)
-    assert.equal(new Set(s.offer).size,3)
-    const snapshot=structuredClone(s)
-    hold(s,90,4)
-    assert.deepEqual(s,snapshot)
-    const id=s.offer[0]
-    options.add(id)
-    choose(s,0)
-    choose(s,1)
-    assert.equal(s.offer.length,0)
-    if (id==='freeze') assert.equal(s.ice,480)
-    else if (id==='boost') assert.equal(s.vy,925)
-    else if (id==='guard') assert.equal(s.shields,3)
-    else assert.deepEqual(s.perks,[id])
+test('the optional backtrack reaches an edelweiss without any upgrades', () => {
+  for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+    const s = expedition(seed)
+    play(s, 'flower')
+    assert.equal(s.flowers, 1, 'route ' + seed)
+    assert.equal(s.shield, 1)
+    assert.equal(s.hp, s.maxHp)
   }
-  assert.equal(options.size,9)
-})
-
-test('a fall is terminal unless the player picked a second life', () => {
-  const s = expedition('lava',100)
-  s.revives=1
-  hold(s,300)
-  assert.equal(s.revives,0)
-  assert.equal(s.dead,false)
-  hold(s,1200)
-  assert.equal(s.dead,true)
-  const frozen=structuredClone(s)
-  advance(s,4)
-  assert.deepEqual(s,frozen)
-})
-
-test('enemies, crumbling ledges, chests and the guardian change the climb', () => {
-  const s = expedition('lava',22000)
-  s.draft=1
-  const p=ledge(s,6)
-  Object.assign(s,{x:p.x,y:p.y,floor:6,high:6})
-  advance(s,0)
-  assert.equal(s.shields,1)
-  assert.equal(p.chest,false)
-  const r=ledge(s,8)
-  Object.assign(s,{x:r.x,y:r.y,floor:8,high:8})
-  hold(s,42)
-  assert.equal(intact(s,r),false)
-  assert.ok(s.y<r.y)
-  const boss=ledge(s,15)
-  Object.assign(s,{ x:boss.x, y:boss.y+60, vy:450, floor:-1, high:14, draft:2 })
-  hold(s,6)
-  assert.ok(s.y < boss.y + spacing)
-  assert.equal(boss.hp,2)
-  for(let i=0;i<2;i++){
-    Object.assign(s,{x:enemy(s,boss),y:boss.y+37,vy:-180,invincible:0})
-    advance(s,0)
-  }
-  assert.equal(boss.hp,0)
-  assert.equal(s.defeated,1)
-})
-
-test('malformed, incomplete and oversized input sequences cannot earn XP', () => {
-  for (const mode of ['lava','hook']) {
-    for(const frames of [[0,0],[1],[1,-1],[21601,0],[20,0,50,0],[1,511**2+1],new Array(2402).fill(1)])
-      assert.equal(cleared(mode,23000,frames),false)
-  }
-})
-
-test('rockfall warns before a hit and consumes a shield if one is available', () => {
-  const s = expedition('lava', 23011)
-  const p = ledge(s, 5)
-  Object.assign(s, { tick:279, x:p.x, y:p.y, high:5, floor:5, draft:1, shields:1 })
-  advance(s,0)
-  assert.equal(s.event,'quake')
-  assert.ok(s.meteor.warning > 0)
-  hold(s,110)
-  assert.equal(s.meteor,null)
-  assert.equal(s.shields,0)
-  assert.equal(s.dead,false)
 })

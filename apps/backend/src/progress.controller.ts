@@ -70,13 +70,13 @@ class DuelDto implements DuelCompletion {
 }
 class ExpeditionDto implements ExpeditionCompletion {
   @IsInt() day!: number;
-  @IsIn(['lava', 'hook']) mode!: ExpeditionCompletion['mode'];
+  @IsInt() @Min(0) @Max(0xffffffff) seed!: number;
   @IsArray()
   @ArrayMinSize(2)
   @ArrayMaxSize(2400)
   @IsInt({ each: true })
   @Min(0, { each: true })
-  @Max(261121, { each: true })
+  @Max(36000, { each: true })
   frames!: number[];
 }
 class AscentDto implements AscentCompletion {
@@ -173,10 +173,9 @@ export class ProgressController {
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 12 } })
   expedition(@Current() session: Session, @Body() dto: ExpeditionDto) {
-    const today = dayNumber();
-    if (dto.day !== today && dto.day !== today - 1) throw new BadRequestException('INVALID_ROUTE');
-    if (!cleared(dto.mode, dto.day, dto.frames)) throw new BadRequestException('CAMP_NOT_REACHED');
-    return this.summary(session.user.id, { routeDay: dto.day, mode: dto.mode });
+    if (dto.day !== dayNumber()) throw new BadRequestException('INVALID_ROUTE');
+    if (!cleared(dto.seed, dto.frames)) throw new BadRequestException('CAMP_NOT_REACHED');
+    return this.summary(session.user.id, { routeDay: dto.day, mode: 'lava' });
   }
 
   @Post('ascent')
@@ -216,12 +215,13 @@ export class ProgressController {
     userId: string,
     result?:
       | { activity: string; item: string; score: number }
-      | { routeDay: number; mode?: ExpeditionCompletion['mode'] }
+      | { routeDay: number; mode?: 'lava' }
       | { seed: string; sessionKey: Buffer },
   ) {
     return this.db.tx(async (client) => {
       if (result && 'routeDay' in result) {
         await lockProgress(client, userId);
+        // The new trail replaces the eruption run in the same daily XP ledger.
         if (result.mode) {
           await client.query(
             'INSERT INTO ascent_trials(user_id,mode,route_day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',

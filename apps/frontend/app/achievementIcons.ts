@@ -8,7 +8,7 @@ import {
 } from '@lucide/vue'
 
 const icons: Record<string, typeof Trophy> = {
-  eruption: Rocket, 'ice-pick': Pickaxe, ascent: Mountain, privacy: ShieldCheck, collector: ShoppingBag, stylist: Backpack, first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
+  eruption: TentTree, 'trail-days': Sunrise, 'ice-pick': Pickaxe, ascent: Mountain, privacy: ShieldCheck, collector: ShoppingBag, stylist: Backpack, first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
   buyback: HandCoins, craft: Hammer, forest: Leaf, racing: Flag, cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
   shelf: Library, cabinet: Archive, museum: Landmark, epic: Gem, legendary: Crown,
   worlds: Globe, matching: Blend, spectrum: SwatchBook, series: BookCheck,

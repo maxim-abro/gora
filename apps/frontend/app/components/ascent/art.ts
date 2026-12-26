@@ -2,7 +2,7 @@ import { Sprite, Texture } from 'pixi.js'
 import type { Ledge } from '@gora/shared/ascent.mjs'
 
 // Paint at sprite resolution once. Pixi scales the textures with nearest filtering.
-function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
+export function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
   const tile = document.createElement('canvas')
   tile.width = width
   tile.height = height
@@ -12,7 +12,7 @@ function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext
   return texture
 }
 
-function pixels(rows: string[], palette: Record<string, string>) {
+export function pixels(rows: string[], palette: Record<string, string>) {
   return paint(rows[0].length, rows.length, ctx => {
     rows.forEach((row, y) => [...row].forEach((ch, x) => {
       if (!palette[ch]) return
@@ -154,48 +154,6 @@ export function tent() {
     'kkbkkkkkkkkkkkbbbbbbbbbbbbbbbkk',
     '.kkkkkkkkkkkkkkkkkkkkkkkkkkkkk.',
   ], coat)
-}
-
-// Basalt, fractured sandstone and the steel lifts in the caldera.
-export function basalt(span: number, kind: string, seed: number) {
-  const w = Math.round(span / 2)
-  const base = kind === 'base'
-  const steel = kind === 'slide'
-  const crack = kind === 'crack'
-  const top = steel ? '#6ffff5' : crack ? '#ff8b59' : kind === 'flag' ? '#fff793' : '#ffe3ad'
-  const tex = paint(w, base ? 112 : 23, ctx => {
-    const rect = (x: number, y: number, a: number, b: number, c: string) => {
-      ctx.fillStyle = c
-      ctx.fillRect(x, y, a, b)
-    }
-    const ink = '#120e29'
-    for (let x = 1; x < w - 1; x += 5) {
-      seed = Math.imul(seed + 13, 2654435761) >>> 0
-      const h = steel ? 9 : base ? 112 : 9 + Math.min(seed % 13, x, w - x)
-      rect(x - 1, 0, 6, h, ink)
-      rect(x, 2, 4, h - 4, steel ? '#4b5c82' : '#493052')
-      rect(x, 3, 3, h - 7, steel ? '#222445' : '#2c1e3e')
-      rect(x, 4, 1, h - 5, steel ? '#1fa4c4' : '#a6434a')
-      if (!steel) {
-        rect(x, h - 3, 4, 2, '#c94230')
-        rect(x + 1, h - 2, 2, 1, '#ff962e')
-      }
-    }
-    rect(0, 0, w, 5, ink)
-    rect(1, 0, w - 2, 4, steel ? '#327aab' : '#aa4840')
-    rect(1, 0, w - 2, 2, top)
-    for (let x = 4; x < w - 4; x += 7) {
-      rect(x, 2, 2, 1, steel ? '#b1fffe' : '#ff8844')
-      if (crack) {
-        rect(x, 0, 2, 3, ink)
-        rect(x - 1, 2, 2, 5, ink)
-      }
-    }
-  })
-  const sprite = new Sprite(tex)
-  sprite.width = span
-  sprite.height = tex.height * 2
-  return sprite
 }
 
 export function guardian() {

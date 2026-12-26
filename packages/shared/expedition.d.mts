@@ -1,26 +1,65 @@
-export type Trail = 'lava' | 'hook'
-export type Supply = 'feather' | 'spring' | 'dash' | 'frost' | 'phoenix' | 'armor' | 'freeze' | 'boost' | 'guard'
-export type Rock = { i: number; x: number; y: number; span: number; kind: 'base' | 'boss' | 'flag' | 'crack' | 'slide' | 'rock'; hp: number; broken: number; chest: boolean }
-export type Hold = { x: number; y: number; i: number }
-export interface Run {
-  mode: Trail; day: number; seed: number; tick: number; x: number; y: number; vx: number; vy: number; facing: number;
-  floor: number; high: number; air: number; dash: number; charge: number; buffer: number; grace: number;
-  wall: number; invincible: number; anchor: Hold | null; meteor: { x:number; y:number; warning:number } | null; lava: number; dead: boolean;
-  perks: Supply[]; offer: Supply[]; draft: number; shields: number; revives: number; ice: number; ledges: Rock[];
-  event: string; stash: number; defeated: number
+export type Perk = 'feather' | 'sword' | 'heart' | 'boots' | 'sun' | 'dash' | 'blood' | 'wings'
+export type Rock = {
+  id: number
+  x: number
+  y: number
+  w: number
+  timer: number
+  kind: 'start' | 'camp' | 'rock' | 'ridge' | 'fork' | 'high' | 'low' | 'crack' | 'arena' | 'nook'
 }
-export const spacing: number
-export const width: number
-export const reach: number
+export type Run = {
+  seed: number
+  zone: number
+  tick: number
+  phase: 'play' | 'camp' | 'dead' | 'summit'
+  rocks: Rock[]
+  camp: Rock
+  floor: Rock | null
+  safe: Rock
+  height: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: number
+  grace: number
+  buffer: number
+  jumps: number
+  dashes: number
+  dash: number
+  slash: number
+  shield: number
+  hurt: number
+  hp: number
+  maxHp: number
+  defeated: number
+  chests: number
+  flowers: number
+  gems: number
+  perks: Record<Perk, number>
+  offer: Perk[]
+  paid: boolean
+  mobs: {
+    p: Rock
+    kind: 'guard' | 'mage' | 'boss'
+    x: number
+    y: number
+    direction: number
+    hp: number
+    max: number
+    stun: number
+    cooldown: number
+  }[]
+  shots: { x: number; y: number; vx: number; vy: number; life: number }[]
+  loot: { p: Rock; kind: 'chest' | 'gem' | 'flower'; x: number; y: number; taken: boolean }[]
+  event: string
+  eventX: number
+  eventY: number
+}
+export const zones: string[]
 export const maxTicks: number
-export function expedition(mode: Trail, day: number, seed?: number): Run
-export function ledge(s: Run, i: number): Rock
-export function center(s: Run, p: Rock): number
-export function enemy(s: Run, p: Rock): number
-export function intact(s: Run, p: Rock): boolean
-export function height(s: Run): number
-export function grip(s: Run, x: number, y: number): Hold | null
-export function pickInput(dx: number, dy: number): number
-export function choose(s: Run, slot: number): void
-export function advance(s: Run, input: number): void
-export function cleared(mode: Trail, day: number, frames: number[]): boolean
+export const controls: Record<'left' | 'right' | 'jump' | 'dash' | 'attack' | 'drop', number>
+export function expedition(seed: number): Run
+export function choose(run: Run, key: Perk | 'meal', extra?: boolean): void
+export function advance(run: Run, mask: number): void
+export function cleared(seed: number, frames: number[]): boolean
