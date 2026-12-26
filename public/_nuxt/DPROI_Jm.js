@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import{A as e,Bt as t,Ft as n,J as r,Lt as i,Mt as a,Rt as o,Sn as s,Y as c,Zt as l,_n as u}from"#entry";import{t as d}from"./CBKapGVT.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=t({__name:`index`,setup(t){let h=c(`games`);return(t,c)=>(l(),n(`section`,f,[a(`div`,p,[a(`h1`,m,[o(u(e)),i(s(u(r).games),1)])]),o(d,{projects:u(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};

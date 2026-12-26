@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{At as e,Ft as t,It as n,K as r,Nt as i,O as a,Rt as o,Yt as s,mn as c,q as l,yn as u}from"#entry";import{t as d}from"./j8h7EzJL.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=o({__name:`index`,setup(o){let h=l(`games`);return(o,l)=>(s(),i(`section`,f,[e(`div`,p,[e(`h1`,m,[n(c(a)),t(u(c(r).games),1)])]),n(d,{projects:c(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};
