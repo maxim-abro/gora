@@ -1,7 +1,7 @@
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js'
 import type { Run } from '@gora/shared/expedition.mjs'
 import { explorer, guardian, marker, tent } from './art'
-import { crag, equipment } from './trailArt'
+import { beasts, crag, equipment } from './trailArt'
 
 const backgrounds = ['ascent-forest', 'ascent-mine', 'ascent', 'ascent-lava', 'ascent-night']
 
@@ -27,6 +27,7 @@ export async function expeditionScene(host: HTMLElement) {
   const ink = world.addChild(new Graphics())
   const gear = {
     ...equipment(),
+    ...beasts(),
     idle: explorer(false),
     air: explorer(true),
     guard: guardian(),
@@ -107,7 +108,11 @@ export async function expeditionScene(host: HTMLElement) {
     }
     for (const item of s.loot)
       items.push(place(gear[item.kind], item.x, item.y, item.kind === 'gem' ? 1.9 : 2.4))
-    for (const m of s.mobs) enemies.push(place(m.kind === 'mage' ? gear.wizard : gear.guard, m.x, m.y))
+    const keeper = [gear.boar, gear.wizard, gear.titan, gear.wizard, gear.guard][s.zone]
+    for (const m of s.mobs) {
+      const t = m.kind === 'boss' ? keeper : m.kind === 'mage' ? gear.wizard : gear[m.kind]
+      enemies.push(place(t, m.x, m.y))
+    }
   }
   function event(s: Run) {
     if (reduced) return
@@ -119,7 +124,7 @@ export async function expeditionScene(host: HTMLElement) {
       : ['flower', 'chest'].includes(s.event)
         ? 0xffdf62
         : s.event === 'gem'
-          ? 0x71ffff
+          ? 0xffce36
           : 0xe6fbff
     for (let i = 0; i < (impact ? 14 : 7); i++) {
       sparks.push({
@@ -161,10 +166,49 @@ export async function expeditionScene(host: HTMLElement) {
     for (const p of s.rocks) {
       const tile = platforms[p.id]
       tile.visible = p.timer >= 0
+      if (p.kind === 'lift') {
+        tile.x = p.x
+        ink.rect(p.home - p.w / 2 - 31, p.y + 5, p.w + 62, 3).fill({ color: 0x8defff, alpha: 0.4 })
+      }
       if (p.kind === 'crack') {
         tile.x = p.x + (p.timer > 0 && !reduced ? Math.sin(clock * 65) * 2 : 0)
         if (!tile.visible && visible(p.x))
           ink.rect(p.x - p.w / 2, p.y, p.w, 3).fill({ color: 0xffae64, alpha: 0.4 })
+      }
+    }
+    for (const { x, p, height, warning, kind } of s.traps) {
+      if (!visible(x)) continue
+      const y = p.y
+      const hot = kind === 'vent'
+      ink.rect(x - 22, y - 4, 44, 10).fill(0x21142b)
+      ink.rect(x - 20, y - 2, 40, 5).fill(warning ? 0xffc241 : 0xa93642)
+      if (warning) {
+        const lift = reduced ? 0 : Math.sin(clock * 20) * 2
+        ink.circle(x, y - 17, 10).fill(0x331422)
+        ink
+          .rect(x - 2, y - 24 + lift, 4, 8)
+          .rect(x - 2, y - 14 + lift, 4, 3)
+          .fill(0xffed63)
+      }
+      if (hot) {
+        ink.rect(x - 17, y, 34, 2).fill(0xff8c35)
+        if (height > 0) {
+          ink.rect(x - 22, y - height, 44, height).fill({ color: 0xff5414, alpha: 0.36 })
+          for (let i = -2; i <= 2; i++) {
+            const h = height * (reduced ? 1 : 0.92 + 0.08 * Math.sin(clock * 17 + i * 3))
+            ink.rect(x + i * 7 - 4, y - h, 8, h).fill(0xff4924)
+            ink.rect(x + i * 7 - 3, y - h * 0.85, 6, h * 0.85).fill(0xffac20)
+            ink.rect(x + i * 7 - 2, y - h * 0.67, 4, h * 0.67).fill(0xfff89e)
+          }
+        }
+      } else {
+        for (let i = -1.5; i < 2; i++) {
+          const a = x + i * 10,
+            b = y - Math.max(4, height)
+          ink.poly([a - 6, y, a, b - 3, a + 6, y]).fill(0x291832)
+          ink.poly([a - 4, y, a, b, a + 4, y]).fill(0xff485c)
+          ink.poly([a - 4, y, a, b, a + 1, y - 4]).fill(0xfff7dc)
+        }
       }
     }
     if (visible(s.camp.x) && s.zone < 4) {
@@ -180,11 +224,12 @@ export async function expeditionScene(host: HTMLElement) {
     }
     s.loot.forEach((v, i) => {
       const obj = items[i]
+      obj.x = v.x
       obj.visible = !v.taken && visible(v.x)
       if (!obj.visible) return
       if (v.kind === 'gem') {
         obj.y = v.y + (reduced ? 0 : Math.sin(clock * 4 + i) * 3)
-        ink.circle(v.x, obj.y - 8, 15).fill({ color: 0x5dfbff, alpha: 0.13 })
+        ink.circle(v.x, obj.y - 8, 15).fill({ color: 0xffca36, alpha: 0.13 })
       } else if (v.kind === 'flower') {
         ink.circle(v.x, v.y - 20, 32 + Math.sin(clock * 4) * 3).fill({ color: 0xffe778, alpha: 0.25 })
       } else {
@@ -197,20 +242,51 @@ export async function expeditionScene(host: HTMLElement) {
       const obj = enemies[i]
       obj.visible = !!m.hp && visible(m.x)
       if (!obj.visible) return
-      const size = m.kind === 'boss' ? 4.9 : 2.1
-      obj.scale.set(size * -m.direction, size)
-      obj.position.set(
-        m.x,
-        m.y - (m.kind === 'mage' ? 4 + Math.sin(clock * 4) * 3 : Math.abs(Math.sin(clock * 8)) * 2),
-      )
-      obj.tint = m.stun > 6 ? 0xffafb0 : 0xffffff
+      const boss = m.kind === 'boss',
+        bat = m.kind === 'bat'
+      const size = (boss ? 64 : bat ? 23 : m.kind === 'slime' ? 25 : 30) / obj.texture.height
+      const factor = reduced
+        ? 1
+        : bat
+          ? 1 + 0.17 * Math.sin(clock * 20)
+          : m.kind === 'slime' && m.age % 99 > 84
+            ? 0.72
+            : 1
+      obj.scale.set(size * -m.direction, size * factor)
+      const float =
+        m.kind === 'mage'
+          ? 4 + Math.sin(clock * 4) * 3
+          : m.kind === 'turret' || bat
+            ? 0
+            : Math.abs(Math.sin(clock * 8)) * 2
+      obj.position.set(m.x, m.y - (reduced ? 0 : float))
+      obj.tint =
+        m.stun > 6 ? 0xffafb0 : boss ? [0xc8bdff, 0xffd5ff, 0xbbffff, 0xff7432, 0xffcb69][s.zone] : 0xffffff
+      if (m.action && !reduced) {
+        for (let k = 1; k < 4; k++)
+          ink
+            .rect(
+              m.x - m.direction * (obj.width * 0.46 + 12 * k),
+              m.y - 2 - obj.height * k * 0.2,
+              -m.direction * 16,
+              3,
+            )
+            .fill({ color: 0xffba70, alpha: 0.75 })
+      }
       const x = m.x,
         y = obj.y - obj.height - 9
       const width = m.kind === 'boss' ? 78 : 30
       ink.roundRect(x - width / 2 - 2, y - 2, width + 4, 8, 2).fill(0x17142f)
       ink.rect(x - width / 2, y, (width * m.hp) / m.max, 4).fill(0xff595e)
-      if (m.kind !== 'guard' && m.cooldown < 28) {
-        ink.circle(x, y - 13, 5 + Math.sin(clock * 24)).fill(0xff904d)
+      if (
+        !m.action &&
+        m.kind !== 'guard' &&
+        m.kind !== 'slime' &&
+        m.cooldown <= 25 &&
+        Math.abs(m.x - s.x) < (boss ? 380 : 305) &&
+        Math.abs(m.y - s.y) < 229
+      ) {
+        ink.circle(x, y - 13, reduced ? 5 : 5 + Math.sin(clock * 24)).fill(0xff904d)
         ink.circle(x, y - 13, 3).fill(0xffffbf)
       }
     })
@@ -234,14 +310,15 @@ export async function expeditionScene(host: HTMLElement) {
       if (s.dash) ink.rect(x - facing * i * 9 - 9, y - 7 - (i % 3) * 10, 22, 3).fill(0x80faff)
     }
     if (s.shield) fx.circle(x, y - 20, 29).stroke({ color: 0x8befff, width: 2 })
-    if (s.slash > 11) {
-      const t = (20 - s.slash) / 8
+    if (s.slash > 15) {
+      const t = (24 - s.slash) / 8
+      const range = 48 + s.perks.reach * 13
       const angle = (a: number) => (facing > 0 ? a : Math.PI - a)
       const a = angle(-1.32 + t * 2.1)
       const blade = (r: number) => [x + Math.cos(a) * r, y - 17 + Math.sin(a) * r]
       const [x0, y0] = blade(10),
-        [x1, y1] = blade(52)
-      fx.arc(x, y - 17, 49, angle(-1.35), a, facing < 0).stroke({ width: 9, color: 0x70efff, alpha: 0.62 })
+        [x1, y1] = blade(range + 3)
+      fx.arc(x, y - 17, range, angle(-1.35), a, facing < 0).stroke({ width: 9, color: 0x70efff, alpha: 0.62 })
       fx.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: 6, color: 0xffffff })
       fx.circle(x0, y0, 5).fill(0xffc044)
     }

@@ -1,5 +1,5 @@
-import type { AscentCompletion, DuelCompletion, ExpeditionCompletion } from '@gora/shared';
-import { cleared } from '@gora/shared/expedition.mjs';
+import type { AscentCompletion, DuelCompletion } from '@gora/shared';
+import { checkpoint, ExpeditionDto } from './expedition';
 import { dayNumber, jump, route, start } from '@gora/shared/ascent.mjs';
 import {
   BadRequestException,
@@ -67,17 +67,6 @@ class DuelDto implements DuelCompletion {
   @IsInt() size!: number;
   @IsInt() @Min(0) @Max(0xffffffff) seed!: number;
   @Matches(/^[01]{3,249}$/) picks!: string;
-}
-class ExpeditionDto implements ExpeditionCompletion {
-  @IsInt() day!: number;
-  @IsInt() @Min(0) @Max(0xffffffff) seed!: number;
-  @IsArray()
-  @ArrayMinSize(2)
-  @ArrayMaxSize(2400)
-  @IsInt({ each: true })
-  @Min(0, { each: true })
-  @Max(36000, { each: true })
-  frames!: number[];
 }
 class AscentDto implements AscentCompletion {
   @IsInt() day!: number;
@@ -171,11 +160,9 @@ export class ProgressController {
 
   @Post('expedition')
   @HttpCode(200)
-  @Throttle({ default: { ttl: 60000, limit: 12 } })
+  @Throttle({ default: { ttl: 60000, limit: 36 } })
   expedition(@Current() session: Session, @Body() dto: ExpeditionDto) {
-    if (dto.day !== dayNumber()) throw new BadRequestException('INVALID_ROUTE');
-    if (!cleared(dto.seed, dto.frames)) throw new BadRequestException('CAMP_NOT_REACHED');
-    return this.summary(session.user.id, { routeDay: dto.day, mode: 'lava' });
+    return this.summary(session.user.id, { expedition: dto });
   }
 
   @Post('ascent')
@@ -215,24 +202,21 @@ export class ProgressController {
     userId: string,
     result?:
       | { activity: string; item: string; score: number }
-      | { routeDay: number; mode?: 'lava' }
+      | { routeDay: number }
+      | { expedition: ExpeditionDto }
       | { seed: string; sessionKey: Buffer },
   ) {
     return this.db.tx(async (client) => {
+      const trail =
+        result && 'expedition' in result
+          ? await checkpoint(client, userId, result.expedition)
+          : undefined;
       if (result && 'routeDay' in result) {
         await lockProgress(client, userId);
-        // The new trail replaces the eruption run in the same daily XP ledger.
-        if (result.mode) {
-          await client.query(
-            'INSERT INTO ascent_trials(user_id,mode,route_day) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
-            [userId, result.mode, result.routeDay],
-          );
-        } else {
-          await client.query(
-            'INSERT INTO ascent_summits(user_id, route_day) VALUES ($1,$2) ON CONFLICT DO NOTHING',
-            [userId, result.routeDay],
-          );
-        }
+        await client.query(
+          'INSERT INTO ascent_summits(user_id, route_day) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+          [userId, result.routeDay],
+        );
       } else if (result && 'activity' in result) {
         await lockProgress(client, userId);
         const conflict =
@@ -254,7 +238,12 @@ export class ProgressController {
         summary,
         result && 'seed' in result ? result : undefined,
       );
-      return { ...summary, wallet, notifications: await inbox(client, userId, summary) };
+      return {
+        ...summary,
+        wallet,
+        ...(trail && { trail }),
+        notifications: await inbox(client, userId, summary),
+      };
     });
   }
 

@@ -1,4 +1,4 @@
-import type { AscentCompletion, DuelCompletion, ExpeditionCompletion, Wallet } from '@gora/shared'
+import type { TrailCheckpoint, AscentCompletion, DuelCompletion, ExpeditionCompletion, Wallet } from '@gora/shared'
 import { computed, shallowRef, ref, watch, type Ref } from 'vue'
 import type { Profile } from './account'
 import { describeNotice, type InboxItem, type Notice } from './notifications'
@@ -25,7 +25,7 @@ export interface Progress {
   achievements: Achievement[]
 }
 
-type PrivateProgress = Progress & { notifications: Notice[]; wallet?: Wallet }
+type PrivateProgress = Progress & { trail?: TrailCheckpoint; notifications: Notice[]; wallet?: Wallet }
 
 export type Completion =
   | ({ type: 'expedition' } & ExpeditionCompletion)
@@ -112,6 +112,7 @@ export function createProgress(
         const collected = new Set(before?.achievements.filter(a => a.unlocked).map(a => a.id))
         return {
           state: 'saved' as const,
+          trail: after.trail,
           crystals: before?.wallet && after.wallet ? after.wallet.earned - before.wallet.earned : undefined,
           xp: before ? after.xp - before.xp : undefined,
           level: before && after.level > before.level ? after.level : undefined,

@@ -1,122 +1,170 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, choose, cleared, expedition, maxTicks } from '@gora/shared/expedition.mjs'
+import {
+  advance,
+  baseCamp,
+  expedition,
+  settle,
+  prices,
+  price,
+  upgrade,
+  restart,
+  replay,
+  maxTicks,
+} from '@gora/shared/expedition.mjs'
 
-// A controller that only sends inputs. No teleportation or changed stats.
-function play(s, lane = 'high') {
-  const steps = s.rocks.filter(
-    p => p.kind !== 'nook' && (lane === 'low' ? !['high', 'crack'].includes(p.kind) : p.kind !== 'low'),
-  )
-  if (lane === 'flower') {
-    const detour = s.rocks.slice(-3)
-    const fork = steps.findIndex(p => p.kind === 'fork' && p.x === detour[0].x + 30)
-    steps.splice(fork + 2, steps.length, ...detour)
-  }
+// A deliberately simple pilot. Walk towards the next ledge and swing, never dash.
+// Use the same input policy at every power level, including against keepers.
+function play(s) {
   let i = 1,
-    airtime = 0
-  const frames = []
-  for (let t = 0; t < 5000 && s.phase === 'play'; t++) {
-    if (lane === 'flower' && s.flowers) break
-    const boss = s.mobs.find(m => m.kind === 'boss' && m.hp)
-    if (s.floor === steps[i] && i < steps.length - 1 && !(boss && s.floor.kind === 'arena')) i++
-    const p = steps[i]
-    const goal = p.kind === 'arena' && boss ? boss.x : p.x
-    const d = goal - s.x - s.vx * 1.9
-    let mask = 16 | (Math.abs(d) > 4 ? (d < 0 ? 1 : 2) : 0)
+    airtime = 0,
+    frames = []
+  for (let t = 0; t < 8000 && s.phase === 'play'; t++) {
+    const boss = s.mobs.at(-1)
+    if (s.floor) {
+      const on = s.path.indexOf(s.floor)
+      if (on >= i && on < s.path.length - 1 && !(boss.hp && on >= s.path.length - 2)) i = on + 1
+      if (!boss.hp && i === s.path.length - 2) i++
+    }
+    const p = s.path[i]
+    const fight = boss.hp && p.kind === 'arena'
+    const goal = fight ? boss.x : p.x
+    const d = goal - s.x - s.vx * 2.15
+    let mask = 16 | (Math.abs(d) > 6 ? (d < 0 ? 1 : 2) : 0)
     if (s.floor) {
       airtime = 0
-      if (p.kind === 'low' && s.floor.kind === 'high' && Math.abs(d) < 45) mask |= 32
-      else if (s.floor !== p && Math.abs(goal - s.x) < 230) mask |= 4
-    } else if (++airtime === 23 && s.y > p.y - 76) mask |= 4
+      if (s.floor !== p && (Math.abs(goal - s.x) < 221 || Math.abs(s.x - s.floor.x) > s.floor.w / 2 - 21)) {
+        if (s.floor.y < p.y && Math.abs(goal - s.x) < 70) mask |= 32
+        else mask |= 4
+      }
+      if (fight && s.floor === p && boss.action && Math.abs(boss.x - s.x) < 95) mask |= 4
+    } else if (++airtime === 20 && s.y > p.y - 95) mask |= 4
     if (frames.at(-1) === mask) frames[frames.length - 2]++
     else frames.push(1, mask)
     advance(s, mask)
   }
   return frames
 }
-test('the two paths rejoin, caches reward exploring and a recording stops at camp', () => {
-  for (let seed = 0; seed < 10; seed++) {
-    const s = expedition(seed)
-    const f = play(s, 'low')
-    assert.ok(cleared(seed, f))
-    assert.equal(s.height, 100)
-    assert.equal(s.phase, 'camp')
-    assert.ok(s.defeated > 0)
-    assert.ok(!cleared(seed, f.slice(0, -2)))
-    assert.ok(!cleared(seed, [...f, 1, 0]))
-    assert.ok(!cleared(seed, [1, 64]))
-    assert.ok(!cleared(seed, [1, 0, 1]))
-    assert.ok(!cleared(seed, [maxTicks + 1, 0]))
-    if (seed === 0) assert.ok(s.chests >= 2)
-  }
-})
-test('new mountains have different maps and the summit is reachable using ordinary controls', () => {
-  const routes = new Set()
-  for (const seed of [0, 2, 3, 4, 5, 6, 7]) {
-    const s = expedition(seed)
-    for (let i = 0; i < 5; i++) {
-      const key = JSON.stringify(s.rocks)
-      assert.ok(!routes.has(key))
-      routes.add(key)
-      play(s)
-      assert.equal(s.height, (i + 1) * 100)
-      if (i === 4) {
-        assert.equal(s.phase, 'summit')
-        assert.equal(s.mobs.find(m => m.kind === 'boss').hp, 0)
-      } else {
-        assert.equal(s.phase, 'camp')
-        assert.equal(new Set(s.offer).size, 3)
-        choose(s, s.offer.includes('sword') ? 'sword' : s.offer[0])
+
+test('seeded mountain mixes routes, hazards and enemies without requiring upgrades', () => {
+  const rooms = new Set(),
+    mobs = new Set(),
+    traps = new Set(),
+    patterns = new Set()
+  for (let seed = 0; seed < 100; seed++)
+    for (let zone = 0; zone < 5; zone++) {
+      const save = { ...baseCamp(seed), zone }
+      const s = expedition(save)
+      assert.deepEqual(s.rocks, expedition(save).rocks)
+      assert.equal(s.rooms.length, new Set(s.rooms).size)
+      assert.ok(s.rooms.length >= 4)
+      patterns.add(s.rooms.join('-'))
+      s.rooms.forEach(k => rooms.add(k))
+      s.mobs.forEach(m => mobs.add(m.kind))
+      s.traps.forEach(t => traps.add(t.kind))
+      assert.equal(s.mobs.at(-1).kind, 'boss')
+      assert.equal(s.path.at(-1), s.camp)
+      assert.equal(s.loot.filter(v => v.kind === 'flower').length, 1)
+      for (let i = 1; i < s.path.length; i++) {
+        const a = s.path[i - 1],
+          b = s.path[i]
+        const drift = [a, b].filter(p => p.kind === 'lift').length * 36
+        assert.ok(Math.abs(a.x - b.x) + drift - (a.w + b.w) / 2 < 152)
+        assert.ok(a.y - b.y <= 148)
       }
     }
-  }
-})
-test('supplies buy one extra perk and a meal, the free pick starts the next zone', () => {
-  const s = expedition(1)
-  play(s, 'low')
-  const [a, b] = s.offer
-  const was = s.gems
-  const hp = s.hp
-  choose(s, 'meal')
-  assert.equal(s.hp, 5)
-  assert.equal(s.gems, was - (hp === 5 ? 0 : 3))
-  const gems = s.gems
-  choose(s, a, true)
-  choose(s, b, true)
-  assert.equal(s.gems, gems - 8)
-  assert.equal(s.phase, 'camp')
-  assert.equal(s.perks[a], 1)
-  assert.equal(s.perks[b], 0)
-  choose(s, b)
-  assert.equal(s.zone, 1)
-  assert.equal(s.perks[b], 1)
-  assert.equal(s.phase, 'play')
-  assert.equal(s.x, s.rocks[0].x)
-})
-test('no pursuit or chip damage at rest, death ends a run, fresh starts reset buffs and supplies', () => {
-  const s = expedition(903)
-  for (let i = 0; i < 6000; i++) advance(s, 0)
-  assert.equal(s.hp, 5)
-  assert.equal(s.y, 0)
-  for (let i = 0; i < 1000 && s.phase === 'play'; i++) advance(s, 2)
-  assert.equal(s.phase, 'dead')
-  const tick = s.tick
-  advance(s, 4)
-  assert.equal(s.tick, tick)
-  const fresh = expedition(904)
-  assert.equal(fresh.height, 0)
-  assert.equal(fresh.gems, 0)
-  assert.equal(fresh.hp, 5)
-  assert.ok(Object.values(fresh.perks).every(v => !v))
-  assert.notDeepEqual(fresh.rocks, s.rocks)
+  assert.equal(rooms.size, 14)
+  assert.ok(patterns.size > 450)
+  assert.equal(mobs.size, 7)
+  assert.deepEqual([...traps].sort(), ['spikes', 'teeth', 'vent'])
 })
 
-test('the optional backtrack reaches an edelweiss without any upgrades', () => {
-  for (const seed of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
-    const s = expedition(seed)
-    play(s, 'flower')
-    assert.equal(s.flowers, 1, 'route ' + seed)
-    assert.equal(s.shield, 1)
-    assert.equal(s.hp, s.maxHp)
+test('early training improves first-slope survival on identical seeds, without any perk gate', () => {
+  const cleared = [0, 0]
+  for (let seed = 0; seed < 100; seed++)
+    for (const tier of [0, 1]) {
+      const save = baseCamp(seed)
+      save.perks.heart = save.perks.sword = tier
+      save.hp += tier
+      const s = expedition(save)
+      play(s)
+      assert.notEqual(s.phase, 'play')
+      if (s.phase === 'camp') cleared[tier]++
+    }
+  assert.ok(cleared[0] <= 10)
+  assert.ok(cleared[1] >= cleared[0] + 15 && cleared[1] < 75)
+})
+
+test('death banks gold once, upgrades carry over, invalid replays and purchases fail', () => {
+  const save = baseCamp(0),
+    s = expedition(save)
+  const frames = play(s)
+  assert.equal(s.phase, 'dead')
+  const receipt = settle(save, s)
+  assert.deepEqual(replay(save, frames), receipt)
+  assert.equal(receipt.bank, s.gold)
+  assert.equal(receipt.deaths, 1)
+  assert.equal(settle(receipt, s), null)
+  for (const bad of [
+    [],
+    [1, 64],
+    [1, -1],
+    [0, 2],
+    [maxTicks + 1, 2],
+    [1, 1.1],
+    [1],
+    frames.slice(0, -2),
+    [...frames, 1, 1],
+    Array(2402).fill(1),
+  ])
+    assert.equal(replay(save, bad), null)
+  assert.equal(upgrade(receipt, 'bad'), null)
+  assert.equal(upgrade({ ...receipt, bank: 0 }, 'heart'), null)
+  const trained = upgrade(upgrade(receipt, 'heart'), 'sword')
+  assert.equal(trained.bank, s.gold - 18)
+  assert.equal(price(trained, 'heart'), 19)
+  const next = restart(trained, 23)
+  assert.equal(next.hp, 4)
+  assert.equal(next.perks.sword, 1)
+  assert.equal(next.bank, trained.bank)
+  assert.equal(next.gold, 0)
+  assert.notDeepEqual(expedition(next).rooms, s.rooms)
+  assert.equal(upgrade(next, 'heart'), null)
+})
+
+test('five slopes can be replayed to the summit. Camps heal without training or crediting gold', () => {
+  let save = baseCamp(0)
+  for (const [k, v] of Object.entries(prices)) save.perks[k] = v.length
+  save = restart(save, 0)
+  for (let z = 0; z < 5; z++) {
+    const s = expedition(save),
+      f = play(s)
+    assert.equal(s.phase, z === 4 ? 'summit' : 'camp')
+    const next = replay(save, f)
+    assert.deepEqual(next, settle(save, s))
+    assert.deepEqual(next.perks, save.perks)
+    assert.equal(next.height, (z + 1) * 100)
+    assert.equal(next.bank, z === 4 ? s.gold : 0)
+    if (z !== 4) assert.equal(upgrade(next, 'heart'), null)
+    save = next
   }
+  assert.equal(save.wins, 1)
+  assert.equal(price(save, 'sword'), null)
+  assert.equal(upgrade(save, 'sword'), null)
+})
+
+test('spikes hit on contact, a dash protects, fire gives a warning before firing', () => {
+  for (const mask of [0, 8]) {
+    const s = expedition(baseCamp(0))
+    s.traps = [{ kind: 'spikes', p: s.floor, x: s.x, height: 18 }]
+    advance(s, mask)
+    assert.equal(s.hp, mask ? 3 : 2)
+  }
+  const s = expedition(baseCamp(0))
+  s.traps = [{ kind: 'vent', p: s.floor, x: s.x, offset: 55, height: 0 }]
+  advance(s, 0)
+  assert.ok(s.traps[0].warning)
+  assert.equal(s.hp, 3)
+  for (let i = 0; i < 50; i++) advance(s, 0)
+  assert.equal(s.hp, 2)
 })

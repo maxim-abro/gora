@@ -25,6 +25,18 @@ export function crag(p: Rock, zone: number) {
       ctx.fillStyle = c
       ctx.fillRect(x, y + 22, a, b)
     }
+    if (p.kind === 'lift') {
+      rect(0, -1, w, 10, ink)
+      rect(2, 0, w - 4, 7, '#386288')
+      rect(2, 0, w - 4, 2, '#9bffef')
+      for (let x = 3; x < w - 3; x += 7) rect(x, 4, 3, 2, '#1c3556')
+      for (const d of [-1, 1]) {
+        for (let i = 0; i < 4; i++) rect(w / 2 + d * (8 - i), 2 + i, 2, 2, '#7effee')
+        rect(w / 2 + d * 14 - 4, 8, 8, 4, ink)
+        rect(w / 2 + d * 14 - 2, 9, 4, 2, '#58ddff')
+      }
+      return
+    }
     for (let x = 1; x < w - 1;) {
       const width = Math.min(5 + next(9), w - x)
       const depth = base ? h : 10 + next(9) + Math.min(10, x, w - x)
@@ -70,6 +82,16 @@ export function crag(p: Rock, zone: number) {
         }
       }
     }
+    if (p.kind === 'ice') {
+      rect(0, -3, w, 10, '#2d73aa')
+      rect(0, -2, w, 6, '#64d6ff')
+      rect(0, -2, w, 2, '#fbffff')
+      for (let x = 2; x < w - 6; x += 8 + next(10)) {
+        rect(x, 4, 3, 6 + next(8), '#8aecff')
+        rect(x, 4, 1, 6, '#f5feff')
+        for (let i = 0; i < 4; i++) rect(x + 5 - i, i, 2, 1, '#c7ffff')
+      }
+    }
     // A fractured lip remains visible until the shelf gives way.
     if (p.kind === 'crack') {
       rect(0, 0, w, 3, '#ffb75a')
@@ -100,15 +122,15 @@ const palette = {
 export function equipment() {
   const gem = pixels(
     [
-      '...kkk...',
-      '..kwcck..',
-      '.kwcccbk.',
-      'kwcccbbbk',
-      'kwccbbbbk',
-      'kbccbbbdk',
-      '.kbbbdck.',
-      '..kdddk..',
-      '...kkk...',
+      '..kkkkk..',
+      '.kwyyyok.',
+      'kwyyooook',
+      'kyoywyaok',
+      'kyoyyyaok',
+      'kyoyyyaok',
+      'kyoaaaook',
+      '.kyoorok.',
+      '..kkkkk..',
     ],
     palette,
   )
@@ -210,4 +232,89 @@ export function equipment() {
     }
   })
   return { gem, flower, chest, sign, wizard, pine }
+}
+
+// Left-facing silhouettes. Horns, ears and the copper barrel distinguish threats in motion.
+export function beasts() {
+  const sprite = (rows: string[], colors: Record<string, string> = {}) =>
+    pixels(rows, { ...palette, ...colors })
+  const boar = sprite([
+    '.......kk..kk.k.....',
+    '....kkktlkkklklk....',
+    '....ktltlolllltk....',
+    '...ktttoltttttttkk..',
+    '..ktttttttaatttttk.k',
+    '..kaaywkaaataatttkkk',
+    '.kkkakkrawwaaaaatk..',
+    'koorraaawwkaaaaaak..',
+    'kkrkrkkwwkaaaaakak..',
+    '.kkkkkkkkkakkkkakk..',
+    '.....kttkak..ktkak..',
+    '.....kkk.kk..kk.kk..',
+  ])
+  const bat = sprite([
+    '.kkk.............kkk.',
+    'kvvvkk.k.....k.kkvvvk',
+    'kvppvvkkk...kkkvvppvk',
+    'kapppvkvvkkkvvkvpppak',
+    'kavvvaavvvaavvaavvvak',
+    '.kvaakkyykkkyykkaavk.',
+    '.kaakkkyykkkyykkkaak.',
+    '..kk..kvaaaaavk..kk..',
+    '...k...kwwawwk...k...',
+    '........kkkkk........',
+  ])
+  const slime = sprite(
+    [
+      '......kkkkk.....',
+      '....kkgwwggkk...',
+      '...kgwwggggggk..',
+      '..kgwgggggggggk.',
+      '..kgggggggggggk.',
+      '.kgkkggkkggggqk.',
+      '.kgykggykgggqqk.',
+      'kggggggggggqqqqk',
+      'kgqgggqqggqqqqqk',
+      'kqqqqqqqqqqqqqdk',
+      '.kkkddddddddkkk.',
+      '....kkkkkkkk....',
+    ],
+    { g: '#aeff56', q: '#35cb90', y: '#24132d' },
+  )
+  const turret = sprite([
+    '.......kkkkk....',
+    '......kywwoyk...',
+    '..kkkkkyoorok...',
+    '.kwwwwkkrrrrkk..',
+    'kyooyyyyyyyookk.',
+    'kykkorrorrroork.',
+    'kykkorrorrroork.',
+    'kyooyyyyyyyookk.',
+    '.kkkkkkaaaakk...',
+    '.....ktollltk...',
+    '....kyltaaatlk..',
+    '...kaakkttkkakk.',
+    '..kyyoooooorrrok',
+    '..kkkkkkkkkkkkkk',
+  ])
+  const titan = sprite([
+    'k.......kk.......k',
+    'kk....kkwwkk....kk',
+    'kck.kkwccccwkk.kck',
+    'kbkkwccccccccwkkbk',
+    '.kdbbbccccbbbbbdk.',
+    '..kdkkdcccbdkkdk..',
+    '..kkyykkbkkkyykk..',
+    '..kdkkkbbbdkkkdk..',
+    '.kkbddcwwccddbkkk.',
+    'kwwkkdbccbdkkkwwk.',
+    'kcccbkdddddkbcccbk',
+    'kbbbdkkbbdkkdbbbdk',
+    'kdddkbcwwccbkddddk',
+    '.kkkdbbccbbbdkkkk.',
+    '....kcbbkkbbck....',
+    '...kbbbdkkdbbbk...',
+    '...kkkkk..kkkkk...',
+  ])
+  return { boar, bat, slime, turret, titan }
 }

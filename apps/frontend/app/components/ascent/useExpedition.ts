@@ -1,5 +1,17 @@
-import { dayNumber } from '@gora/shared/ascent.mjs'
-import { advance, choose, controls, expedition, maxTicks, type Perk } from '@gora/shared/expedition.mjs'
+import type { ExpeditionCompletion, TrailCheckpoint } from '@gora/shared'
+import {
+  advance,
+  baseCamp,
+  controls,
+  expedition,
+  maxTicks,
+  restart,
+  settle,
+  upgrade,
+  type Perk,
+  type Save,
+} from '@gora/shared/expedition.mjs'
+import type { Reward } from '~/progress'
 import { useSession } from '~/account'
 import type { expeditionScene } from './expeditionScene'
 
@@ -21,8 +33,13 @@ const bindings: Record<string, number> = {
 const held = controls.left | controls.right | controls.attack
 
 export function useExpedition(muted: Ref<boolean>) {
-  const { account, progress } = useSession()
-  const { reward, clearReward, record } = useGameReward()
+  const { account, progress, syncProgress } = useSession()
+  const reward = shallowRef<Reward>()
+  const pending = ref(false)
+  const issue = ref('')
+  const storageWarning = ref(false)
+  const guestKey = 'gora.trail.guest.v2'
+  let retryCommand: (() => void) | undefined
   const launch = useLaunch('ascent')
   const field = ref<HTMLElement>()
   const ready = ref(false)
@@ -32,11 +49,9 @@ export function useExpedition(muted: Ref<boolean>) {
   const best = ref(0)
   const notice = ref('')
   const status = ref('')
-  const fresh = (previous?: number) => {
-    const seed = crypto.getRandomValues(new Uint32Array(1))[0]
-    return expedition(previous === seed ? (seed + 1) >>> 0 : seed)
-  }
-  const run = shallowRef(fresh())
+  const seed = () => crypto.getRandomValues(new Uint32Array(1))[0]
+  const checkpoint = shallowRef<TrailCheckpoint>({ revision: '', state: baseCamp(seed()) })
+  const run = shallowRef(expedition(checkpoint.value.state))
   const frames: number[] = []
   const keys = new Map<string, number>()
   const presses = new Map<number, number>()
@@ -48,7 +63,9 @@ export function useExpedition(muted: Ref<boolean>) {
   let audio: AudioContext | undefined
   let scene: Awaited<ReturnType<typeof expeditionScene>> | undefined
   let disposed = false
-  const blocked = () => paused.value || !ready.value || run.value.phase !== 'play'
+  let idleTicks = 0
+  const blocked = () =>
+    paused.value || pending.value || !!issue.value || !ready.value || run.value.phase !== 'play'
   const localKey = () =>
     'gora.expedition.trail.' +
     (account.value?.publicId ?? 'guest') +
@@ -103,30 +120,121 @@ export function useExpedition(muted: Ref<boolean>) {
   }
   function resume() {
     paused.value = false
-    last = elapsed = 0
+    last = elapsed = idleTicks = 0
     focus()
   }
-  function reset() {
+  // Local expeditions are independent of authenticated saves, even on the same device.
+  function guest(action: ExpeditionCompletion['action'], perk?: Perk): TrailCheckpoint {
+    const current = checkpoint.value.state
+    let next: Save | null = current
+    switch (action) {
+      case 'open':
+        try {
+          const raw = localStorage.getItem(guestKey)
+          if (raw) {
+            const saved = JSON.parse(raw) as Save
+            if (
+              saved &&
+              Number.isInteger(saved.zone) &&
+              saved.zone >= 0 &&
+              saved.zone < 5 &&
+              ['play', 'dead', 'summit'].includes(saved.phase) &&
+              Number.isInteger(saved.bank) &&
+              Object.keys(current.perks).every(k => Number.isSafeInteger(saved.perks?.[k as Perk]))
+            )
+              next = saved
+          }
+        } catch {
+          storageWarning.value = true
+        }
+        break
+      case 'start': {
+        const n = seed()
+        next = restart(current, n === current.seed ? (n + 1) >>> 0 : n)
+        break
+      }
+      case 'buy':
+        next = upgrade(current, perk!)
+        break
+      case 'finish':
+        next = settle(current, run.value)
+        break
+    }
+    if (!next) throw new Error('Invalid expedition')
+    if (action !== 'open') {
+      try {
+        localStorage.setItem(guestKey, JSON.stringify(next))
+      } catch {
+        storageWarning.value = true
+      }
+    }
+    return { revision: '', state: next }
+  }
+
+  function embark() {
     release()
-    run.value = fresh(run.value.seed)
+    run.value = expedition(checkpoint.value.state)
     status.value = notice.value = ''
     frames.length = 0
     started.value = false
     launch.reset()
-    clearReward()
+    reward.value = undefined
     resume()
+    scene?.draw(run.value, 0)
   }
-  function select(key: Perk | 'meal', extra = false) {
-    const s = run.value
-    if (s.phase !== 'camp') return
-    choose(s, key, extra)
-    triggerRef(run)
-    sound(340, 870)
-    if (s.phase === 'camp') {
-      nextTick(() => field.value?.parentElement?.querySelector<HTMLButtonElement>('.card')?.focus())
-      return
+  async function send(action: ExpeditionCompletion['action'], perk?: Perk) {
+    if (pending.value || disposed) return
+    pending.value = true
+    issue.value = ''
+    retryCommand = undefined
+    release()
+    try {
+      let next: TrailCheckpoint
+      if (account.value) {
+        const result = await syncProgress({
+          type: 'expedition',
+          action,
+          ...(action !== 'open' && { revision: checkpoint.value.revision }),
+          ...(action === 'finish' && { frames: frames.slice() }),
+          ...(perk && { perk }),
+        })
+        if (disposed) return
+        if (!result?.trail) throw new Error('Save unavailable')
+        next = result.trail
+        if (
+          result.xp ||
+          result.badges.length ||
+          (action === 'finish' && run.value.phase === 'camp' && run.value.zone === 0)
+        )
+          reward.value = result
+      } else next = guest(action, perk)
+      checkpoint.value = next
+      best.value = Math.max(best.value, next.state.best)
+      if (action === 'open' || action === 'start') embark()
+      else if (action === 'buy') sound(320, 840)
+    } catch {
+      issue.value =
+        'Не удалось синхронизировать лагерь. Проверь связь. Если играл в другой вкладке, загрузи её сохранение.'
+      retryCommand = () => void send(action, perk)
+    } finally {
+      pending.value = false
     }
-    notice.value = ''
+  }
+  function reset() {
+    if (!pending.value && !issue.value) void send('start')
+  }
+  function select(key: Perk) {
+    if (!pending.value && !issue.value) void send('buy', key)
+  }
+  function climb() {
+    if (pending.value || issue.value || run.value.phase !== 'camp') return
+    const next = checkpoint.value.state
+    release()
+    run.value = expedition(next)
+    frames.length = 0
+    notice.value = status.value = ''
+    reward.value = undefined
+    sound(340, 870)
     resume()
   }
 
@@ -136,12 +244,19 @@ export function useExpedition(muted: Ref<boolean>) {
     input = 0
     for (const action of keys.values()) mask |= action & held
     for (const action of presses.values()) mask |= action & held
-    if (s.zone === 0 && account.value && !status.value) {
+    // Protect the replay budget when the player walks away from an open tab.
+    idleTicks = mask ? 0 : idleTicks + 1
+    if (idleTicks >= 60 * 60 && s.floor) {
+      pause()
+      return
+    }
+    if (account.value && !status.value) {
       if (frames.length && frames[frames.length - 1] === mask) frames[frames.length - 2]++
       else frames.push(1, mask)
       if (frames.length > 2400 || s.tick >= maxTicks)
-        status.value = 'Запись первого участка слишком длинная для проверки XP. Поход можно продолжить.'
+        status.value = 'Лимит записи исчерпан. Прогресс этого склона не сохранится.'
     }
+    const coins = s.gold
     advance(s, mask)
     if (s.height > best.value) {
       best.value = s.height
@@ -187,18 +302,17 @@ export function useExpedition(muted: Ref<boolean>) {
         break
       case 'chest':
         sound(420, 1090)
-        say('Тайник · +5 припасов')
+        say('Тайник · +' + (s.gold - coins) + ' золота')
         break
       case 'locked':
-        say('Победи стража вершины')
+        say('Победи стража перед флагом')
         break
     }
     if (s.phase !== 'play') {
       release()
       sound(s.phase === 'dead' ? 330 : 385, s.phase === 'dead' ? 47 : 885)
-      if (s.phase === 'camp' && !s.zone && !status.value) {
-        void record({ type: 'expedition', seed: s.seed, day: dayNumber(), frames: frames.slice() })
-      }
+      if (!status.value) void send('finish')
+      else issue.value = status.value
     }
   }
 
@@ -211,13 +325,13 @@ export function useExpedition(muted: Ref<boolean>) {
     if (until > 0 && (until -= dt) <= 0) notice.value = ''
     if (started.value) {
       const s = run.value
-      const { floor, hp, gems, shield, phase } = s
+      const { floor, hp, gold, shield, phase } = s
       elapsed += dt
       while (elapsed >= 1 / 60 && !blocked()) {
         tick()
         elapsed -= 1 / 60
       }
-      if (s.floor !== floor || s.hp !== hp || s.gems !== gems || s.shield !== shield || s.phase !== phase)
+      if (s.floor !== floor || s.hp !== hp || s.gold !== gold || s.shield !== shield || s.phase !== phase)
         triggerRef(run)
     }
     scene.draw(run.value, dt)
@@ -251,10 +365,7 @@ export function useExpedition(muted: Ref<boolean>) {
       return
     }
     if (blocked()) {
-      if (!e.repeat && run.value.phase === 'camp' && /^Digit[123]$/.test(e.code)) {
-        const pick = run.value.offer[Number(e.code.slice(-1)) - 1]
-        if (pick) select(pick)
-      }
+      if (!e.repeat && run.value.phase === 'camp' && e.code === 'Enter' && e.target === field.value) climb()
       return
     }
     const action = bindings[e.code]
@@ -292,6 +403,8 @@ export function useExpedition(muted: Ref<boolean>) {
         scene.destroy()
         return
       }
+      await send('open')
+      if (disposed) return
       ready.value = true
       focus()
       render(performance.now())
@@ -320,6 +433,14 @@ export function useExpedition(muted: Ref<boolean>) {
     status,
     run,
     reward,
+    checkpoint,
+    pending,
+    issue,
+    storageWarning,
+    climb,
+    retry: () => retryCommand?.(),
+    reload: () => send('open'),
+    canRetry: () => !!retryCommand,
     up,
     key,
     press,

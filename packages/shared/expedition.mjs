@@ -1,112 +1,71 @@
-// Fixed 60 Hz simulation. Positions are in world pixels, positive Y points down.
-// Player and enemy coordinates refer to their feet, ledges to their top centre.
+import { mountain } from './ridge.mjs'
+// Fixed 60 Hz simulation. Coordinates refer to feet or the top centre of a ledge.
 export const zones = ['У подножия', 'Аметистовые шахты', 'Снежный перевал', 'Сердце вулкана', 'Ледяной пик']
+export const keepers = [
+  'Каменный кабан',
+  'Хранитель жилы',
+  'Снежный исполин',
+  'Огненный жрец',
+  'Страж вершины',
+]
 export const maxTicks = 36000
 export const controls = { left: 1, right: 2, jump: 4, dash: 8, attack: 16, drop: 32 }
-const limits = { feather: 1, sword: 2, heart: 2, boots: 2, sun: 1, dash: 1, blood: 1, wings: 1 }
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
-
-function random(seed, zone) {
-  let n = (seed ^ Math.imul(zone + 1, 0x9e3779b9)) >>> 0
-  return (a, b) => {
-    n = (n + 0x6d2b79f5) >>> 0
-    let x = Math.imul(n ^ (n >>> 15), n | 1)
-    x ^= x + Math.imul(x ^ (x >>> 7), x | 61)
-    return a + Math.floor((((x ^ (x >>> 14)) >>> 0) / 4294967296) * (b - a + 1))
-  }
+export const prices = {
+  heart: [6, 19, 44, 86, 147, 224],
+  sword: [12, 58, 162],
+  purse: [10, 42, 116],
+  reach: [16, 77],
+  sun: [23, 107],
+  boots: [22, 74],
+  blood: [56, 182],
+  dash: [48],
+  feather: [89],
 }
-
-function mountain(seed, zone) {
-  const rand = random(seed, zone)
-  const rocks = [],
-    mobs = [],
-    loot = []
-  function add(x, y, w, kind = 'rock') {
-    const p = { x, y, w, kind, id: rocks.length, timer: 0 }
-    rocks.push(p)
-    return p
-  }
-  function guard(p, kind = 'guard') {
-    const hp = kind === 'boss' ? 18 : kind === 'mage' ? 2 : 2 + Math.floor(zone / 2)
-    mobs.push({ p, kind, x: p.x, y: p.y, direction: -1, hp, max: hp, stun: 0, cooldown: rand(64, 110) })
-  }
-  function treasure(p, kind) {
-    loot.push({ p, kind, x: p.x, y: p.y - (kind === 'gem' ? 25 : 0), taken: false })
-  }
-  // Approach, optional two-storey paths and safe ridges. Both paths can
-  // be climbed without perks, including the last step back to a ridge.
-  const base = add(138, 0, 340, 'start')
-  let x = rand(411, 450),
-    y = -rand(38, 67)
-  treasure(add(x, y, rand(128, 158)), 'gem')
-  const sections = zone < 2 ? 2 : 3
-  for (let section = 0; section < sections; section++) {
-    x += rand(198, 226)
-    y -= rand(28, 64)
-    const fork = add(x, y, 184, 'fork')
-    if (section || zone) guard(fork)
-    const count = rand(3, 5)
-    const cache = rand(1, count - 1)
-    const fragile = rand(1, count - 1)
-    for (let j = 0; j < count; j++) {
-      x += rand(176, 222)
-      y -= rand(18, 54)
-      const gap = j === count - 1 ? 64 : rand(72, 94)
-      const low = add(x, y + gap, rand(135, 174), 'low')
-      const top = add(
-        x + rand(-15, 15),
-        y - rand(62, 92),
-        rand(86, 124) - zone * 4,
-        j === fragile && (section || zone) ? 'crack' : 'high',
-      )
-      if (j === cache) {
-        treasure(low, 'chest')
-        guard(low)
-      } else if (j === 0 || rand(0, 2)) guard(low, zone > 0 && rand(0, 2) === 0 ? 'mage' : 'guard')
-      else treasure(low, 'gem')
-      if (j === cache && zone >= 1) guard(top, 'mage')
-      else if (j !== fragile || !zone) treasure(top, 'gem')
-    }
-    x += rand(180, 214)
-    y -= rand(18, 40)
-    add(x, y, 167, 'ridge')
-    // A steeper stretch with an optional cache off the main line.
-    const rise = rand(2, 4)
-    for (let j = 0; j < rise; j++) {
-      x += rand(134, 184)
-      y -= rand(65, 98)
-      const step = add(x, y, rand(106, 148))
-      if (j === 0 && (section || zone)) {
-        treasure(add(x - 136, y - 104, 98, 'nook'), 'chest')
-      }
-      if (j === rise - 1 || (j === 1 && zone >= 3)) guard(step, zone > 1 && rand(0, 1) ? 'mage' : 'guard')
-      else treasure(step, 'gem')
-    }
-  }
-  if (zone === zones.length - 1) {
-    x += 350
-    y -= 42
-    guard(add(x, y, 470, 'arena'), 'boss')
-    x += 200
-  }
-  const camp = add(x + 255, y - rand(32, 67), 276, 'camp')
-  // One side trail climbs back towards the valley. Keep it out of the
-  // main jump arcs and use a separate draw after generating the main path.
-  const forks = rocks.filter(p => p.kind === 'fork')
-  const turn = forks[rand(0, forks.length - 1)]
-  const bend = add(turn.x - 30, turn.y - 250, 96, 'nook')
-  treasure(bend, 'gem')
-  const peak = add(bend.x - rand(138, 183), bend.y - rand(68, 96), 90, 'nook')
-  treasure(peak, 'gem')
-  treasure(add(peak.x - rand(128, 180), peak.y - rand(55, 96), 124, 'nook'), 'flower')
-  return { rocks, mobs, loot, camp, floor: base, safe: base, x: base.x, y: base.y }
-}
-
-function stage(seed, zone) {
+export function baseCamp(seed) {
   return {
-    ...mountain(seed, zone),
-    zone,
+    seed,
+    perks: Object.fromEntries(Object.keys(prices).map(k => [k, 0])),
+    bank: 0,
+    deaths: 0,
+    best: 0,
+    wins: 0,
+    phase: 'play',
+    zone: 0,
+    hp: 3,
+    gold: 0,
+    defeated: 0,
+    chests: 0,
+    flowers: 0,
+    height: 0,
+    reason: '',
+  }
+}
+export function price(save, key) {
+  return Object.hasOwn(prices, key) ? (prices[key][save.perks[key]] ?? null) : null
+}
+export function upgrade(save, key) {
+  const cost = price(save, key)
+  if (save.phase === 'play' || !cost || save.bank < cost) return null
+  return { ...save, bank: save.bank - cost, perks: { ...save.perks, [key]: save.perks[key] + 1 } }
+}
+export function restart(save, seed) {
+  return {
+    ...baseCamp(seed),
+    bank: save.bank,
+    deaths: save.deaths,
+    wins: save.wins,
+    best: save.best,
+    perks: { ...save.perks },
+    hp: 3 + save.perks.heart,
+  }
+}
+export function expedition(save) {
+  return {
+    ...save,
+    ...mountain(save.seed, save.zone),
     tick: 0,
+    maxHp: 3 + save.perks.heart,
     vx: 0,
     vy: 0,
     facing: 1,
@@ -116,87 +75,57 @@ function stage(seed, zone) {
     dashes: 0,
     dash: 0,
     slash: 0,
-    shield: 0,
+    shield: save.perks.sun,
     hurt: 0,
     shots: [],
-    offer: [],
-    phase: 'play',
     event: '',
     eventX: 0,
     eventY: 0,
-    paid: false,
   }
 }
-
-export function expedition(seed) {
+export function settle(save, s) {
+  if (save.phase !== 'play' || s.phase === 'play') return null
+  const rest = s.phase === 'camp'
   return {
-    seed,
-    ...stage(seed, 0),
-    hp: 5,
-    maxHp: 5,
-    gems: 0,
-    defeated: 0,
-    chests: 0,
-    flowers: 0,
-    height: 0,
-    perks: Object.fromEntries(Object.keys(limits).map(key => [key, 0])),
+    ...save,
+    zone: s.zone + Number(rest),
+    phase: rest ? 'play' : s.phase,
+    hp: s.hp,
+    gold: s.gold,
+    bank: save.bank + (rest ? 0 : s.gold),
+    best: Math.max(s.height, save.best),
+    deaths: save.deaths + Number(s.phase === 'dead'),
+    wins: save.wins + Number(s.phase === 'summit'),
+    defeated: s.defeated,
+    chests: s.chests,
+    flowers: s.flowers,
+    height: s.height,
+    reason: s.reason,
   }
 }
-
 function event(s, name, x = s.x, y = s.y - 16) {
   s.event = name
   s.eventX = x
   s.eventY = y
 }
-
+function gain(s, amount) {
+  s.gold += amount + Math.floor(amount * s.perks.purse * 0.35)
+}
 function reachCamp(s) {
   s.height = (s.zone + 1) * 100
-  if (s.zone === zones.length - 1) {
-    s.phase = 'summit'
-    return
-  }
-  s.phase = 'camp'
-  s.hp = Math.min(s.maxHp, s.hp + 1)
-  const rand = random(s.seed, 10 + s.zone)
-  const pool = Object.keys(limits).filter(key => s.perks[key] < limits[key])
-  while (pool.length && s.offer.length < 3) s.offer.push(...pool.splice(rand(0, pool.length - 1), 1))
+  s.phase = s.zone === zones.length - 1 ? 'summit' : 'camp'
+  if (s.phase === 'camp') s.hp = Math.min(s.maxHp, s.hp + 2)
 }
-
-// One free upgrade on departure. Supplies buy a meal or one extra perk.
-export function choose(s, key, extra = false) {
-  if (s.phase !== 'camp') return
-  if (key === 'meal') {
-    if (s.gems < 3 || s.hp === s.maxHp) return
-    s.gems -= 3
-    s.hp = Math.min(s.maxHp, s.hp + 2)
-    return
-  }
-  if (!s.offer.includes(key)) return
-  if (extra) {
-    if (s.paid || s.gems < 8 || s.offer.length < 2) return
-    s.paid = true
-    s.gems -= 8
-    s.offer.splice(s.offer.indexOf(key), 1)
-  }
-  s.perks[key]++
-  if (key === 'heart') {
-    s.maxHp += 2
-    s.hp += 2
-  }
-  if (!extra) {
-    Object.assign(s, stage(s.seed, s.zone + 1))
-    s.shield = s.perks.sun
-  }
-}
-
-function damage(s, fall, direction = 0) {
+function damage(s, reason, direction = 0) {
+  const fall = reason === 'Срыв в пропасть'
   if (!fall && (s.hurt || s.dash)) return
   if (s.shield) s.shield--
   else s.hp--
-  s.hurt = 90
+  s.hurt = 63
   event(s, fall ? 'fall' : 'hurt')
   if (s.hp <= 0) {
     s.phase = 'dead'
+    s.reason = reason
     return
   }
   if (fall) {
@@ -211,18 +140,34 @@ function damage(s, fall, direction = 0) {
     s.floor = null
   }
 }
-
+function terrain(s) {
+  for (const p of s.rocks) {
+    if (p.kind === 'lift') {
+      const old = p.x
+      p.x = p.home + Math.sin((s.tick + p.id * 37) / 42) * 36
+      if (s.floor === p) s.x += p.x - old
+    }
+    if (p.timer === 1) p.timer = -120
+    else if (p.timer) p.timer += p.timer > 0 ? -1 : 1
+  }
+  for (const trap of s.traps) {
+    if (trap.kind === 'spikes') continue
+    const t = (s.tick + trap.offset) % 160
+    trap.warning = t >= 56 && t < 98
+    trap.height = t < 98 ? 0 : Math.min(1, (t - 98) / 7, (160 - t) / 7) * (trap.kind === 'teeth' ? 23 : 112)
+  }
+}
 function move(s, mask) {
   const dir = (mask & 2 ? 1 : 0) - (mask & 1 ? 1 : 0)
   if (s.hurt) s.hurt--
   if (s.slash) s.slash--
   if (!s.dash) {
     if (dir && s.slash < 12) s.facing = dir
-    const acceleration = s.floor ? 1.32 : 0.84
+    const acceleration = s.floor?.kind === 'ice' ? 0.23 : s.floor ? 1.32 : 0.84
     s.vx += clamp(dir * 4.65 - s.vx, -acceleration, acceleration)
   }
   if (mask & 16 && !s.slash) {
-    s.slash = 20
+    s.slash = 24
     event(s, 'slash')
   }
   if (mask & 32 && s.floor && s.floor.kind !== 'start') {
@@ -255,15 +200,13 @@ function move(s, mask) {
     s.vx = s.facing * 12
     s.vy = 0
     s.dash--
-  } else s.vy = Math.min(s.vy + 0.56, s.perks.wings ? 5 : 12)
+  } else s.vy = Math.min(s.vy + 0.56, 12)
   s.x = clamp(s.x + s.vx, 18, s.camp.x + 106)
   s.y += s.vy
   const last = s.floor
   s.floor = null
   let bottom = -Infinity
   for (const p of s.rocks) {
-    if (p.timer === 1) p.timer = -120
-    else if (p.timer) p.timer += p.timer > 0 ? -1 : 1
     if (Math.abs(s.x - p.x) > p.w / 2 + 145) continue
     bottom = Math.max(bottom, p.y)
     if (p.timer < 0 || Math.abs(s.x - p.x) > p.w / 2 + 8 || prev > p.y || s.y < p.y || s.vy < 0) continue
@@ -273,43 +216,106 @@ function move(s, mask) {
     if (p.kind !== 'crack') s.safe = p
     else if (!p.timer) p.timer = 35
     if (!last) event(s, 'land', s.x, s.y)
-    s.height = Math.max(
-      s.height,
-      s.zone * 100 + clamp(Math.floor(((p.x - 138) / (s.camp.x - 138)) * 100), 0, 99),
-    )
+    s.height = Math.max(s.height, s.zone * 100 + p.mark)
   }
-  if (s.y > bottom + 165) damage(s, true)
+  if (s.y > bottom + 168) damage(s, 'Срыв в пропасть')
+  if (!s.hp) return
+  for (const t of s.traps) {
+    if (t.height > 0 && Math.abs(t.x - s.x) < 25 && s.y >= t.p.y - t.height && s.y < t.p.y + 8)
+      damage(s, t.kind === 'vent' ? 'Струя лавы' : 'Шипы', Math.sign(s.x - t.x))
+    if (!s.hp) return
+  }
 }
-
+const enemyNames = {
+  guard: 'Страж',
+  mage: 'Маг',
+  bat: 'Крылан',
+  slime: 'Прыгун',
+  turret: 'Самострел',
+  boar: 'Кабан',
+}
+function shoot(s, m, count) {
+  const y = m.y - (m.kind === 'boss' ? 36 : 18),
+    dx = s.x - m.x,
+    dy = s.y - 15 - y
+  const speed = (m.kind === 'turret' ? 4.9 : m.kind === 'boss' ? 4.2 : 3.4) / Math.max(1, Math.hypot(dx, dy))
+  for (let i = 0; i < count; i++) {
+    s.shots.push({ x: m.x, y, vx: dx * speed, vy: dy * speed + (i - (count - 1) / 2) * 1.25, life: 118 })
+  }
+}
+function behavior(s, m) {
+  const boss = m.kind === 'boss'
+  const dist = s.x - m.x,
+    near = Math.abs(dist) < (boss ? 380 : 305) && Math.abs(s.y - m.y) < 229
+  const bound = m.p.w / 2 - (boss ? 33 : 15)
+  m.age++
+  if (m.kind === 'bat') {
+    // Patrol a small territory, then dive to a locked point and fly back.
+    if (!m.action) {
+      m.x = m.p.x + Math.sin(m.age / 29) * 76
+      m.y = m.p.y - 90 + Math.sin(m.age / 14) * 18
+      m.direction = Math.sign(dist) || 1
+      if (near && --m.cooldown <= 0) {
+        m.aim = clamp(s.x, m.p.x - 112, m.p.x + 112)
+        m.action = 58
+      }
+    } else {
+      const k = Math.sin((Math.PI * m.action) / 58)
+      m.x = m.p.x + Math.sin(m.age / 29) * 76 * (1 - k) + (m.aim - m.p.x) * k
+      m.y = m.p.y - 90 + k * 92
+      if (!--m.action) m.cooldown = 55
+    }
+    return
+  }
+  if (m.kind === 'slime') {
+    const t = m.age % 99
+    m.y = m.p.y - (t < 48 ? Math.sin((t * Math.PI) / 48) * 85 : 0)
+  }
+  if (!m.action && near && (boss || ['boar', 'mage', 'turret'].includes(m.kind))) {
+    if (m.cooldown === 25) m.direction = Math.sign(dist) || 1
+    if (--m.cooldown <= 0) {
+      if (m.kind === 'boar' || (boss && (s.zone === 0 || s.zone === 2 || s.zone === 4))) {
+        m.action = boss ? 42 : 16
+        if (boss && s.zone >= 2) shoot(s, m, s.zone === 4 ? 3 : 1)
+      } else shoot(s, m, boss ? (s.zone === 3 ? 3 : 2) : 1)
+      m.cooldown = boss ? 67 - s.zone * 3 : m.kind === 'turret' ? 68 : 91
+    }
+  }
+  if (m.kind === 'turret' || (!m.action && m.cooldown <= 25 && m.kind !== 'guard' && m.kind !== 'slime'))
+    return
+  let speed = m.kind === 'mage' ? 0.43 : 0.87 + s.zone * 0.09
+  if (m.kind === 'slime') speed = m.age % 99 < 48 ? 1.7 : 0
+  if (m.action) {
+    m.action--
+    speed = boss ? 7 : 5.7
+  }
+  m.x += m.direction * speed
+  if (Math.abs(m.x - m.p.x) > bound) {
+    m.direction = m.x > m.p.x ? -1 : 1
+    m.x = m.p.x - m.direction * bound
+    m.action = 0
+  }
+}
 function combat(s) {
   for (const m of s.mobs) {
-    if (!m.hp || Math.abs(m.x - s.x) > 540) continue
-    const boss = m.kind === 'boss'
-    const size = boss ? 33 : 16
+    if (!m.hp || Math.abs(m.x - s.x) > 520 || Math.abs(m.y - s.y) > 415) continue
+    const boss = m.kind === 'boss',
+      size = boss ? 33 : 16
     if (m.stun) m.stun--
-    const edge = m.p.w / 2 - size
-    if (!m.stun) {
-      m.x += m.direction * (boss ? 1.62 : 0.78 + 0.09 * s.zone)
-      if (Math.abs(m.x - m.p.x) > edge) m.direction = m.x > m.p.x ? -1 : 1
-      if (m.kind !== 'guard' && Math.abs(m.x - s.x) < 345 && --m.cooldown <= 0) {
-        const dx = s.x - m.x,
-          dy = s.y - 15 - (m.y - size)
-        const speed = (boss ? 3.9 : 3.1) / Math.max(1, Math.hypot(dx, dy))
-        for (const offset of boss ? [-0.85, 0, 0.85] : [0]) {
-          s.shots.push({ x: m.x, y: m.y - size, vx: dx * speed, vy: dy * speed + offset, life: 133 })
-        }
-        m.cooldown = boss ? 75 : 125
-      }
-    }
+    if (!m.stun || boss) behavior(s, m)
     const dx = m.x - s.x,
       dy = m.y - s.y
     const close = Math.abs(dx) < size + 10
     const stomp = close && s.vy > 1 && dy > size * 1.15 && dy <= size * 2 + 5
     const swing =
-      s.slash > 11 && dx * s.facing > -size && dx * s.facing < size + 53 && dy > -32 && dy < size * 2 + 15
+      s.slash > 15 &&
+      dx * s.facing > -size &&
+      dx * s.facing < size + 48 + s.perks.reach * 13 &&
+      dy > -32 &&
+      dy < size * 2 + 15
     if (!m.stun && (stomp || swing || (s.dash && close && Math.abs(dy) < size * 2))) {
       m.hp = Math.max(0, m.hp - (swing ? 1 + s.perks.sword : 1))
-      m.stun = 13
+      m.stun = 12
       if (stomp) {
         s.vy = -8.8
         s.jumps = 1
@@ -317,13 +323,14 @@ function combat(s) {
       }
       if (!m.hp) {
         s.defeated++
-        s.gems++
-        if (s.perks.blood && s.defeated % 2 === 0) s.hp = Math.min(s.maxHp, s.hp + 1)
+        gain(s, boss ? 14 + s.zone * 4 : 4 + s.zone)
+        if (s.perks.blood && s.defeated % (s.perks.blood === 1 ? 5 : 2) === 0)
+          s.hp = Math.min(s.maxHp, s.hp + 1)
         if (boss) s.shots.length = 0
       }
       event(s, m.hp ? 'hit' : 'kill', m.x, m.y - size)
     } else if (!m.stun && close && dy > -30 && dy < size * 1.65) {
-      damage(s, false, dx < 0 ? 1 : -1)
+      damage(s, boss ? keepers[s.zone] : enemyNames[m.kind], dx < 0 ? 1 : -1)
       if (!s.hp) return
     }
   }
@@ -332,35 +339,37 @@ function combat(s) {
     b.y += b.vy
     b.life--
     if (Math.abs(b.y - s.y + 16) > 19) continue
-    if (s.slash > 11 && Math.abs(b.x - s.x) < 51) b.life = 0
+    if (s.slash > 15 && Math.abs(b.x - s.x) < 48 + s.perks.reach * 13) b.life = 0
     else if (Math.abs(b.x - s.x) < 14) {
       b.life = 0
-      damage(s, false, Math.sign(b.vx))
+      damage(s, 'Попадание снаряда', Math.sign(b.vx))
       if (!s.hp) return
     }
   }
   if (s.shots.length) s.shots = s.shots.filter(b => b.life > 0)
 }
-
 export function advance(s, mask) {
   if (s.phase !== 'play') return
   s.tick++
   s.event = ''
+  terrain(s)
   move(s, mask)
   if (!s.hp) return
   combat(s)
   if (!s.hp) return
   for (const item of s.loot) {
-    if (item.taken || Math.abs(s.x - item.x) > 28 || Math.abs(s.y - 13 - item.y) > 34) continue
+    if (item.taken) continue
+    item.x = item.p.x
+    if (Math.abs(s.x - item.x) > 30 || Math.abs(s.y - 13 - item.y) > 37) continue
     if (item.kind === 'chest') {
       if (s.mobs.some(m => m.hp && m.p === item.p)) continue
       s.chests++
-      s.gems += 5
+      gain(s, 11 + s.zone * 2)
     } else if (item.kind === 'flower') {
       s.flowers++
       s.hp = Math.min(s.maxHp, s.hp + 2)
-      s.shield = 1
-    } else s.gems++
+      s.shield = Math.max(1, s.shield)
+    } else gain(s, item.p.id === 1 ? 6 : 2)
     item.taken = true
     event(s, item.kind, item.x, item.y)
   }
@@ -370,18 +379,17 @@ export function advance(s, mask) {
   }
 }
 
-export function cleared(seed, frames) {
+// Reproduce one slope from its server-owned checkpoint and reject input past its end.
+export function replay(save, frames) {
   if (
-    !Number.isInteger(seed) ||
-    seed < 0 ||
-    seed > 0xffffffff ||
+    save.phase !== 'play' ||
     !Array.isArray(frames) ||
     !frames.length ||
     frames.length > 2400 ||
     frames.length % 2
   )
-    return false
-  const s = expedition(seed)
+    return null
+  const s = expedition(save)
   for (let i = 0; i < frames.length; i += 2) {
     const n = frames[i],
       mask = frames[i + 1]
@@ -393,11 +401,11 @@ export function cleared(seed, frames) {
       mask < 0 ||
       mask > 63
     )
-      return false
+      return null
     for (let j = 0; j < n; j++) {
       advance(s, mask)
-      if (s.phase !== 'play') return s.phase === 'camp' && j === n - 1 && i === frames.length - 2
+      if (s.phase !== 'play') return j === n - 1 && i === frames.length - 2 ? settle(save, s) : null
     }
   }
-  return false
+  return null
 }

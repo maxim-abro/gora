@@ -17,6 +17,7 @@ export const colorLimit = 10;
 export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
+  trained?: boolean;
   ascents?: number;
   eruptions?: number;
   climbs?: number;
@@ -428,6 +429,15 @@ export function progress(s: Stats) {
       s.eruptions ?? 0,
       1,
       20,
+    ),
+    badge(
+      'trail-training',
+      'Первая закалка',
+      'Купи первое постоянное улучшение в базовом лагере.',
+      'ascent',
+      Number(!!s.trained),
+      1,
+      15,
     ),
     badge(
       'trail-days',

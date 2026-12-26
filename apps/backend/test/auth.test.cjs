@@ -4011,6 +4011,7 @@ test('full reset is confirmed, audited and atomic, with a fresh start for just o
   await query('UPDATE users SET outfit_completed_at=now() WHERE id=$1');
   await query("INSERT INTO ascent_trials(user_id,mode,route_day) VALUES($1,'hook',20000)");
   await query('INSERT INTO ascent_summits(user_id,route_day) VALUES($1,20000)');
+  const oldCamp = await request('/expedition', { action: 'open' });
   await db.pool.query(
     `INSERT INTO activity_results(user_id,activity,item,best)
     SELECT u,'cinema','reset'||i,3 FROM unnest($1::uuid[])u CROSS JOIN generate_series(1,18)i`,
@@ -4076,6 +4077,8 @@ test('full reset is confirmed, audited and atomic, with a fresh start for just o
   assert.equal(after.wallet.balance, 0);
   assert.equal(after.wallet.earned, 0);
   assert.ok(after.wallet.resetVersion);
+  assert.equal((await query('SELECT 1 FROM ascent_camps WHERE user_id=$1')).rowCount, 0);
+  await request('/expedition', { action: 'start', revision: oldCamp.trail.revision }, 409);
   assert.deepEqual(earned(after), []);
   assert.deepEqual(await receipts(), legal);
   assert.deepEqual(await admin.request(), other);
@@ -4478,55 +4481,151 @@ test('ascent checks every jump and credits the first camp once per route, with a
   assert.equal((await db.pool.query('SELECT * FROM ascent_summits WHERE user_id=$1', [id])).rowCount, 2);
 });
 
-test('first camp checks the trail replay and pays once per day, preserving retired badges', async () => {
-  const { dayNumber } = require('@gora/shared/ascent.mjs');
+test('trail accounts replay death, bank gold once and persist post-run training independently of XP', async () => {
   const { request, id } = await playerForProgress('expedition@example.org', '192.0.2.239');
-  const day = dayNumber();
-  // Recorded inputs end on the tick we reach the first camp.
-  const trail = {
-    day,
-    seed: 1,
+  const path = '/expedition';
+  const open = () => request(path, { action: 'open' });
+  await api('/progress' + path, { action: 'open' }, 401);
+  const initial = await open();
+  const revision = initial.trail.revision;
+  const setSeed = (seed) =>
+    db.pool.query(
+      "UPDATE ascent_camps SET state=jsonb_set(state,'{seed}',to_jsonb($2::int)) WHERE user_id=$1",
+      [id, seed],
+    );
+  await setSeed(0);
+  const death = {
+    action: 'finish',
+    revision,
     frames: [
-      13, 18, 1, 22, 22, 18, 1, 22, 22, 18, 23, 16, 1, 22, 22, 18, 1, 22, 22, 18, 2, 16, 3, 17, 17,
-      16, 1, 22, 22, 18, 1, 22, 17, 18, 23, 16, 1, 22, 22, 18, 1, 22, 21, 18, 3, 16, 1, 17, 20, 16,
-      1, 22, 45, 18, 1, 22, 22, 18, 1, 22, 23, 18, 19, 16, 1, 22, 42, 18, 1, 22, 43, 18, 1, 22, 22,
-      18, 1, 22, 12, 18, 3, 16, 2, 17, 26, 16, 1, 22, 22, 18, 1, 22, 10, 18, 31, 16, 1, 22, 38, 18,
-      1, 22, 22, 18, 1, 22, 23, 18, 17, 16, 1, 22, 41, 18, 1, 22, 22, 18, 1, 22, 23, 18, 20, 16, 1,
-      22, 42, 18, 2, 16, 1, 22, 22, 18, 1, 22, 6, 18, 3, 16, 2, 17, 31, 16, 1, 22, 22, 18, 1, 22,
-      10, 18, 32, 16, 7, 18, 1, 22, 22, 18, 1, 22, 23, 18, 21, 16,
+      9, 18, 1, 22, 19, 18, 1, 22, 23, 18, 21, 16, 1, 22, 19, 18, 1, 22, 25, 18, 19, 16, 1, 22, 19,
+      18, 1, 22, 16, 18, 31, 16, 1, 22, 19, 18, 1, 22, 15, 18, 60, 16, 1, 22, 19, 18, 1, 22, 24, 18,
+      19, 16, 1, 22, 19, 18, 1, 22, 18, 18, 26, 16, 1, 22, 19, 18, 1, 22, 7, 18, 34, 16, 1, 22, 19,
+      18, 1, 22, 10, 18, 115, 16, 1, 22, 19, 18, 1, 22, 6, 18, 33, 16, 1, 22, 19, 18, 1, 22, 16, 18,
+      23, 16, 1, 22, 19, 18, 1, 22, 19, 18, 26, 16, 7, 18, 1, 22, 51, 18, 1, 22, 19, 18, 1, 22, 23,
+      18, 23, 16, 1, 22, 19, 18, 1, 22, 16, 18, 23, 16, 1, 22, 19, 18, 1, 22, 18, 18, 25, 16, 1, 22,
+      19, 18, 1, 22, 15, 18, 30, 16, 1, 22, 19, 18, 1, 22, 22, 18, 17, 16, 1, 22, 19, 18, 1, 22, 16,
+      18, 28, 16, 1, 22, 19, 18, 1, 22, 20, 18, 25, 16, 1, 22, 34, 18,
     ],
   };
-  const path = '/expedition';
-  await api('/progress' + path, trail, 401);
   for (const bad of [
-    { mode: 'hook' },
-    { seed: -1 },
-    { day: day - 1 },
-    { frames: [36001, 0] },
-    { frames: [900, 0] },
-    { height: 100 },
-    { frames: trail.frames.slice(0, -2) },
+    { seed: 1 },
+    { bank: 999 },
+    { frames: [1, 64] },
+    { frames: [36001, 2] },
+    { frames: [999, 0] },
+    { frames: death.frames.slice(0, -2) },
+    { frames: [...death.frames, 1, 0] },
   ])
-    await request(path, { ...trail, ...bad }, 400);
-  const runs = await Promise.all([request(path, trail), request(path, trail)]);
+    await request(path, { ...death, ...bad }, 400);
+  await request(path, { action: 'buy', perk: 'heart', revision }, 400);
+  const [a, b] = await Promise.all([request(path, death), request(path, death)]);
+  assert.deepEqual(a.trail, b.trail);
+  assert.equal(a.trail.state.bank, 36);
+  assert.equal(a.trail.state.deaths, 1);
+  assert.equal(a.xp, 0);
+  await request(path, { action: 'buy', perk: 'heart', revision }, 409);
+  await request(path, { action: 'buy', perk: 'feather', revision: a.trail.revision }, 400);
+  const buy = { action: 'buy', perk: 'heart', revision: a.trail.revision };
+  const trained = await Promise.all([request(path, buy), request(path, buy)]);
+  for (const p of trained) {
+    assert.equal(p.trail.state.bank, 30);
+    assert.equal(p.trail.state.perks.heart, 1);
+    assert.equal(p.xp, 15);
+    assert.deepEqual(earned(p), ['trail-training']);
+    assert.equal(p.wallet.earned, 0);
+  }
+  assert.deepEqual((await open()).trail, trained[0].trail);
+  const next = await request(path, { action: 'start', revision: trained[0].trail.revision });
+  assert.equal(next.trail.state.hp, 4);
+  assert.notEqual(next.trail.state.seed, 0);
+  assert.equal(next.trail.state.bank, 30);
+  assert.equal(next.trail.state.gold, 0);
+  assert.equal(next.trail.state.zone, 0);
+  assert.equal(next.trail.state.height, 0);
+  assert.equal((await request()).trail, undefined);
+});
+
+test('first guardian is beatable without training, rewards only once, archives survive', async () => {
+  const { request, id } = await playerForProgress('summit@example.org', '192.0.2.241');
+  const path = '/expedition';
+  const { trail } = await request(path, { action: 'open' });
+  await db.pool.query(
+    "UPDATE ascent_camps SET state=jsonb_set(state,'{seed}','19') WHERE user_id=$1",
+    [id],
+  );
+  const win = {
+    action: 'finish',
+    revision: trail.revision,
+    frames: [
+      7, 18, 1, 22, 19, 18, 1, 22, 23, 18, 21, 16, 5, 18, 1, 22, 19, 18, 1, 22, 23, 18, 22, 16, 5,
+      18, 1, 22, 19, 18, 1, 22, 23, 18, 23, 16, 6, 18, 1, 22, 19, 18, 1, 22, 23, 18, 18, 16, 1, 22,
+      19, 18, 1, 22, 21, 18, 23, 16, 1, 22, 19, 18, 1, 22, 19, 18, 24, 16, 1, 22, 19, 18, 1, 22, 8,
+      18, 32, 16, 1, 22, 19, 18, 1, 22, 11, 18, 113, 16, 1, 22, 19, 18, 1, 22, 10, 18, 30, 16, 1,
+      22, 19, 18, 1, 22, 10, 18, 30, 16, 1, 22, 19, 18, 1, 22, 18, 18, 27, 16, 8, 18, 1, 22, 51, 18,
+      1, 22, 19, 18, 1, 22, 23, 18, 85, 16, 1, 22, 19, 18, 1, 22, 16, 18, 26, 16, 1, 22, 19, 18, 1,
+      22, 18, 18, 25, 16, 1, 22, 19, 18, 1, 22, 15, 18, 25, 16, 1, 22, 40, 18, 5, 16, 1, 22, 19, 18,
+      1, 22, 15, 18, 25, 16, 1, 22, 39, 18, 6, 16, 1, 22, 19, 18, 1, 22, 18, 18, 25, 16, 13, 18, 1,
+      22, 16, 18, 1, 16, 2, 17, 1, 21, 2, 17, 14, 16, 1, 18, 1, 16, 1, 18, 1, 16, 2, 18, 2, 16, 2,
+      18, 2, 16, 2, 18, 2, 16, 1, 18, 1, 50, 3, 16, 2, 18, 2, 16, 1, 18, 19, 16, 1, 48, 4, 16, 6,
+      17, 8, 16, 1, 18, 1, 16, 1, 18, 1, 16, 2, 18, 2, 16, 1, 18, 1, 50, 3, 16, 1, 18, 1, 16, 2, 18,
+      1, 16, 1, 18, 2, 16, 2, 18, 2, 16, 2, 18, 2, 16, 2, 18, 2, 16, 1, 18, 3, 16, 1, 48, 20, 16, 6,
+      17, 1, 16, 1, 48, 8, 16, 1, 18, 1, 16, 1, 18, 1, 16, 2, 18, 2, 16, 1, 22, 15, 18, 10, 17, 2,
+      18, 1, 22, 5, 18, 8, 17, 64, 18, 1, 26, 4, 18, 4, 17, 1, 21, 34, 17, 1, 25, 3, 17, 44, 18, 1,
+      26, 3, 18, 5, 17, 1, 21, 32, 17, 1, 25, 4, 17, 35, 18, 1, 22, 13, 18, 7, 17, 1, 25, 7, 17, 2,
+      18, 12, 26, 1, 18, 15, 17, 1, 25, 3, 17, 39, 18, 1, 26, 10, 22, 52, 18, 1, 22, 39, 18,
+    ],
+  };
+  const runs = await Promise.all([request(path, win), request(path, win)]);
   for (const run of runs) {
     assert.equal(run.xp, 60);
+    assert.equal(run.trail.state.zone, 1);
+    assert.equal(run.trail.state.bank, 0);
     assert.deepEqual(earned(run), ['first', 'eruption']);
     assert.equal(run.wallet.earned, 5);
     assert.ok(!run.achievements.some((a) => a.id === 'ice-pick'));
   }
+  await request(path, { action: 'buy', perk: 'heart', revision: runs[0].trail.revision }, 400);
+  const { dayNumber } = require('@gora/shared/ascent.mjs');
   await db.pool.query(
     "INSERT INTO ascent_trials(user_id,mode,route_day) VALUES ($1,'lava',$2),($1,'lava',$3),($1,'hook',$2)",
-    [id, day - 1, day - 2],
+    [id, dayNumber() - 1, dayNumber() - 2],
   );
-  for (let i = 0; i < 2; i++) {
-    const run = await request(path, trail);
-    assert.equal(run.xp, 60 + 50 + 30 + 25 + 20);
-    assert.deepEqual(earned(run), ['first', 'eruption', 'trail-days', 'ice-pick']);
-    assert.equal(run.wallet.earned, 20);
-  }
+  const run = await request(path, win);
+  assert.equal(run.xp, 60 + 50 + 30 + 25 + 20);
+  assert.deepEqual(earned(run), ['first', 'eruption', 'trail-days', 'ice-pick']);
+  assert.equal(run.wallet.earned, 20);
   assert.equal(
     (await db.pool.query('SELECT * FROM ascent_trials WHERE user_id=$1', [id])).rowCount,
     4,
   );
+});
+
+test('035 verifies a populated recovery copy, retains old writes and cascades deletions', async () => {
+  const c = await db.pool.connect();
+  const sql = (name) =>
+    require('node:fs').readFileSync(require.resolve('../migrations/' + name), 'utf8');
+  try {
+    await c.query('BEGIN');
+    await c.query('CREATE SCHEMA ' + schema + '_upgrade');
+    await c.query('SET LOCAL search_path TO ' + schema + '_upgrade');
+    await c.query('CREATE TABLE users (id uuid PRIMARY KEY)');
+    await c.query(sql('034_ascent_modes.sql'));
+    const id = randomUUID();
+    await c.query('INSERT INTO users VALUES ($1)', [id]);
+    await c.query("INSERT INTO ascent_trials VALUES ($1,'lava',12),($1,'hook',13)", [id]);
+    await c.query(sql('035_ascent_camps.sql'));
+    const all = async (table) => (await c.query('SELECT * FROM ' + table + ' ORDER BY 1,2')).rows;
+    assert.deepEqual(await all('ascent_trials_before_035'), await all('ascent_trials'));
+    await c.query("INSERT INTO ascent_trials VALUES ($1,'lava',14)", [id]);
+    await c.query("INSERT INTO ascent_camps(user_id,state) VALUES($1,'{}')", [id]);
+    assert.equal((await all('ascent_trials_before_035')).length, 2);
+    await c.query('DELETE FROM users WHERE id=$1', [id]);
+    for (const t of ['ascent_trials', 'ascent_trials_before_035', 'ascent_camps']) {
+      assert.deepEqual(await all(t), []);
+    }
+  } finally {
+    await c.query('ROLLBACK');
+    c.release();
+  }
 });

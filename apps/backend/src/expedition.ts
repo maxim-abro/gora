@@ -1,0 +1,99 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { PoolClient } from 'pg';
+import { createHash, randomInt } from 'node:crypto';
+import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
+import type { ExpeditionCompletion, TrailCheckpoint } from '@gora/shared';
+import {
+  baseCamp,
+  prices,
+  replay,
+  restart,
+  upgrade,
+  type Perk,
+  type Save,
+} from '@gora/shared/expedition.mjs';
+import { dayNumber } from '@gora/shared/ascent.mjs';
+import { lockProgress } from './notifications';
+
+export class ExpeditionDto implements ExpeditionCompletion {
+  @IsIn(['open', 'finish', 'buy', 'start']) action!: ExpeditionCompletion['action'];
+  @IsOptional() @IsUUID() revision?: string;
+  @IsOptional() @IsIn(Object.keys(prices)) perk?: Perk;
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(2)
+  @ArrayMaxSize(2400)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(36000, { each: true })
+  frames?: number[];
+}
+
+const seed = () => randomInt(0x100000000);
+
+export async function checkpoint(
+  c: PoolClient,
+  user: string,
+  dto: ExpeditionDto,
+): Promise<TrailCheckpoint> {
+  const { action, revision, perk, frames } = dto;
+  if (
+    (action === 'open') !== (revision === undefined) ||
+    (action === 'buy') !== !!perk ||
+    (action === 'finish') !== !!frames
+  )
+    throw new BadRequestException('INVALID_ACTION');
+  await lockProgress(c, user);
+  if (action === 'open') {
+    await c.query('INSERT INTO ascent_camps(user_id,state) VALUES($1,$2) ON CONFLICT DO NOTHING', [
+      user,
+      baseCamp(seed()),
+    ]);
+  }
+  const {
+    rows: [row],
+  } = await c.query<TrailCheckpoint & { last_action: string | null }>(
+    'SELECT revision,state,last_action FROM ascent_camps WHERE user_id=$1 FOR UPDATE',
+    [user],
+  );
+  if (!row) throw new ConflictException('STALE_CAMP');
+  // Retry a lost response without collecting the same run twice. A different
+  // command on a stale tab must reload the canonical checkpoint instead.
+  const key = createHash('sha256')
+    .update(JSON.stringify([action, revision, perk, frames]))
+    .digest('hex');
+  if (action === 'open' || key === row.last_action)
+    return { revision: row.revision, state: row.state };
+  if (revision !== row.revision) throw new ConflictException('STALE_CAMP');
+  let next: Save | null;
+  if (action === 'buy') next = upgrade(row.state, perk!);
+  else if (action === 'start') {
+    const n = seed();
+    next = restart(row.state, n === row.state.seed ? (n + 1) >>> 0 : n);
+  } else next = replay(row.state, frames!);
+  if (!next) throw new BadRequestException('INVALID_EXPEDITION');
+  if (action === 'finish' && row.state.zone === 0 && next.zone === 1) {
+    // Preserve the single daily limit used by the earlier platformer.
+    await c.query(
+      "INSERT INTO ascent_trials(user_id,mode,route_day) VALUES ($1,'lava',$2) ON CONFLICT DO NOTHING",
+      [user, dayNumber()],
+    );
+  }
+  const {
+    rows: [updated],
+  } = await c.query<TrailCheckpoint>(
+    'UPDATE ascent_camps SET state=$2,revision=gen_random_uuid(),last_action=$3,trained=trained OR $4 WHERE user_id=$1 RETURNING state,revision',
+    [user, next, key, action === 'buy'],
+  );
+  return updated;
+}

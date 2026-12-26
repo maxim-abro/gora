@@ -4,6 +4,7 @@ import { colorLimit, progress, type Stats } from './progress';
 import { fiveStartTotal, lastFiveStarts } from './reaction-series';
 
 type PlayerRow = Stats & {
+  campRevision: string | null;
   profile: boolean;
   ranking: boolean;
   badges: boolean;
@@ -131,6 +132,8 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
        m.moves AS "bestMoves", m.ms::float8 AS "bestTime",
        (SELECT count(*)::int FROM ascent_summits WHERE user_id=u.id) AS ascents,
+       EXISTS(SELECT 1 FROM ascent_camps WHERE user_id=u.id AND trained) AS trained,
+       (SELECT revision FROM ascent_camps WHERE user_id=u.id) AS "campRevision",
        (SELECT count(*)::int FROM ascent_trials WHERE user_id=u.id AND mode='lava') AS eruptions,
        (SELECT count(*)::int FROM ascent_trials WHERE user_id=u.id AND mode='hook') AS climbs,
        coalesce(p.quizzes,0) AS quizzes, coalesce(p.tests,0) AS tests,

@@ -165,7 +165,13 @@ export type Inventory = {
   sold?: number
 }
 
-export type ExpeditionCompletion = { seed: number; day: number; frames: number[] }
+export type TrailCheckpoint = { revision: string; state: import('./expedition.mjs').Save }
+export type ExpeditionCompletion = {
+  action: 'open' | 'start' | 'buy' | 'finish'
+  revision?: string
+  perk?: import('./expedition.mjs').Perk
+  frames?: number[]
+}
 export type AscentCompletion = { day: number; jumps: number[] }
 export type AnalyticsProject = 'ascent' | 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
 export type SiteEvent = { browserId: string; launch?: { id: string; project: AnalyticsProject } }

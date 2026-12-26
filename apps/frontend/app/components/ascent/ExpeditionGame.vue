@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsRight, Feather, Flag, Heart, HeartPulse,
   Maximize, Minimize, Mountain, Pause, Play, RotateCcw, Shield, Sword, TentTree, Trophy, Volume2, VolumeX,
-  Wind, X, Zap } from '@lucide/vue'
-import { controls, zones, type Perk } from '@gora/shared/expedition.mjs'
+  Coins, MoveHorizontal, X, Zap } from '@lucide/vue'
+import { controls, zones, keepers, prices, price, type Perk } from '@gora/shared/expedition.mjs'
 import { useSession } from '~/account'
 import { useExpedition } from './useExpedition'
 
@@ -13,32 +13,57 @@ const dialog = ref<HTMLDialogElement>()
 const panel = ref<HTMLElement>()
 const wide = ref(false)
 const { field, ready, failed, started, paused, best, notice, status, run, reward,
-  up, key, press, pause, resume, reset, select } = useExpedition(muted)
-const perks: Record<Perk, [typeof Wind, string, string, string]> = {
-  feather: [Feather, 'Перо орла', 'Ещё один прыжок в воздухе', '#9deaff'],
-  sword: [Sword, 'Стальной клинок', 'Удар мечом наносит на 1 единицу урона больше', '#ffd293'],
-  heart: [Heart, 'Тёплый пуховик', 'Добавляет 2 полных сердца к запасу здоровья', '#ff96ac'],
-  boots: [ArrowUp, 'Горные ботинки', 'Прыжки становятся выше', '#baff65'],
-  sun: [Shield, 'Солнечный щит', 'Защищает от первого урона на каждом склоне', '#ffe880'],
+  up, key, press, pause, resume, reset, select, checkpoint, pending, issue, storageWarning, climb,
+  retry, reload, canRetry } = useExpedition(muted)
+const save = computed(()=>checkpoint.value.state)
+const perks: Record<Perk, [typeof Sword, string, string, string]> = {
+  heart: [Heart, 'Выносливость', '+1 сердце', '#ff96ac'],
+  sword: [Sword, 'Закалка стали', '+1 к урону меча', '#ffd293'],
+  purse: [Coins, 'Старатель', '+35% к добыче с округлением вниз', '#ffcf52'],
+  reach: [MoveHorizontal, 'Длинный клинок', '+13 к дальности удара', '#92ceff'],
+  boots: [ArrowUp, 'Горные ботинки', 'Прыжок выше на ~15%', '#baff65'],
+  sun: [Shield, 'Солнечный щит', '+1 защита на каждом склоне', '#ffe880'],
   dash: [Zap, 'Второе дыхание', 'Ещё один рывок в воздухе', '#e3b4ff'],
-  blood: [HeartPulse, 'Оберег охотника', 'Каждый второй побеждённый враг лечит на 1 сердце', '#ff96ac'],
-  wings: [Wind, 'Плащ ветра', 'Медленнее падаешь и дальше прыгаешь', '#84efdf'],
+  blood: [HeartPulse, 'Оберег охотника', '+1 ♥ за 5 врагов, на II ур. за 2', '#ff96ac'],
+  feather: [Feather, 'Перо орла', 'Третий прыжок в воздухе', '#9deaff'],
 }
+const skills = Object.keys(perks) as Perk[]
+const shop = computed(()=>skills.map(id=>({id,cost:price(save.value,id),rank:save.value.perks[id]})))
 const pad: [string,number,typeof ArrowUp][] = [
   ['Влево',controls.left,ArrowLeft],['Вправо',controls.right,ArrowRight],['Спуск',controls.drop,ArrowDown],
   ['Рывок',controls.dash,ChevronsRight],['Удар',controls.attack,Sword],['Прыжок',controls.jump,ArrowUp],
 ]
-const overlay = computed(() => paused.value || run.value.phase !== 'play')
+const overlay = computed(() => !!issue.value || paused.value || run.value.phase !== 'play')
 const picked = computed(() => (Object.keys(perks) as Perk[]).filter(k=>run.value.perks[k]))
 const summit = computed(() => run.value.phase === 'summit')
+const lessons: Record<string, string> = {
+  'Срыв в пропасть': 'Оставь второй прыжок на момент, когда начнёшь падать.',
+  'Шипы': 'Перепрыгни шипы или пройди их рывком.',
+  'Струя лавы': 'Жёлтый восклицательный знак предупреждает о выбросе. Пережди его на краю.',
+  'Попадание снаряда': 'Ударь мечом перед попаданием, чтобы разбить снаряд.',
+  'Крылан': 'Дождись пикирования и отойди с точки, где стоял.',
+  'Прыгун': 'Бей сразу после его приземления.',
+  'Страж': 'Зайди сверху и прыгни стражу на голову.',
+  'Кабан': 'Когда загорится огонёк, готовься перепрыгнуть кабана.',
+  'Маг': 'Сблизься рывком сразу после выстрела.',
+  'Самострел': 'Отбей выстрел и атакуй во время перезарядки.',
+  [keepers[0]]: 'Перепрыгни разгон и бей кабана, когда он развернётся у края.',
+  [keepers[1]]: 'Уходи от двойного залпа на верхний уступ.',
+  [keepers[2]]: 'Во время разгона исполин стреляет. Пройди сквозь него рывком.',
+  [keepers[3]]: 'Перепрыгивай веер огня с боковых уступов.',
+  [keepers[4]]: 'Прибереги рывок на случай, когда страж совместит залп и разгон.',
+}
 const tip = computed(()=>{
   const s=run.value
+  if (status.value) return status.value
   if (notice.value) return notice.value
-  if (!started.value) return s.zone ? 'Следуй к флагу' : 'Доберись до лагеря на высоте 100 м'
-  if (s.floor?.kind === 'high' && s.loot.some(v=>!v.taken && v.kind==='flower' && s.x-v.x>380 && s.x-v.x<645)) return 'Вверху слева растёт целебный эдельвейс'
+  if (!started.value) return s.zone ? 'Победи стража и доберись до флага' : 'Собирай золото для прокачки после гибели'
+  if (s.floor?.kind === 'ice') return 'Скользко! Тормози заранее'
+  if (s.floor?.kind === 'lift') return 'Подвижный уступ'
+  if (s.floor?.kind === 'ridge' && s.loot.some(v=>!v.taken && v.kind==='flower' && v.p.room===s.floor?.room)) return 'Вверху слева растёт целебный эдельвейс'
   if (s.floor?.kind === 'fork') return 'Сверху — узкие уступы, снизу — сундук'
   if (s.floor?.kind === 'crack') return 'Уступ осыпается!'
-  if (s.floor?.kind === 'arena') return 'Страж вершины · Разрубай огненные шары'
+  if (s.floor?.kind === 'arena') return s.mobs.at(-1)?.hp ? keepers[s.zone]+' · Уклоняйся рывком' : 'Путь к флагу открыт'
   if (s.loot.some(v=>!v.taken && v.kind==='chest' && v.p===s.floor)) return 'Победи охранника сундука'
   if (s.floor?.kind === 'camp') return 'Иди к флагу'
   if (!s.zone && s.height<8) return 'Прыгни ещё раз в воздухе'
@@ -50,7 +75,7 @@ function cancel() {
   else if (failed.value) dialog.value?.close()
 }
 watch(overlay, shown => {
-  if (shown) nextTick(() => panel.value?.querySelector('button')?.focus({preventScroll:true}))
+  if (shown) nextTick(() => panel.value?.focus({preventScroll:true}))
 })
 onMounted(() => dialog.value?.showModal())
 </script>
@@ -70,10 +95,10 @@ onMounted(() => dialog.value?.showModal())
                 <path fill="currentColor" d="M1 1h1V0h2v1h1v1h1V1h1V0h2v1h1v1h1v3h-1v1H9v1H8v1H7v1H6v1H5V9H4V8H3V7H2V6H1V5H0V2h1z"/>
                 <path v-if="i<=run.hp" fill="#ffc7b6" d="M1 2h1V1h2v1H2v2H1z"/>
               </svg>
-              <Shield v-if="run.shield" class="shield" />
+              <Shield v-if="run.shield" class="shield" /><small v-if="run.shield>1">{{ run.shield }}</small>
             </div>
-            <div class="resources">
-              <span class="gem" aria-hidden="true"/><span>Припасы</span><strong>{{ run.gems }}</strong>
+            <div v-if="run.phase==='play' || run.phase==='camp'" class="resources">
+              <span class="gem" aria-hidden="true"/><span>Золото</span><strong>{{ run.gold }}</strong>
             </div>
           </div>
           <div class="stage" :class="{ hiddenInCamp:overlay }">
@@ -98,52 +123,75 @@ onMounted(() => dialog.value?.showModal())
             <component :is="icon" />
           </button>
         </div>
-        <div v-if="overlay" ref="panel" class="overlay">
-          <section v-if="run.phase==='camp'" class="draft">
-            <div class="eyebrow"><TentTree />{{ run.height }} м · Впереди {{ zones[run.zone+1] }}</div>
-            <h2>Выбери перк</h2>
-            <p>{{ run.paid ? 'Дополнительный перк куплен. Выбери бесплатный.' : 'Один бесплатно. Можно купить ещё один за 8 припасов.' }}</p>
+        <div v-if="overlay" ref="panel" class="overlay" tabindex="-1">
+          <section v-if="issue" class="summary">
+            <h2>Сохранение похода</h2>
+            <p role="alert">{{ issue }}</p>
+            <div class="actions">
+              <button v-if="canRetry()" class="primary" @click="retry">Повторить</button>
+              <button @click="reload">Загрузить сохранение</button>
+            </div>
+          </section>
+          <section v-else-if="run.phase==='camp'" class="summary">
+            <div class="eyebrow"><TentTree />Лагерь на высоте {{ run.height }} м</div>
+            <h2>{{ zones[run.zone+1] }}</h2>
+            <p>Передышка восстановила до двух сердец. Золото можно потратить в базовом лагере после гибели или победы.</p>
             <div class="stats">
               <span><Heart :size="17" fill="#ff5363" color="#ff5363" />{{ run.hp }} / {{ run.maxHp }}</span>
-              <span><i class="gem"/>{{ run.gems }}</span>
-              <button :disabled="run.gems<3 || run.hp===run.maxHp" @click="select('meal')">Похлёбка +2 ♥ за 3 <i class="gem"/></button>
+              <span><i class="gem"/>{{ run.gold }}</span>
             </div>
-            <div class="offers">
-              <div v-for="(id, i) of run.offer" :key="id" class="choice" :style="{ '--card': perks[id][3] }">
-                <button class="card" @click="select(id)">
-                  <component :is="perks[id][0]" :size="34" />
-                  <strong>{{ perks[id][1] }}<span v-if="run.perks[id]"> II</span></strong>
-                  <span>{{ perks[id][2] }}</span>
-                  <b><kbd>{{ i+1 }}</kbd> Взять и идти</b>
-                </button>
-                <button v-if="!run.paid && run.offer.length>1" class="buy" :disabled="run.gems<8" @click="select(id,true)">Купить за 8 <i class="gem"/></button>
-              </div>
-            </div>
-            <p v-if="status">{{ status }}</p>
-            <GameReward v-if="!run.zone || reward?.state==='failed'" :reward="reward" />
+            <GameReward :reward="reward" />
+            <div class="actions"><button class="primary" :disabled="pending" @click="climb">{{ pending?'Сохраняю…':'Продолжить подъём' }} <ArrowRight/></button></div>
           </section>
-          <section v-else class="summary">
+          <section v-else-if="paused" class="summary">
             <div class="eyebrow"><Mountain />Восхождение · {{ run.height }} м</div>
-            <h2>{{ paused ? 'Привал' : summit ? 'Вершина покорена!' : 'Поход окончен' }}</h2>
+            <h2>Привал</h2>
             <div class="route">
-              <span v-for="(zone,i) in zones" :key="zone" :class="{ reached:(i+1)*100<=run.height }" :title="zone">
+              <span v-for="(zone,i) in zones" :key="zone" :class="{reached:(i+1)*100<=run.height}" :title="zone">
                 <component :is="i<4?TentTree:Flag" :size="19"/>{{ (i+1)*100 }} м
               </span>
             </div>
-            <p v-if="paused">Прыгай на врагов, бей мечом или прорывайся рывком. Ударом можно отбить огонь магов. Победи охранника, чтобы открыть сундук. На каждом склоне спрятан эдельвейс. Он лечит и даёт щит.</p>
-            <p v-else>{{ summit ? 'Все пять склонов пройдены, страж вершины повержен.' : 'Сердца закончились. В следующий раз начнёшь у подножия с новым маршрутом и без перков.' }}</p>
-            <div class="stats"><span><Sword :size="17"/>Враги · {{ run.defeated }}</span><span>Тайники · {{ run.chests }}</span><span>Цветы · {{ run.flowers }}/5</span><span><Trophy :size="17"/>{{ best }} м</span></div>
+            <p>Прыгай на врагов, бей мечом и отбивай снаряды. Рывок спасает от шипов. Следи за вспышками на уступах и отыщи целебный эдельвейс.</p>
+            <div class="stats"><span><Sword :size="17"/>Враги · {{ run.defeated }}</span><span>Тайники · {{ run.chests }}</span><span><Trophy :size="17"/>{{ best }} м</span></div>
             <div v-if="picked.length" class="picked">
-              <span v-for="id in picked" :key="id" :style="{color:perks[id][3]}">{{ perks[id][1] }}{{ run.perks[id]>1?' II':'' }}</span>
+              <span v-for="id in picked" :key="id" :style="{color:perks[id][3]}">{{ perks[id][1] }} · {{ run.perks[id] }}</span>
             </div>
             <div class="actions">
-              <button v-if="paused" class="primary" @click="resume"><Play /> Продолжить</button>
-              <button :class="{ primary: !paused }" @click="reset"><RotateCcw /> Новый поход</button>
+              <button class="primary" @click="resume"><Play /> Продолжить</button>
+              <button :disabled="pending" @click="reset"><RotateCcw /> Новый поход</button>
             </div>
-            <p v-if="status">{{ status }}</p>
-            <p v-else-if="!reward" class="xp">Первый лагерь за день даёт 25 XP. «Первый привал» — ещё 20 XP один раз, «Снова в горы» — 30 XP за три разных дня. Войди до старта.</p>
-            <GameReward :reward="reward" />
+            <p v-if="status" role="alert">{{ status }}</p>
+            <button v-if="status" class="classic" @click="reload">Загрузить сохранение</button>
+            <p class="xp">При перезапуске золото текущего похода пропадёт. Улучшения и запас в лагере останутся.</p>
+            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. Три разных дня дают 30 XP, первая прокачка — 15 XP. Войди до старта.</p>
             <button v-if="paused" class="classic" @click="$emit('classic')">Классический режим с прицелом <ArrowRight :size="15" /></button>
+          </section>
+          <section v-else class="workshop">
+            <div class="eyebrow"><TentTree />Базовый лагерь · {{ run.height }} м</div>
+            <h2>{{ summit ? 'Вершина покорена!' : 'Поход окончен' }}</h2>
+            <p v-if="!summit">{{ run.reason }}. {{ lessons[run.reason] || 'Улучшения останутся навсегда.' }}</p>
+            <p v-else>Пять склонов пройдены. Впереди новый маршрут с твоими улучшениями.</p>
+            <div class="ledger">
+              <span>За поход <b>+{{ run.gold }}</b></span>
+              <span><i class="gem"/> В лагере <b>{{ save.bank }}</b></span>
+              <span><Trophy :size="15"/> {{ best }} м</span>
+            </div>
+            <div class="skills">
+              <button v-for="{id,cost,rank} in shop" :key="id" :style="{ '--card': perks[id][3] }" :disabled="pending || cost===null || save.bank<cost"
+                @click="select(id)" :class="{maxed:cost===null}">
+                <component :is="perks[id][0]" :size="21"/>
+                <strong>{{ perks[id][1] }}</strong>
+                <span>{{ perks[id][2] }}</span>
+                <small>{{ rank }} / {{ prices[id].length }}</small>
+                <b v-if="cost!==null"><i class="gem"/>{{ cost }}</b><b v-else>Макс.</b>
+              </button>
+            </div>
+            <p v-if="storageWarning" role="alert">Браузер блокирует сохранение. Прогресс доступен только в этой вкладке.</p>
+            <GameReward :reward="reward" />
+            <div class="actions">
+              <button class="primary" :disabled="pending" @click="reset"><RotateCcw /> {{ pending?'Сохраняю…':'Новый поход' }}</button>
+              <span>{{ 3+save.perks.heart }} ♥ · Урон {{ 1+save.perks.sword }} · Смертей {{ save.deaths }}</span>
+            </div>
           </section>
         </div>
       </div>
@@ -170,7 +218,7 @@ onMounted(() => dialog.value?.showModal())
 .field{overflow:hidden;outline:none}
 .field :deep(canvas){display:block;width:100%;height:100%;image-rendering:pixelated}
 .hud{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px;bottom:auto;padding:19px 22px 65px;background:linear-gradient(180deg,#040b20dc,transparent);pointer-events:none;text-shadow:0 1px 5px #061026}
-.hearts,.tools,.tools button,.resources,.altitude,.location,footer,footer span,.eyebrow,.stats,.stats span,.stats button,.actions,.actions button,.buy,.card b,.picked,.classic,.route,.route span{display:flex;align-items:center;justify-content:center}
+.hearts,.tools,.tools button,.resources,.altitude,.location,footer,footer span,.eyebrow,.stats,.stats span,.actions,.actions button,.picked,.classic,.route,.route span{display:flex;align-items:center;justify-content:center}
 .hearts,.resources{justify-content:flex-start;gap:4px}
 .hearts{min-height:22px}
 .hearts svg{width:clamp(15px,1.9vw,22px);color:#ff4656;filter:drop-shadow(0 2px 0 #661937) drop-shadow(0 0 2px #160824)}
@@ -178,7 +226,7 @@ onMounted(() => dialog.value?.showModal())
 .hearts .shield{color:#83f8ff;filter:none}
 .resources{margin-top:5px;font-size:13px;font-weight:580;gap:6px}
 .resources strong{font-size:16px}
-.gem{display:inline-block;width:14px;height:16px;flex-shrink:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);background:linear-gradient(130deg,#fff 27%,#67faff 28% 50%,#05bbf6 51% 65%,#296ded 66%)}
+.gem{display:inline-block;width:14px;height:16px;flex-shrink:0;border-radius:50%;border:2px solid #ffc03c;background:linear-gradient(130deg,#fff3ad 27%,#ffdb59 28% 50%,#ffa42f 51% 65%,#cc6a26 66%);box-shadow:0 1px 0 #af571b}
 .tools{pointer-events:auto;justify-self:end;gap:4px}
 .tools button,.pad button{width:40px;height:40px;color:white;background:#09142d96;border:1px solid #ffffff36;border-radius:11px}
 .tools svg{width:19px}
@@ -199,19 +247,41 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
 .overlay{top:73px;padding:12px 16px 26px;background:linear-gradient(0deg,#07091baf 75%,transparent);display:flex;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 .overlay section{width:min(100%,760px);margin:auto;text-align:center;border-radius:20px;background:#0d1426f7;box-shadow:0 16px 70px #08051db0;border:1px solid #ffffff2b;padding:clamp(16px,3vw,30px)}
 .overlay .summary{max-width:510px}
+.overlay{outline:none}
+.overlay .workshop{width:min(100%,850px);padding:20px}
+.workshop .actions{margin-bottom:0;font-size:13px;color:#c3cee2}
+.workshop h2{margin:5px 0;font-size:26px}
+.ledger,.ledger span,.skills b{display:flex;align-items:center;justify-content:center;gap:6px}
+.ledger{font-size:14px;gap:22px;margin:12px auto;font-weight:650}
+.ledger b,.skills b{color:#ffdc76}
+.skills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.skills button{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:4px 8px;padding:12px;text-align:left;background:linear-gradient(140deg,color-mix(in srgb,var(--card) 10%,#101930),#111c31);border:1px solid color-mix(in srgb,var(--card) 45%,transparent);border-radius:11px;line-height:1.28}
+.skills button:disabled{opacity:.72;border-color:#ffffff12;background:#ffffff06}
+.skills button.maxed{opacity:1}.skills .maxed b{color:#baff78}
+.skills button:enabled:hover{border-color:var(--card);box-shadow:inset 0 0 0 1px var(--card)}
+.skills strong,.skills svg{color:var(--card)}
+.skills strong{font-size:14px}
+.skills span{font-size:12px;color:#d4def2;grid-area:2/1/3/3}
+.skills small{font-size:11px;color:#d3d9ea;text-align:right;grid-area:1/3}
+.skills b{font-size:13px;grid-area:2/3;justify-content:flex-end}
+.skills .gem{width:11px;height:12px}
+.summary .xp{margin-top:8px}
+@media(max-width:850px){.skills{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){
+  .skills{grid-template-columns:1fr;gap:5px}
+  .skills button{padding:7px 10px;gap:2px 6px}
+  .skills span{grid-area:2/2}
+  .overlay .workshop{padding:10px 8px}
+  .ledger{font-size:12px;gap:10px;flex-wrap:wrap}
+  .workshop .actions{position:sticky;bottom:-6px;background:#0d1426;box-shadow:0 -6px 12px #0d1426;border-radius:10px;padding-block:6px;gap:5px}
+  .workshop .actions span{font-size:11px}
+}
 .eyebrow{font-weight:680;gap:8px;font-size:14px;color:#c0ff83}
 .overlay h2{font-size:clamp(25px,3vw,36px);line-height:1.15;letter-spacing:-.04em;font-weight:790;margin:10px 0}
 .overlay p{font-size:14px;color:#c3cee2;line-height:1.48}
 .stats,.actions,.picked{gap:10px 20px;flex-wrap:wrap;font-size:14px;font-weight:650;margin:15px 0}
-.stats span,.stats button,.buy,.actions button,.card b,.classic{gap:6px}
-.stats button,.actions button,.picked span,.classic{padding:9px 12px;border-radius:10px;background:#ffffff0c}
-.offers{display:flex;gap:12px;justify-content:center}
-.choice{background:linear-gradient(155deg,color-mix(in srgb,var(--card) 10%,#121a31),#0f182d);border-radius:14px;border:1px solid color-mix(in srgb,var(--card) 36%,transparent);flex:1;max-width:260px;display:flex;flex-direction:column}
-.card{flex:1;display:flex;flex-direction:column;align-items:center;border-radius:13px;gap:9px;padding:20px 11px;font-size:14px;line-height:1.35;color:#ced5ea}
-.card svg,.card strong,.card b{color:var(--card)}
-.card strong{font-size:17px}
-.card b{margin-top:auto;padding-top:6px;font-size:13px}
-.buy{padding:12px 4px;font-size:12px;border-top:1px solid #ffffff24;border-radius:0 0 13px 13px}
+.stats span,.actions button,.classic{gap:6px}
+.actions button,.picked span,.classic{padding:9px 12px;border-radius:10px;background:#ffffff0c}
 .picked span{font-size:12px;padding:4px 8px}
 .actions{gap:9px}
 .actions button{padding:13px 17px}
@@ -240,7 +310,8 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
 }
 @media(max-width:680px){
   .hud{grid-template-columns:1fr auto}
-  .hearts{gap:3px}
+  .hearts{gap:3px;flex-wrap:wrap}
+  .hearts svg{width:clamp(12px,3.8vw,15px)}
   .resources{margin-top:1px;font-size:11px}
   .hiddenInCamp{visibility:hidden}
   .stage{margin-top:4px;grid-column:1/-1;grid-row:2}
@@ -249,15 +320,6 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
   .overlay section{padding:15px 10px}
   .eyebrow,.stats,.actions,.overlay p{font-size:13px}
   .stats,.actions{gap:8px;margin:9px 0}
-  .offers{flex-direction:column;gap:7px}
-  .choice{max-width:none;flex:auto}
-  .card{padding:11px;text-align:left;gap:3px 12px;display:grid;grid-template-columns:32px 1fr auto;font-size:12px}
-  .card svg{grid-row:1/3}
-  .card strong{font-size:15px}
-  .card span{grid-row:2;grid-column:2/-1}
-  .card b{font-size:11px;grid-row:1;grid-column:3;margin:0;padding:0}
-  .card kbd{display:none}
-  .buy{padding:9px}
   .tip{max-width:94vw}
 }
 @media(max-height:500px){
@@ -269,6 +331,5 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
   .overlay section{padding:12px}
   .overlay h2{font-size:21px;margin:2px}
   .stats,.actions,.route{margin:7px 0}
-  .card{padding:9px;gap:4px}.card svg{height:22px}
 }
 </style>

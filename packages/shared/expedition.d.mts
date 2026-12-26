@@ -1,22 +1,54 @@
-export type Perk = 'feather' | 'sword' | 'heart' | 'boots' | 'sun' | 'dash' | 'blood' | 'wings'
+export type Perk = 'feather' | 'sword' | 'heart' | 'boots' | 'sun' | 'dash' | 'blood' | 'reach' | 'purse'
+export type Enemy = 'guard' | 'mage' | 'boar' | 'slime' | 'turret' | 'bat' | 'boss'
+export type Save = {
+  seed: number
+  perks: Record<Perk, number>
+  bank: number
+  deaths: number
+  best: number
+  wins: number
+  phase: 'play' | 'dead' | 'summit'
+  zone: number
+  hp: number
+  gold: number
+  defeated: number
+  chests: number
+  flowers: number
+  height: number
+  reason: string
+}
 export type Rock = {
   id: number
   x: number
   y: number
   w: number
   timer: number
-  kind: 'start' | 'camp' | 'rock' | 'ridge' | 'fork' | 'high' | 'low' | 'crack' | 'arena' | 'nook'
+  home: number
+  mark: number
+  room: number
+  kind:
+    | 'start'
+    | 'camp'
+    | 'rock'
+    | 'ridge'
+    | 'fork'
+    | 'high'
+    | 'low'
+    | 'crack'
+    | 'arena'
+    | 'nook'
+    | 'ice'
+    | 'lift'
 }
-export type Run = {
-  seed: number
-  zone: number
+export type Run = Omit<Save, 'phase'> & {
+  phase: Save['phase'] | 'camp'
   tick: number
-  phase: 'play' | 'camp' | 'dead' | 'summit'
   rocks: Rock[]
+  path: Rock[]
+  rooms: string[]
   camp: Rock
   floor: Rock | null
   safe: Rock
-  height: number
   x: number
   y: number
   vx: number
@@ -30,18 +62,13 @@ export type Run = {
   slash: number
   shield: number
   hurt: number
-  hp: number
   maxHp: number
-  defeated: number
-  chests: number
-  flowers: number
-  gems: number
-  perks: Record<Perk, number>
-  offer: Perk[]
-  paid: boolean
+  event: string
+  eventX: number
+  eventY: number
   mobs: {
     p: Rock
-    kind: 'guard' | 'mage' | 'boss'
+    kind: Enemy
     x: number
     y: number
     direction: number
@@ -49,17 +76,31 @@ export type Run = {
     max: number
     stun: number
     cooldown: number
+    action: number
+    age: number
+    aim: number
   }[]
   shots: { x: number; y: number; vx: number; vy: number; life: number }[]
+  traps: {
+    p: Rock
+    kind: 'spikes' | 'teeth' | 'vent'
+    x: number
+    offset: number
+    height: number
+    warning: boolean
+  }[]
   loot: { p: Rock; kind: 'chest' | 'gem' | 'flower'; x: number; y: number; taken: boolean }[]
-  event: string
-  eventX: number
-  eventY: number
 }
 export const zones: string[]
+export const keepers: string[]
 export const maxTicks: number
+export const prices: Record<Perk, number[]>
 export const controls: Record<'left' | 'right' | 'jump' | 'dash' | 'attack' | 'drop', number>
-export function expedition(seed: number): Run
-export function choose(run: Run, key: Perk | 'meal', extra?: boolean): void
+export function baseCamp(seed: number): Save
+export function price(save: Save, key: Perk): number | null
+export function upgrade(save: Save, key: Perk): Save | null
+export function restart(save: Save, seed: number): Save
+export function expedition(save: Save): Run
+export function settle(save: Save, s: Run): Save | null
+export function replay(save: Save, frames: number[]): Save | null
 export function advance(run: Run, mask: number): void
-export function cleared(seed: number, frames: number[]): boolean
