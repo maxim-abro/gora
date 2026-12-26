@@ -1,7 +1,29 @@
-export type Perk = 'feather' | 'sword' | 'heart' | 'boots' | 'sun' | 'dash' | 'blood' | 'reach' | 'purse'
+export type Technique =
+  | 'combo'
+  | 'sweep'
+  | 'execute'
+  | 'fury'
+  | 'revenge'
+  | 'leech'
+  | 'magnet'
+  | 'gild'
+  | 'mint'
+  | 'pick'
+  | 'cache'
+  | 'bomb'
+  | 'ram'
+  | 'spark'
+  | 'vault'
+  | 'stomp'
+  | 'spring'
+  | 'quake'
+export type Perk =
+  Technique | 'feather' | 'sword' | 'heart' | 'boots' | 'sun' | 'dash' | 'blood' | 'reach' | 'purse'
 export type Enemy = 'guard' | 'mage' | 'boar' | 'slime' | 'turret' | 'bat' | 'boss'
 export type Save = {
   seed: number
+  loadout: Technique[]
+  fullBuild: boolean
   perks: Record<Perk, number>
   bank: number
   deaths: number
@@ -43,6 +65,13 @@ export type Rock = {
 export type Run = Omit<Save, 'phase'> & {
   phase: Save['phase'] | 'camp'
   tick: number
+  active: Partial<Record<Technique, true>>
+  hits: number
+  gems: number
+  gilded: boolean
+  savedByLeech: boolean
+  lightning: number
+  blast: { x: number; y: number; tick: number; kind: 'bomb' | 'quake' } | null
   rocks: Rock[]
   path: Rock[]
   rooms: string[]
@@ -94,6 +123,11 @@ export type Run = Omit<Save, 'phase'> & {
 export const zones: string[]
 export const keepers: string[]
 export const maxTicks: number
+export const slots: number
+export const blastRadius: number
+export function isTechnique(key: string): key is Technique
+export function restore(save: Save): Save
+export function equip(save: Save, loadout: Technique[]): Save | null
 export const prices: Record<Perk, number[]>
 export const controls: Record<'left' | 'right' | 'jump' | 'dash' | 'attack' | 'drop', number>
 export const parents: Readonly<Record<Perk, Perk | null>>

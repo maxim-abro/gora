@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsRight, Flag, Heart, Maximize, Minimize,
   Mountain, Pause, Play, RotateCcw, Shield, Sword, TentTree, Trophy, Volume2, VolumeX, Trees, X } from '@lucide/vue'
-import { controls, zones, keepers, type Perk } from '@gora/shared/expedition.mjs'
+import { controls, zones, keepers, isTechnique, type Perk } from '@gora/shared/expedition.mjs'
 import { talents } from './talents'
 import TalentTree from './TalentTree.vue'
 import { useSession } from '~/account'
@@ -14,7 +14,7 @@ const dialog = ref<HTMLDialogElement>()
 const panel = ref<HTMLElement>()
 const wide = ref(false)
 const { field, ready, failed, started, paused, best, notice, status, run, reward,
-  up, key, press, pause, resume, reset, select, checkpoint, pending, issue, storageWarning, climb,
+  up, key, press, pause, resume, reset, select, changeBuild, checkpoint, pending, issue, storageWarning, climb,
   retry, reload, canRetry } = useExpedition(muted)
 const save = computed(()=>checkpoint.value.state)
 const preview = ref(false)
@@ -38,7 +38,7 @@ const pad: [string,number,typeof ArrowUp][] = [
   ['Рывок',controls.dash,ChevronsRight],['Удар',controls.attack,Sword],['Прыжок',controls.jump,ArrowUp],
 ]
 const overlay = computed(() => !!issue.value || paused.value || run.value.phase !== 'play')
-const picked = computed(() => (Object.keys(talents) as Perk[]).filter(k=>run.value.perks[k]))
+const picked = computed(() => (Object.keys(talents) as Perk[]).filter(k=>run.value.perks[k] && !isTechnique(k)))
 const summit = computed(() => run.value.phase === 'summit')
 const lessons: Record<string, string> = {
   'Срыв в пропасть': 'Оставь второй прыжок на момент, когда начнёшь падать.',
@@ -68,7 +68,7 @@ const tip = computed(()=>{
   if (s.floor?.kind === 'fork') return 'Сверху — узкие уступы, снизу — сундук'
   if (s.floor?.kind === 'crack') return 'Уступ осыпается!'
   if (s.floor?.kind === 'arena') return s.mobs.at(-1)?.hp ? keepers[s.zone]+' · Уклоняйся рывком' : 'Путь к флагу открыт'
-  if (s.loot.some(v=>!v.taken && v.kind==='chest' && v.p===s.floor)) return 'Победи охранника сундука'
+  if (!s.active.pick && s.loot.some(v=>!v.taken && v.kind==='chest' && v.p===s.floor)) return 'Победи охранника сундука'
   if (s.floor?.kind === 'camp') return 'Иди к флагу'
   if (!s.zone && s.height<8) return 'Прыгни ещё раз в воздухе'
   return ''
@@ -158,6 +158,9 @@ onMounted(() => dialog.value?.showModal())
             </div>
             <p>Прыгай на врагов, бей мечом и отбивай снаряды. Рывок спасает от шипов. Следи за вспышками на уступах и отыщи целебный эдельвейс.</p>
             <div class="stats"><span><Sword :size="17"/>Враги · {{ run.defeated }}</span><span>Тайники · {{ run.chests }}</span><span><Trophy :size="17"/>{{ best }} м</span></div>
+            <div v-if="run.loadout.length" class="picked loadout">
+              <span v-for="id in run.loadout" :key="id" :style="{color:talents[id].color}"><component :is="talents[id].icon" :size="16" />{{ talents[id].name }}</span>
+            </div>
             <div v-if="picked.length" class="picked">
               <span v-for="id in picked" :key="id" :style="{color:talents[id].color}">{{ talents[id].name }} · {{ run.perks[id] }}</span>
             </div>
@@ -169,7 +172,7 @@ onMounted(() => dialog.value?.showModal())
             <p v-if="status" role="alert">{{ status }}</p>
             <button v-if="status" class="classic" @click="reload">Загрузить сохранение</button>
             <p class="xp">При перезапуске золото текущего похода пропадёт. Улучшения и запас в лагере останутся.</p>
-            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. За три разных дня получишь 30 XP. Первая покупка даёт 15 XP, первый талант в конце ветки — 25 XP. Войди до старта.</p>
+            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. За три разных дня получишь 30 XP. Первая покупка даёт 15 XP, «До конца ветки» — 25 XP. Впервые займи все три места в наборе и получи «Три козыря» и 30 XP. Войди до старта.</p>
             <button v-if="paused" class="classic" @click="$emit('classic')">Классический режим с прицелом <ArrowRight :size="15" /></button>
           </section>
           <section v-else class="workshop" aria-labelledby="talents-title">
@@ -184,10 +187,10 @@ onMounted(() => dialog.value?.showModal())
                 <small v-if="!preview && !pending">+{{ run.gold }} за поход</small>
               </div>
             </div>
-            <p class="lesson" v-if="preview">Изучай таланты после гибели или победы. Всё купленное останется в следующих походах.</p>
+            <p class="lesson" v-if="preview">Выбери ветку. После гибели или победы можно изучать таланты и бесплатно менять приёмы.</p>
             <p class="lesson" v-else-if="!summit">{{ run.reason }}. {{ lessons[run.reason] || 'Улучшения останутся навсегда.' }}</p>
             <p class="lesson" v-else>Пять склонов пройдены. Впереди новый маршрут с твоими улучшениями.</p>
-            <TalentTree :save="save" :pending="pending" :preview="preview" @buy="select" />
+            <TalentTree :save="save" :pending="pending" :preview="preview" @buy="select" @equip="changeBuild" />
             <p v-if="storageWarning" role="alert">Браузер блокирует сохранение. Прогресс доступен только в этой вкладке.</p>
             <GameReward :reward="reward" />
             <div class="actions">
@@ -282,6 +285,8 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
 .stats span,.actions button,.classic{gap:6px}
 .actions button,.picked span,.classic{padding:9px 12px;border-radius:10px;background:#ffffff0c}
 .picked span{font-size:12px;padding:4px 8px}
+.picked.loadout{gap:6px;margin-bottom:0}
+.loadout span{display:inline-flex;align-items:center;gap:5px;border:1px solid currentColor}
 .actions{gap:9px}
 .actions button{padding:13px 17px}
 .actions svg{width:17px;height:17px}
@@ -330,5 +335,15 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
   .overlay section{padding:12px}
   .overlay h2{font-size:21px;margin:2px}
   .stats,.actions,.route{margin:7px 0}
+}
+@media(max-height:500px) and (min-width:721px){
+  .workshop .lesson,.workshop .tree-head .eyebrow,.ledger small{display:none}
+  .workshop .tree-head h2{font-size:16px;margin:0}
+  .tree-head{margin:0 6px 5px}
+  .tree-head .ledger{display:flex;gap:8px;align-items:center}
+  .ledger strong{font-size:15px}
+  .overlay .workshop{padding:5px}
+  .overlay .workshop .actions{margin-top:4px}
+  .overlay .workshop .primary{padding:7px 10px;font-size:12px;}
 }
 </style>

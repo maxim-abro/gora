@@ -4,6 +4,7 @@ import { createHash, randomInt } from 'node:crypto';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
   IsIn,
   IsInt,
@@ -15,6 +16,10 @@ import {
 import type { ExpeditionCompletion, TrailCheckpoint } from '@gora/shared';
 import {
   baseCamp,
+  equip,
+  restore,
+  slots,
+  type Technique,
   prices,
   replay,
   restart,
@@ -26,9 +31,15 @@ import { dayNumber } from '@gora/shared/ascent.mjs';
 import { lockProgress } from './notifications';
 
 export class ExpeditionDto implements ExpeditionCompletion {
-  @IsIn(['open', 'finish', 'buy', 'start']) action!: ExpeditionCompletion['action'];
+  @IsIn(['open', 'finish', 'buy', 'start', 'equip']) action!: ExpeditionCompletion['action'];
   @IsOptional() @IsUUID() revision?: string;
   @IsOptional() @IsIn(Object.keys(prices)) perk?: Perk;
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(slots)
+  @IsIn(Object.keys(prices), { each: true })
+  loadout?: Technique[];
   @IsOptional()
   @IsArray()
   @ArrayMinSize(2)
@@ -46,10 +57,11 @@ export async function checkpoint(
   user: string,
   dto: ExpeditionDto,
 ): Promise<TrailCheckpoint> {
-  const { action, revision, perk, frames } = dto;
+  const { action, revision, perk, frames, loadout } = dto;
   if (
     (action === 'open') !== (revision === undefined) ||
     (action === 'buy') !== !!perk ||
+    (action === 'equip') !== (loadout !== undefined) ||
     (action === 'finish') !== !!frames
   )
     throw new BadRequestException('INVALID_ACTION');
@@ -67,16 +79,18 @@ export async function checkpoint(
     [user],
   );
   if (!row) throw new ConflictException('STALE_CAMP');
+  row.state = restore(row.state);
   // Retry a lost response without collecting the same run twice. A different
   // command on a stale tab must reload the canonical checkpoint instead.
   const key = createHash('sha256')
-    .update(JSON.stringify([action, revision, perk, frames]))
+    .update(JSON.stringify([action, revision, action === 'equip' ? loadout : perk, frames]))
     .digest('hex');
   if (action === 'open' || key === row.last_action)
     return { revision: row.revision, state: row.state };
   if (revision !== row.revision) throw new ConflictException('STALE_CAMP');
   let next: Save | null;
   if (action === 'buy') next = upgrade(row.state, perk!);
+  else if (action === 'equip') next = equip(row.state, loadout!);
   else if (action === 'start') {
     const n = seed();
     next = restart(row.state, n === row.state.seed ? (n + 1) >>> 0 : n);

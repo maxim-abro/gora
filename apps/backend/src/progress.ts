@@ -19,6 +19,7 @@ export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xp
 export type Stats = {
   trained?: boolean;
   trailMaster?: boolean;
+  trailBuild?: boolean;
   ascents?: number;
   eruptions?: number;
   climbs?: number;
@@ -448,6 +449,15 @@ export function progress(s: Stats) {
       Number(!!s.trailMaster),
       1,
       25,
+    ),
+    badge(
+      'trail-build',
+      'Три козыря',
+      'Собери первый набор из трёх активных приёмов в «Восхождении».',
+      'ascent',
+      Number(!!s.trailBuild),
+      1,
+      30,
     ),
     badge(
       'trail-days',

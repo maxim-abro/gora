@@ -4,6 +4,9 @@ import {
   baseCamp,
   controls,
   expedition,
+  equip,
+  restore,
+  type Technique,
   maxTicks,
   restart,
   settle,
@@ -124,7 +127,11 @@ export function useExpedition(muted: Ref<boolean>) {
     focus()
   }
   // Local expeditions are independent of authenticated saves, even on the same device.
-  function guest(action: ExpeditionCompletion['action'], perk?: Perk): TrailCheckpoint {
+  function guest(
+    action: ExpeditionCompletion['action'],
+    perk?: Perk,
+    loadout?: Technique[],
+  ): TrailCheckpoint {
     const current = checkpoint.value.state
     let next: Save | null = current
     switch (action) {
@@ -140,9 +147,10 @@ export function useExpedition(muted: Ref<boolean>) {
               saved.zone < 5 &&
               ['play', 'dead', 'summit'].includes(saved.phase) &&
               Number.isInteger(saved.bank) &&
-              Object.keys(current.perks).every(k => Number.isSafeInteger(saved.perks?.[k as Perk]))
+              saved.perks &&
+              typeof saved.perks === 'object'
             )
-              next = saved
+              next = restore(saved)
           }
         } catch {
           storageWarning.value = true
@@ -155,6 +163,9 @@ export function useExpedition(muted: Ref<boolean>) {
       }
       case 'buy':
         next = upgrade(current, perk!)
+        break
+      case 'equip':
+        next = equip(current, loadout!)
         break
       case 'finish':
         next = settle(current, run.value)
@@ -183,7 +194,7 @@ export function useExpedition(muted: Ref<boolean>) {
     resume()
     scene?.draw(run.value, 0)
   }
-  async function send(action: ExpeditionCompletion['action'], perk?: Perk) {
+  async function send(action: ExpeditionCompletion['action'], perk?: Perk, loadout?: Technique[]) {
     if (pending.value || disposed) return
     pending.value = true
     issue.value = ''
@@ -198,25 +209,27 @@ export function useExpedition(muted: Ref<boolean>) {
           ...(action !== 'open' && { revision: checkpoint.value.revision }),
           ...(action === 'finish' && { frames: frames.slice() }),
           ...(perk && { perk }),
+          ...(loadout && { loadout }),
         })
         if (disposed) return
         if (!result?.trail) throw new Error('Save unavailable')
-        next = result.trail
+        next = { ...result.trail, state: restore(result.trail.state) }
         if (
           result.xp ||
           result.badges.length ||
           (action === 'finish' && run.value.phase === 'camp' && run.value.zone === 0)
         )
           reward.value = result
-      } else next = guest(action, perk)
+      } else next = guest(action, perk, loadout)
       checkpoint.value = next
       best.value = Math.max(best.value, next.state.best)
       if (action === 'open' || action === 'start') embark()
       else if (action === 'buy') sound(320, 840)
+      else if (action === 'equip') sound(440, 620)
     } catch {
       issue.value =
         'Не удалось синхронизировать лагерь. Проверь связь. Если играл в другой вкладке, загрузи её сохранение.'
-      retryCommand = () => void send(action, perk)
+      retryCommand = () => void send(action, perk, loadout)
     } finally {
       pending.value = false
     }
@@ -226,6 +239,9 @@ export function useExpedition(muted: Ref<boolean>) {
   }
   function select(key: Perk) {
     if (!pending.value && !issue.value) void send('buy', key)
+  }
+  function changeBuild(loadout: Technique[]) {
+    if (!pending.value && !issue.value) void send('equip', undefined, loadout)
   }
   function climb() {
     if (pending.value || issue.value || run.value.phase !== 'camp') return
@@ -451,5 +467,6 @@ export function useExpedition(muted: Ref<boolean>) {
     resume,
     reset,
     select,
+    changeBuild,
   }
 }

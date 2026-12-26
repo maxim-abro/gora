@@ -4,6 +4,9 @@ import {
   advance,
   baseCamp,
   expedition,
+  equip,
+  restore,
+  isTechnique,
   settle,
   prices,
   parents,
@@ -214,4 +217,175 @@ test('old saves keep disconnected talents, including their upgrades and children
   const next = restart(save, 37)
   assert.equal(next.perks.reach, 1)
   assert.equal(upgrade(next, 'blood'), null)
+})
+
+test('all 816 mixed builds are legal, swappable and keep purchased ranks in camp', () => {
+  const camp = { ...baseCamp(6), phase: 'dead', bank: 4000 }
+  const moves = Object.keys(prices).filter(isTechnique)
+  const legacy = { ...camp, perks: { heart: 2, reach: 1 } }
+  delete legacy.loadout
+  delete legacy.fullBuild
+  const old = restore(legacy)
+  assert.equal(old.perks.heart, 2)
+  assert.equal(old.perks.reach, 1)
+  assert.equal(old.perks.magnet, 0)
+  assert.deepEqual(old.loadout, [])
+  assert.equal(equip(old, ['gild']), null)
+  for (const k of moves) camp.perks[k] = 1
+  let count = 0
+  for (let i = 0; i < moves.length; i++) {
+    for (let j = i + 1; j < moves.length; j++) {
+      for (let k = j + 1; k < moves.length; k++) {
+        const ids = [moves[i], moves[j], moves[k]]
+        const next = equip(camp, ids)
+        assert.equal(next.bank, camp.bank)
+        assert.equal(next.fullBuild, true)
+        const start = restart(next, 7)
+        assert.deepEqual(Object.keys(expedition(start).active), ids)
+        assert.equal(equip(start, []), null)
+        assert.deepEqual(equip(next, []).perks, camp.perks)
+        assert.equal(equip(next, []).fullBuild, true)
+        count++
+      }
+    }
+  }
+  assert.equal(count, 816)
+  assert.deepEqual(camp.loadout, [])
+  for (const ids of [['heart'], ['gild', 'gild'], moves.slice(0, 4), ['unknown']])
+    assert.equal(equip(camp, ids), null)
+})
+
+// Keep physics and collision tests deterministic by placing fixtures on the safe starting ledge.
+function arena(...ids) {
+  const camp = { ...baseCamp(0), phase: 'dead' }
+  for (const key of Object.keys(prices)) if (isTechnique(key)) camp.perks[key] = 1
+  const run = expedition(restart(equip(camp, ids), 1))
+  run.mobs = []
+  run.traps = []
+  run.loot = []
+  return run
+}
+
+function dummy(s, dx, hp = 8) {
+  const m = {
+    p: s.floor || s.safe,
+    x: s.x + dx,
+    y: s.safe.y,
+    hp,
+    max: hp,
+    kind: 'turret',
+    stun: 0,
+    cooldown: 90,
+    action: 0,
+    direction: 1,
+    age: 0,
+  }
+  s.mobs.push(m)
+  return m
+}
+
+test('sweep, every third hit and execution combine, inactive purchases do nothing', () => {
+  for (const s of [arena(), arena('sweep', 'combo', 'execute')]) {
+    const target = dummy(s, -40, 6)
+    target.max = 18
+    s.hits = 2
+    advance(s, 16)
+    assert.equal(target.hp, s.active.sweep ? 1 : 6)
+  }
+  const s = arena('fury', 'revenge', 'leech')
+  s.hp = 1
+  s.hurt = 55
+  const target = dummy(s, 35, 4)
+  advance(s, 16)
+  assert.equal(target.hp, 0)
+  assert.equal(s.hp, 2)
+  s.hp = 1
+  s.hurt = 33
+  const next = dummy(s, 40, 4)
+  advance(s, 0)
+  assert.equal(next.hp, 2)
+  next.stun = 0
+  advance(s, 0)
+  assert.equal(next.hp, 0)
+  assert.equal(s.hp, 1)
+})
+
+test('magnet and dash stack on the next sword hit only, mint counts pickups, not amounts', () => {
+  const s = arena('magnet', 'gild', 'spark')
+  const coins = (s, n) =>
+    Array.from({ length: n }, () => ({
+      p: { x: s.x + 98, id: 1 },
+      kind: 'gem',
+      y: s.y - 20,
+      taken: false,
+    }))
+  s.loot = coins(s, 2)
+  advance(s, 0)
+  assert.equal(s.gold, 12)
+  const first = dummy(s, 48),
+    second = dummy(s, 52)
+  advance(s, 16 | 8)
+  assert.equal(first.hp, 3)
+  assert.equal(second.hp, 7)
+  const shield = arena('magnet', 'mint')
+  shield.loot = coins(shield, 4)
+  advance(shield, 0)
+  assert.equal(shield.shield, 0)
+  shield.loot = coins(shield, 1)
+  advance(shield, 0)
+  assert.equal(shield.shield, 1)
+  shield.loot = coins(shield, 8)
+  advance(shield, 0)
+  assert.equal(shield.shield, 1)
+})
+
+test('lockpick, chest explosion and provisions affect the guard and player once', () => {
+  for (const s of [arena(), arena('pick', 'bomb', 'cache')]) {
+    s.hp = 1
+    const guard = dummy(s, 40, 4)
+    const far = dummy(s, 200, 4)
+    s.loot = [{ p: s.floor, y: s.y, kind: 'chest', taken: false }]
+    advance(s, 0)
+    advance(s, 0)
+    assert.equal(s.hp, s.active.cache ? 3 : 1)
+    assert.equal(guard.hp, s.active.bomb ? 0 : 4)
+    assert.equal(far.hp, 4)
+    assert.equal(s.gold, s.active.pick ? 15 : 0)
+    assert.equal(s.defeated, s.active.pick ? 1 : 0)
+  }
+})
+
+test('airborne ram refunds a jump, stomp bounces higher and quake only hits neighbours', () => {
+  const ram = arena('ram', 'vault')
+  const enemy = dummy(ram, 14)
+  Object.assign(ram, { floor: null, jumps: 2, y: ram.y - 15 })
+  advance(ram, 8)
+  assert.equal(enemy.hp, 5)
+  assert.equal(ram.jumps, 1)
+  const s = arena('stomp', 'spring', 'quake')
+  const target = dummy(s, 1)
+  const neighbour = dummy(s, 130)
+  Object.assign(s, { floor: null, vy: 2, y: s.y - 29 })
+  advance(s, 0)
+  assert.equal(target.hp, 5)
+  assert.equal(neighbour.hp, 6)
+  assert.equal(s.vy, -13)
+})
+
+test('server replay preserves a custom build across all five slopes, charges reset between slopes', () => {
+  let camp = { ...baseCamp(0), phase: 'dead' }
+  for (const [k, v] of Object.entries(prices)) camp.perks[k] = v.length
+  const ids = ['combo', 'magnet', 'mint']
+  let save = restart(equip(camp, ids), 0)
+  for (let i = 0; i < 5; i++) {
+    const s = expedition(save)
+    assert.equal(s.hits + s.gems, 0)
+    const frames = play(s)
+    assert.ok(s.hits && s.gems)
+    const next = replay(save, frames)
+    assert.deepEqual(next, settle(save, s))
+    assert.deepEqual(next.loadout, ids)
+    save = next
+  }
+  assert.equal(save.phase, 'summit')
 })

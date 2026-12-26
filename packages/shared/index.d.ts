@@ -167,7 +167,8 @@ export type Inventory = {
 
 export type TrailCheckpoint = { revision: string; state: import('./expedition.mjs').Save }
 export type ExpeditionCompletion = {
-  action: 'open' | 'start' | 'buy' | 'finish'
+  action: 'open' | 'start' | 'buy' | 'finish' | 'equip'
+  loadout?: import('./expedition.mjs').Technique[]
   revision?: string
   perk?: import('./expedition.mjs').Perk
   frames?: number[]

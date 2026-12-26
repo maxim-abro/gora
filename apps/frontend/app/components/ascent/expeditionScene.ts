@@ -1,5 +1,5 @@
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js'
-import type { Run } from '@gora/shared/expedition.mjs'
+import { blastRadius, type Run } from '@gora/shared/expedition.mjs'
 import { explorer, guardian, marker, tent, travelPoses } from './art'
 import { trailMotion, trailCamera } from './trailMotion'
 import { beasts, crag, equipment } from './trailArt'
@@ -232,7 +232,7 @@ export async function expeditionScene(host: HTMLElement) {
       } else if (v.kind === 'flower') {
         ink.circle(v.x, v.y - 20, 32 + Math.sin(clock * 4) * 3).fill({ color: 0xffe778, alpha: 0.25 })
       } else {
-        const locked = s.mobs.some(m => m.p === v.p && m.hp)
+        const locked = !s.active.pick && s.mobs.some(m => m.p === v.p && m.hp)
         obj.alpha = locked ? 0.65 : 1
         if (!locked) ink.circle(v.x, v.y - 14, 27).fill({ color: 0xffd645, alpha: 0.15 })
       }
@@ -296,7 +296,41 @@ export async function expeditionScene(host: HTMLElement) {
       ink.circle(bx, by, 6).fill(0xff4526).circle(bx, by, 3).fill(0xffff93)
     }
 
-    const { facing } = s
+    const { facing, active, blast } = s
+    if (blast && s.tick - blast.tick < 16) {
+      const t = (s.tick - blast.tick + frame.t) / 16
+      const color = blast.kind === 'bomb' ? 0xffb94a : 0x74f4ff
+      const radius = blastRadius * (reduced ? 1 : Math.sqrt(t))
+      fx.circle(blast.x, blast.y, radius).stroke({ width: 4, color, alpha: 1 - t })
+      if (!reduced) ink.circle(blast.x, blast.y, radius).fill({ color, alpha: 0.22 * (1 - t) })
+    }
+    if (active.combo) meter(3, s.hits % 3, 0xff8777, y - 53)
+    if (active.mint && s.gems < 5) meter(5, s.gems, 0xffdd52, y - (active.combo ? 61 : 53))
+    function meter(size: number, pips: number, color: number, top: number) {
+      for (let i = 0; i < size; i++) {
+        fx.circle(x + (i - (size - 1) / 2) * 7, top, 2.6)
+          .fill(i < pips ? color : 0x324161)
+          .stroke({ color: 0xffffff, width: 0.7 })
+      }
+    }
+    if (s.gilded)
+      fx.circle(x + facing * 18, y - 28, 5)
+        .fill(0xffcd39)
+        .circle(x + facing * 18, y - 28, 2)
+        .fill(0xffffff)
+    if (s.lightning)
+      fx.moveTo(x - 15, y - 33)
+        .lineTo(x - 21, y - 20)
+        .lineTo(x - 13, y - 22)
+        .lineTo(x - 20, y - 9)
+        .stroke({ color: 0x9fffff, width: 3 })
+    if (active.revenge && s.hurt > 33)
+      fx.arc(x, y - 20, 33, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * (s.hurt - 33)) / 30).stroke({
+        color: 0xff9f74,
+        width: 3,
+      })
+    if (active.fury && s.hp <= 2) ink.circle(x, y - 20, 25).fill({ color: 0xff4a2d, alpha: 0.35 })
+
     const stride = s.floor && Math.abs(s.vx) > 1
     const step = frame.step / 7
     if (s.dash) hero.texture = gear.air
@@ -323,7 +357,14 @@ export async function expeditionScene(host: HTMLElement) {
       const blade = (r: number) => [x + Math.cos(a) * r, y - 17 + Math.sin(a) * r]
       const [x0, y0] = blade(10),
         [x1, y1] = blade(range + 3)
-      fx.arc(x, y - 17, range, angle(-1.35), a, facing < 0).stroke({ width: 9, color: 0x70efff, alpha: 0.62 })
+      const color = s.gilded ? 0xffcd39 : active.fury && s.hp <= 2 ? 0xff7058 : 0x70efff
+      fx.arc(x, y - 17, range, angle(-1.35), a, facing < 0).stroke({ width: 9, color, alpha: 0.62 })
+      if (active.sweep)
+        fx.arc(x, y - 17, range, angle(-1.35) + Math.PI, a + Math.PI, facing < 0).stroke({
+          width: 7,
+          color,
+          alpha: 0.62,
+        })
       fx.moveTo(x0, y0).lineTo(x1, y1).stroke({ width: 6, color: 0xffffff })
       fx.circle(x0, y0, 5).fill(0xffc044)
     }
