@@ -55,6 +55,7 @@ function closeDialog() {
         <div class="flex flex-wrap gap-3"><button class="btn primary" @click="adultConfirmed=true">Мне есть 18 лет</button>
         <button class="btn secondary" @click="closeDialog">Вернуться</button></div>
       </section>
+      <LazyAscentGame v-else-if="project.id === 'ascent'" :key="account?.publicId ?? 'guest'" @close="closeDialog" />
       <template v-else-if="project.id === 'choices'">
         <LazyChoicesGame v-if="ready" :key="account?.publicId ?? 'guest'" @close="closeDialog" />
       </template>

@@ -4009,6 +4009,7 @@ test('full reset is confirmed, audited and atomic, with a fresh start for just o
   await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
   const query = (sql) => db.pool.query(sql, [id]);
   await query('UPDATE users SET outfit_completed_at=now() WHERE id=$1');
+  await query('INSERT INTO ascent_summits(user_id,route_day) VALUES($1,20000)');
   await db.pool.query(
     `INSERT INTO activity_results(user_id,activity,item,best)
     SELECT u,'cinema','reset'||i,3 FROM unnest($1::uuid[])u CROSS JOIN generate_series(1,18)i`,
@@ -4437,4 +4438,41 @@ test('crafting rejects forged, stale, worn, foreign, mixed, epic and numbered it
   assert.equal((await request('/inventory')).items.length, 31);
   assert.deepEqual((await other.request('/inventory')).items, [foreign]);
   assert.ok(!earned(await request()).includes('craft'));
+});
+
+test('ascent checks every jump and credits the first camp once per route, with a single badge', async () => {
+  const { dayNumber, jump, route, start } = require('@gora/shared/ascent.mjs');
+  const { request, id } = await playerForProgress('climb@example.org', '192.0.2.238');
+  function replay(day) {
+    const ledge = route(day);
+    let at = start;
+    const jumps = [];
+    for (let i = 1; i <= 10; i++) {
+      const choices = Array.from({ length: 85 }, (_, n) => (n + 28) * 100 + 99);
+      const pick = choices
+        .map((input) => ({ input, to: jump(ledge, at, input).to }))
+        .filter((c) => c.to.level === i)
+        .sort((a, b) => Math.abs(a.to.x - ledge(i).x) - Math.abs(b.to.x - ledge(i).x))[0];
+      jumps.push(pick.input);
+      at = pick.to;
+    }
+    return { day, jumps };
+  }
+  const run = replay(dayNumber());
+  await api('/progress/ascent', run, 401);
+  await request('/ascent', { ...run, height: 100 }, 400);
+  await request('/ascent', { ...run, jumps: Array(10).fill(7000) }, 400);
+  await request('/ascent', { ...run, jumps: Array(10).fill(14100) }, 400);
+  await request('/ascent', { ...run, day: run.day + 1 }, 400);
+  await request('/ascent', { ...run, day: run.day - 2 }, 400);
+  const responses = await Promise.all([request('/ascent', run), request('/ascent', run)]);
+  for (const first of responses) {
+    assert.equal(first.xp, 25 + 15 + 20);
+    assert.deepEqual(earned(first), ['first', 'ascent']);
+    assert.equal(first.wallet.earned, 5);
+  }
+  const twice = await request('/ascent', replay(run.day - 1));
+  assert.equal(twice.xp, 85);
+  assert.equal(twice.notifications.filter((n) => n.id === 'ascent').length, 1);
+  assert.equal((await db.pool.query('SELECT * FROM ascent_summits WHERE user_id=$1', [id])).rowCount, 2);
 });

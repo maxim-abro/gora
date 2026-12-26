@@ -1,4 +1,4 @@
-import type { DuelCompletion, Wallet } from '@gora/shared'
+import type { AscentCompletion, DuelCompletion, Wallet } from '@gora/shared'
 import { computed, shallowRef, ref, watch, type Ref } from 'vue'
 import type { Profile } from './account'
 import { describeNotice, type InboxItem, type Notice } from './notifications'
@@ -28,6 +28,7 @@ export interface Progress {
 type PrivateProgress = Progress & { notifications: Notice[]; wallet?: Wallet }
 
 export type Completion =
+  | ({ type: 'ascent' } & AscentCompletion)
   | ({ type: 'duel' } & DuelCompletion)
   | { type: 'hero'; hero: string; mix: number[] }
   | { type: 'color'; goal: number[]; mix: number[] }
@@ -114,7 +115,7 @@ export function createProgress(
           xp: before ? after.xp - before.xp : undefined,
           level: before && after.level > before.level ? after.level : undefined,
           badges: before ? after.achievements.filter(a => a.unlocked && !collected.has(a.id)).map(a => a.title) : [],
-          daily: type === 'hero' || type === 'color' || type === 'quiz',
+          daily: type === 'ascent' || type === 'hero' || type === 'color' || type === 'quiz',
         }
       } catch (error) {
         if (input?.type === 'avatar/regenerate') throw error

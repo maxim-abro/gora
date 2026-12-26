@@ -29,6 +29,7 @@ import { digest } from './security';
 class Launch {
   @IsUUID('4') id!: string;
   @IsIn([
+    'ascent',
     'start',
     'choices',
     'duel',

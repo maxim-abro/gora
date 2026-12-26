@@ -51,6 +51,7 @@ export async function resetProgress(
     'interface_players',
     'interface_answers',
     'activity_results',
+    'ascent_summits',
     'choice_credits',
     'privacy_checks',
     'achievement_notifications',

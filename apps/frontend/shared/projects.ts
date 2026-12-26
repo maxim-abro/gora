@@ -2,6 +2,12 @@ import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router
 
 export const projects = [
   {
+    id: 'ascent',
+    title: 'Восхождение',
+    section: 'games',
+    description: 'Оттяни альпиниста и прыгай с уступа на уступ. Каждый день на горе новый маршрут.',
+  },
+  {
     id: 'hero-rgb',
     title: 'Угадай цвет',
     section: 'games',

@@ -1,4 +1,5 @@
-import type { DuelCompletion } from '@gora/shared';
+import type { AscentCompletion, DuelCompletion } from '@gora/shared';
+import { dayNumber, jump, route, start } from '@gora/shared/ascent.mjs';
 import {
   BadRequestException,
   Body,
@@ -65,6 +66,16 @@ class DuelDto implements DuelCompletion {
   @IsInt() size!: number;
   @IsInt() @Min(0) @Max(0xffffffff) seed!: number;
   @Matches(/^[01]{3,249}$/) picks!: string;
+}
+class AscentDto implements AscentCompletion {
+  @IsInt() day!: number;
+  @IsArray()
+  @ArrayMinSize(10)
+  @ArrayMaxSize(1024)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(14099, { each: true })
+  jumps!: number[];
 }
 class MixDto {
   @IsArray()
@@ -146,6 +157,22 @@ export class ProgressController {
     });
   }
 
+  @Post('ascent')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 12 } })
+  ascent(@Current() session: Session, @Body() dto: AscentDto) {
+    // Let an active run finish across midnight without crediting the next day.
+    const today = dayNumber();
+    if (dto.day !== today && dto.day !== today - 1) throw new BadRequestException('INVALID_ROUTE');
+    const ledge = route(dto.day);
+    let at = start;
+    for (const input of dto.jumps) {
+      at = jump(ledge, at, input).to;
+      if (at.level === 10) return this.summary(session.user.id, { routeDay: dto.day });
+    }
+    throw new BadRequestException('CAMP_NOT_REACHED');
+  }
+
   @Post('color')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 30 } })
@@ -166,10 +193,18 @@ export class ProgressController {
   private async summary(
     userId: string,
     result?:
-      { activity: string; item: string; score: number } | { seed: string; sessionKey: Buffer },
+      | { activity: string; item: string; score: number }
+      | { routeDay: number }
+      | { seed: string; sessionKey: Buffer },
   ) {
     return this.db.tx(async (client) => {
-      if (result && 'activity' in result) {
+      if (result && 'routeDay' in result) {
+        await lockProgress(client, userId);
+        await client.query(
+          'INSERT INTO ascent_summits(user_id, route_day) VALUES ($1,$2) ON CONFLICT DO NOTHING',
+          [userId, result.routeDay],
+        );
+      } else if (result && 'activity' in result) {
         await lockProgress(client, userId);
         const conflict =
           result.activity === 'duel'

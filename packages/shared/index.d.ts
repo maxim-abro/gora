@@ -165,7 +165,8 @@ export type Inventory = {
   sold?: number
 }
 
-export type AnalyticsProject = 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
+export type AscentCompletion = { day: number; jumps: number[] }
+export type AnalyticsProject = 'ascent' | 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
 export type SiteEvent = { browserId: string; launch?: { id: string; project: AnalyticsProject } }
 export type DashboardPeriod = 1 | 7 | 30
 export interface DashboardDay {

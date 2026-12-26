@@ -17,6 +17,7 @@ export const colorLimit = 10;
 export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
+  ascents?: number;
   interfaceWins?: number;
   interfacePlayed?: number;
   xpAdjustment?: number;
@@ -84,14 +85,16 @@ export function progress(s: Stats) {
       count: s.duelCredits,
       xp: 25,
     },
+    { label: 'Первые 100 м на маршруте дня в «Восхождении»', count: s.ascents ?? 0, xp: 25 },
     { label: 'Одобренный вопрос', count: s.published, xp: 40 },
   ];
   if (s.privacyCheck) sources.push({ label: 'Архивная награда', count: 1, xp: 5 });
   const base = sources.reduce((sum, item) => sum + item.count * item.xp, 0);
   const games = Math.min(
     6,
-    [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels, s.interfaceWins].filter(Boolean)
-      .length,
+    [s.votes, s.portraits, s.colors, s.starts, s.wins, s.duels, s.interfaceWins, s.ascents].filter(
+      Boolean,
+    ).length,
   );
   // Keep the bonus earned under the original five-game requirement.
   const legacyExplorer = s.earnedExplorer && !s.duels;
@@ -396,6 +399,15 @@ export function progress(s: Stats) {
       'Угадай игру по интерфейсу с первой попытки.',
       'interface',
       s.interfaceWins ?? 0,
+    ),
+    badge(
+      'ascent',
+      'Выше облаков',
+      'Доберись до лагеря на высоте 100 м.',
+      'ascent',
+      s.ascents ?? 0,
+      1,
+      20,
     ),
     badge('memory', 'Пара за парой', 'Найди все пары в «Пиксельной памяти».', 'memory', s.wins),
     badge(

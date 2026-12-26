@@ -1,5 +1,5 @@
 import {
-  TentTree, Castle, RadioTower, Sunrise, CassetteTape, Tv,
+  Mountain, TentTree, Castle, RadioTower, Sunrise, CassetteTape, Tv,
   Archive, Blend, BookCheck, Crown, Gem, Globe, Landmark, Library, SwatchBook,
   Gift, Hammer, Hand, Mail, MoonStar, Snowflake, Sun, Trees, TreePine, WandSparkles,
   ShieldCheck, Backpack, ShoppingBag, Clapperboard, Flag, FlaskConical, Footprints, Gamepad2, Gauge,
@@ -8,7 +8,7 @@ import {
 } from '@lucide/vue'
 
 const icons: Record<string, typeof Trophy> = {
-  privacy: ShieldCheck, collector: ShoppingBag, stylist: Backpack, first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
+  ascent: Mountain, privacy: ShieldCheck, collector: ShoppingBag, stylist: Backpack, first: Footprints, choice: MessagesSquare, decisive: Flag, author: PenLine,
   buyback: HandCoins, craft: Hammer, forest: Leaf, racing: Flag, cinema: Clapperboard, raid: Swords, tests: GraduationCap, heroes: Palette,
   shelf: Library, cabinet: Archive, museum: Landmark, epic: Gem, legendary: Crown,
   worlds: Globe, matching: Blend, spectrum: SwatchBook, series: BookCheck,
