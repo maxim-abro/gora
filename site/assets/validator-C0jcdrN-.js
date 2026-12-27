@@ -1,0 +1,1 @@
+import{ir as e}from"./index-BY66ZHi5.js";var t=t=>[``,...e].includes(t);export{t};
