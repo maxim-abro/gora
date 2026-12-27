@@ -34,6 +34,7 @@ test "$("${http[@]}" -o /dev/null -w '%{redirect_url}' http://gora.digital/)" = 
 test "$("${https[@]}" --http2 -o /dev/null -w '%{http_version}' https://gora.digital/)" = 2
 test "$("${https[@]}" --http1.1 -o /dev/null -w '%{http_version}' https://gora.digital/)" = 1.1
 "${https[@]}" https://gora.digital/sitemap.xml | grep 'games/choices'
+"${https[@]}" https://gora.digital/release.json | cmp - apps/frontend/public/release.json
 file=$(find apps/frontend/.output/public/_nuxt -name '*.js' -print -quit)
 "${https[@]}" "https://gora.digital/${file#apps/frontend/.output/public/}" | cmp - "$file"
 
