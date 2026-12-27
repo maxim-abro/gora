@@ -7,9 +7,10 @@ useSiteSeo()
 useLegalSync()
 useSitePresence()
 const { controls, offline, hidden, admin } = useAvailability()
+const scene = computed(() => (offline.value ? 'maintenance' : hidden.value ? 'hidden' : null))
 if (import.meta.server) {
   controls.value = await $fetch('/api/availability')
-  if (offline.value || hidden.value) {
+  if (scene.value) {
     const event = useRequestEvent()!
     setResponseStatus(event, offline.value ? 503 : 404)
     if (!offline.value) event.node.res.setHeader('X-Robots-Tag', 'noindex')
@@ -39,26 +40,12 @@ onUnmounted(() => {
 
 <template>
   <NuxtRouteAnnouncer />
-  <NuxtLayout>
-    <section v-if="offline || hidden" class="shell py-24 text-center">
-      <h1 class="page-title justify-center">
-        {{ offline ? 'Технические работы' : 'Раздел временно недоступен' }}
-      </h1>
-      <p class="my-6 text-muted">
-        {{
-          offline
-            ? 'Обновляем GORA. Страница откроется автоматически, когда закончим.'
-            : 'Загляни позже или выбери другую игру.'
-        }}
-      </p>
-      <NuxtLink class="btn secondary" :to="offline ? '/login' : '/'">{{
-        offline ? 'Войти' : 'На главную'
-      }}</NuxtLink>
-    </section>
+  <LazyStatusScene v-if="scene" :key="scene" :mode="scene" />
+  <NuxtLayout v-else>
     <p v-if="admin && controls.maintenance" class="shell py-3 text-accent">
       Идут технические работы. Сайт виден только администраторам.
     </p>
-    <NuxtPage v-if="!offline && !hidden" :page-key="route => route.path" />
+    <NuxtPage :page-key="route => route.path" />
   </NuxtLayout>
   <ClientOnly><NotificationToast /><CookieNotice /></ClientOnly>
 </template>
