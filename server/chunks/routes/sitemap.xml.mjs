@@ -1,4 +1,6 @@
-import { d as defineEventHandler, s as setResponseHeader } from '../nitro/nitro.mjs';
+import { d as defineEventHandler, s as setResponseHeader, u as useRuntimeConfig } from '../nitro/nitro.mjs';
+import { p as publicControls } from '../_/availability.mjs';
+import { f as featureFor } from '../_/visibility.mjs';
 import { p as publicPaths, o as origin } from '../_/site.mjs';
 import 'unhead/server';
 import '../_/vue.mjs';
@@ -13,10 +15,14 @@ import 'node:path';
 import 'node:crypto';
 import 'node:url';
 
-const sitemap_xml = defineEventHandler((event) => {
+const sitemap_xml = defineEventHandler(async (event) => {
   setResponseHeader(event, "Content-Type", "application/xml; charset=utf-8");
-  setResponseHeader(event, "Cache-Control", "public, max-age=3600");
-  const urls = publicPaths.map((path) => "  <url><loc>" + origin + path + "</loc></url>");
+  setResponseHeader(event, "Cache-Control", "public, max-age=60");
+  const { flags } = await publicControls(useRuntimeConfig(event).public.apiOrigin);
+  const urls = publicPaths.filter((path) => {
+    const f = featureFor(path);
+    return !f || !flags[f] || flags[f] === "everyone";
+  }).map((path) => "  <url><loc>" + origin + path + "</loc></url>");
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

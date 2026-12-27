@@ -1,7 +1,7 @@
 import { s as ssrRenderList } from './render-list-DpRJaGLA.mjs';
 import { a as artPath } from './StyledAvatar-ClFrz7gk.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, V as ssrRenderAttr, u as unref, W as ssrRenderClass, a5 as ssrRenderStyle, R as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, $ as ssrRenderAttr, u as unref, a0 as ssrRenderClass, a7 as ssrRenderStyle, Z as useSSRContext } from '../_/vue.mjs';
 
 // app/components/ShopScene.vue?vue&type=script&setup=true&lang.ts
 var ShopScene_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({

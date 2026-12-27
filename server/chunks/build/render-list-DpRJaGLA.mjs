@@ -1,4 +1,4 @@
-import { v as tryUseNuxtApp, w as vforBound } from '../virtual/entry.mjs';
+import { t as tryUseNuxtApp, v as vforBound } from '../virtual/entry.mjs';
 import { a8 as ssrRenderList$1, a9 as renderList$1 } from '../_/vue.mjs';
 
 // ../../node_modules/nuxt/dist/app/components/render-list.js

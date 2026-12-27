@@ -1,13 +1,14 @@
-import { c as createError$1, G as defu, $ as $fetch$1, p as joinURL, H as parseURL, I as stringifyParsedURL, J as isScriptProtocol, K as sanitizeStatusCode, L as decodePath } from '../nitro/nitro.mjs';
+import { c as createError$1, G as setResponseStatus$1, H as defu, q as joinURL, I as parseURL, J as decodePath, K as isScriptProtocol, L as hasProtocol, M as stringifyParsedURL, O as sanitizeStatusCode, P as withTrailingSlash, Q as withoutTrailingSlash, $ as $fetch$2 } from '../nitro/nitro.mjs';
 import { c as createHooks, b as baseURL } from '../routes/renderer.mjs';
 import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
-import { RouterView, useRoute as useRoute$1, createMemoryHistory, createRouter, START_LOCATION, isNavigationFailure, NavigationFailureType, stringifyQuery as stringifyQuery$1, parseQuery as parseQuery$1 } from 'vue-router';
+import { RouterView, useRoute as useRoute$1, parseQuery as parseQuery$1, START_LOCATION, stringifyQuery as stringifyQuery$1, createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } from 'vue-router';
 import { a as projects, b as projectPath, o as origin, c as catalogProjects, p as publicPaths, s as sections, l as legalTitles, d as authPages, e as eras, m as museumPath } from '../_/site.mjs';
 import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Rocket, Flag, Timer, ListOrdered, Gauge, Zap, FlaskConical, Target, Hand, Tv, CassetteTape, Sunrise, RadioTower, Castle, TentTree, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Leaf, Hammer, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck, Mountain } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
-import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withCtx, z as getCurrentScope, A as getCurrentInstance, B as toRef, C as createElementBlock, D as h, E as ref, F as computed, G as shallowRef, H as cloneVNode, I as onScopeDispose, J as isRef, K as defineAsyncComponent, L as watchEffect, M as isVNode, N as createCommentVNode, O as isReadonly, P as nextTick, S as Suspense, Q as Fragment, R as useSSRContext, a as isShallow, i as isReactive, t as toRaw, T as watch } from '../_/vue.mjs';
+import { f as featureFor } from '../_/visibility.mjs';
+import { c as createApp, p as provide, o as onErrorCaptured, d as onServerPrefetch, f as ssrRenderSuspense, u as unref, g as ssrRenderComponent, h as renderVNode, j as createVNode, k as resolveDynamicComponent, s as shallowReactive, r as reactive, l as effectScope, m as hasInjectionContext, n as inject, q as defineComponent, v as ssrRenderAttrs, w as mergeProps, x as ssrInterpolate, y as withAsyncContext, z as withCtx, A as createTextVNode, B as toDisplayString, C as openBlock, D as createBlock, E as createCommentVNode, F as getCurrentScope, G as getCurrentInstance, H as toRef, I as computed, J as createElementBlock, K as h, L as ref, M as shallowRef, N as cloneVNode, O as onScopeDispose, P as isRef, Q as defineAsyncComponent, R as watchEffect, S as resolveComponent, T as isVNode, U as camelize, e as escapeHtml, V as isReadonly, W as nextTick, X as Suspense, Y as Fragment, Z as useSSRContext, a as isShallow, i as isReactive, t as toRaw, _ as watch } from '../_/vue.mjs';
 
 function _getAsyncLocalStorage() {
 	return globalThis.AsyncLocalStorage || globalThis.process?.getBuiltinModule?.("node:async_hooks")?.AsyncLocalStorage;
@@ -279,8 +280,8 @@ function metadata(path, topic) {
 }
 
 // virtual:nuxt:%23build%2Ffetch.server.mjs
-if (!globalThis.$fetch) globalThis.$fetch = $fetch$1.create({ baseURL: baseURL() });
-var $fetch = globalThis.$fetch;
+if (!globalThis.$fetch) globalThis.$fetch = $fetch$2.create({ baseURL: baseURL() });
+var $fetch$1 = globalThis.$fetch;
 // virtual:nuxt:%23build%2Fglobal-polyfills.mjs
 if (!("global" in globalThis)) globalThis.global = globalThis;
 // ../../node_modules/nuxt/dist/app/internal/context.js
@@ -1141,41 +1142,41 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "museum-history",
 		path: "/museum/history",
-		component: memoizeRouteComponent(() => import('../build/history-Cq6lkdNq.mjs'))
+		component: memoizeRouteComponent(() => import('../build/history-B4wePHSD.mjs'))
 	},
 	{
 		name: "favorites-project",
 		path: "/favorites/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-uSEPToN4.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-CWb-b6A7.mjs'))
 	},
 	{
 		name: "games-project",
 		path: "/games/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-CUaZgqaC.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-CsTuW1Dv.mjs'))
 	},
 	{
 		name: "legal-document",
 		path: "/legal/:document()",
-		component: memoizeRouteComponent(() => import('../build/_document_-Df-k--Cd.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_document_-DZPLglHt.mjs'))
 	},
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-BSY4hxB4.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-ogx6bP5J.mjs'))
 	},
 	{
 		name: "tests-project",
 		path: "/tests/:project()",
 		meta: { "middleware": "project" },
-		component: memoizeRouteComponent(() => import('../build/_project_-CbTuCc9u.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_project_-BYhhRP5g.mjs'))
 	},
 	{
 		name: "museum-year",
 		path: "/museum/:year?",
 		meta: __nuxt_page_meta$8 || {},
-		component: memoizeRouteComponent(() => import('../build/_year_-DH_AiS9r.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_year_-CIRMXQBr.mjs'))
 	},
 	{
 		name: "account",
@@ -1184,7 +1185,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-DQRIWSxu.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-VaL_VzVi.mjs'))
 	},
 	{
 		name: "admin",
@@ -1199,12 +1200,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$5 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/change-password-Lk81V3U-.mjs'))
+		component: memoizeRouteComponent(() => import('../build/change-password-DNfEZ_CB.mjs'))
 	},
 	{
 		name: "favorites",
 		path: "/favorites",
-		component: memoizeRouteComponent(() => import('../build/favorites-CX6NCphj.mjs'))
+		component: memoizeRouteComponent(() => import('../build/favorites-2-Weo4_Y.mjs'))
 	},
 	{
 		name: "forgot-password",
@@ -1213,22 +1214,22 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$4 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/forgot-password-CVF5S6iu.mjs'))
+		component: memoizeRouteComponent(() => import('../build/forgot-password-TwZ74kWS.mjs'))
 	},
 	{
 		name: "games",
 		path: "/games",
-		component: memoizeRouteComponent(() => import('../build/games-D6Ye4oUn.mjs'))
+		component: memoizeRouteComponent(() => import('../build/games-C929rKBs.mjs'))
 	},
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-DlcXyzGD.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-B0ywZmDv.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-CPJ467Tk.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-QcrJwLal.mjs'))
 	},
 	{
 		name: "login",
@@ -1237,12 +1238,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$3 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/login-20aI7Wwe.mjs'))
+		component: memoizeRouteComponent(() => import('../build/login-Ctd1NOKn.mjs'))
 	},
 	{
 		name: "privacy-settings",
 		path: "/privacy-settings",
-		component: memoizeRouteComponent(() => import('../build/privacy-settings-zKz8iUsY.mjs'))
+		component: memoizeRouteComponent(() => import('../build/privacy-settings-89qopIa1.mjs'))
 	},
 	{
 		name: "register",
@@ -1251,7 +1252,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$2 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/register-DYxZ9FPI.mjs'))
+		component: memoizeRouteComponent(() => import('../build/register-CwUWtl_S.mjs'))
 	},
 	{
 		name: "reset-password",
@@ -1260,17 +1261,17 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$1 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/reset-password-CvAailny.mjs'))
+		component: memoizeRouteComponent(() => import('../build/reset-password-C7VTPd2F.mjs'))
 	},
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-CZF6ee8r.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-DVz_WF9F.mjs'))
 	},
 	{
 		name: "tests",
 		path: "/tests",
-		component: memoizeRouteComponent(() => import('../build/tests-Dm1c3v8v.mjs'))
+		component: memoizeRouteComponent(() => import('../build/tests-DYIJXpY7.mjs'))
 	},
 	{
 		name: "verify-email",
@@ -1279,12 +1280,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/verify-email-hDG5khCS.mjs'))
+		component: memoizeRouteComponent(() => import('../build/verify-email-CMdSdOIC.mjs'))
 	},
 	{
 		name: "index",
 		path: "/",
-		component: memoizeRouteComponent(() => import('../build/pages-rntua9XZ.mjs'))
+		component: memoizeRouteComponent(() => import('../build/pages-DeqRdKvJ.mjs'))
 	},
 	{
 		name: void 0,
@@ -1326,7 +1327,7 @@ var globalMiddleware = [
 		}
 	})
 ];
-var namedMiddleware = { project: () => import('../build/project-bd5u_YvX.mjs') };
+var namedMiddleware = { project: () => import('../build/project-1Cxg7jTG.mjs') };
 Object.assign(Object.create(null), {});
 var pageIslandRoutes = Object.assign(Object.create(null), {});
 // ../../node_modules/nuxt/dist/pages/runtime/plugins/router.js
@@ -2070,6 +2071,45 @@ var virtual_nuxt__23build_2Fplugins_server_default = [
 		return { provide: { session } };
 	})
 ];
+// ../../node_modules/nuxt/dist/app/components/nuxt-link-ssr-render.js
+/**
+* Renders a template `<NuxtLink>` straight into the parent's SSR buffer, without a component
+* instance, when the link resolves to a static anchor.
+*/
+function ssrRenderNuxtLink(comp, props, slots, parent, slotScopeId) {
+	const state = props && slots && comp.__ssrLink?.(props, parent);
+	if (!state || !slots) return ssrRenderComponent(comp, props, slots, parent, slotScopeId);
+	let html = (state.openTag ?? `<a${ssrRenderAttrs(state.attrs())}`) + ssrScopeIds(slotScopeId) + ">";
+	let buffer;
+	const push = (item) => {
+		if (buffer) buffer.push(item);
+		else if (typeof item === "string") html += item;
+		else {
+			buffer = [html, item];
+			buffer.hasAsync = true;
+		}
+	};
+	const ret = slots.default?.(state.link, push, parent, slotScopeId ? " " + slotScopeId : "");
+	if (ret !== void 0) {
+		html = "";
+		buffer = void 0;
+		renderVNode(push, h("a", state.attrs(), ret), parent, slotScopeId);
+		return buffer ?? html;
+	}
+	if (buffer) {
+		buffer.push("</a>");
+		return buffer;
+	}
+	return html + "</a>";
+}
+function ssrScopeIds(slotScopeId) {
+	const scopeId = (getCurrentInstance()?.type)?.__scopeId;
+	let ids = scopeId ? " " + scopeId : "";
+	if (slotScopeId) {
+		for (const id of slotScopeId.trim().split(" ")) if (id && id !== scopeId) ids += " " + id;
+	}
+	return ids;
+}
 // ../../node_modules/nuxt/dist/app/diagnostics/head.js
 /**
 * E6xxx
@@ -2216,6 +2256,28 @@ function useLegalSync() {
 	useLegal();
 	const { account, ready } = useSession();
 }
+// app/composables/useAvailability.ts
+function useAvailability() {
+	const controls = useState("availability", () => ({
+		revision: 0,
+		maintenance: false,
+		flags: {}
+	}));
+	const { account } = useSession();
+	const route = useRoute();
+	const admin = computed(() => account.value?.role === "admin" && !account.value.mustChangePassword);
+	function allowed(feature) {
+		const mode = feature && controls.value.flags[feature];
+		return !mode || mode === "everyone" || mode === "admin" && admin.value;
+	}
+	return {
+		controls,
+		allowed,
+		offline: computed(() => controls.value.maintenance && !admin.value && !/^\/(?:login|forgot-password|reset-password|change-password|verify-email|admin|legal|privacy-settings)(?:\/|$)/.test(route.path)),
+		hidden: computed(() => !allowed(featureFor(route.path, route.query.tab))),
+		admin
+	};
+}
 // app/gameBrowser.ts
 var browserKey = "gora.choices.browser.v1";
 var fallbackId;
@@ -2236,7 +2298,8 @@ function useEventSender() {
 	const { api } = useSession();
 	const { state, refresh } = useLegal();
 	const { account } = useSession();
-	const enabled = () => state.value?.analytics === true && (!account.value || state.value.terms);
+	const { offline, hidden } = useAvailability();
+	const enabled = () => !offline.value && !hidden.value && state.value?.analytics === true && (!account.value || state.value.terms);
 	return async (project) => {
 		if (!enabled()) return;
 		try {
@@ -2261,6 +2324,88 @@ function useSitePresence() {
 	const { ready, account } = useSession();
 	useLegal();
 }
+// ../../node_modules/nuxt/dist/app/composables/ssr.js
+var $fetch = $fetch$1;
+/** @since 3.0.0 */
+function useRequestEvent(nuxtApp) {
+	nuxtApp ||= useNuxtApp();
+	return nuxtApp.ssrContext?.event;
+}
+/**
+* `event` as a web-standard request event (as `@nuxt/vite-server` provides), or `undefined` for an h3 event.
+* @internal
+*/
+function asWebRequestEvent(event) {
+	return "node" in event ? void 0 : event;
+}
+var UNFORWARDED_HEADERS = /* @__PURE__ */ new Set([
+	"accept",
+	"accept-encoding",
+	"connection",
+	"content-length",
+	"content-md5",
+	"content-type",
+	"expect",
+	"host",
+	"if-match",
+	"if-modified-since",
+	"if-none-match",
+	"if-range",
+	"if-unmodified-since",
+	"keep-alive",
+	"proxy-authenticate",
+	"proxy-authorization",
+	"range",
+	"te",
+	"trailer",
+	"transfer-encoding",
+	"upgrade"
+]);
+function forwardRequestHeaders(event, request, options) {
+	const isLocal = typeof request === "string" && request[0] === "/";
+	const headers = new Headers(options?.headers);
+	for (const [name, value] of event.headers || event.req.headers) if ((!UNFORWARDED_HEADERS.has(name) || name === "host" && isLocal) && !headers.has(name)) headers.set(name, value);
+	const context = options?.context || event.context;
+	return {
+		...options,
+		headers,
+		context
+	};
+}
+var requestFetchers = /* @__PURE__ */ new WeakMap();
+function createRequestFetch(event) {
+	const base = $fetch;
+	return base.create({}, { fetch: (request, options) => {
+		const init = forwardRequestHeaders(event, request, options);
+		const context = init.context;
+		return base.native(request, init, {
+			...context,
+			nuxt: void 0
+		});
+	} });
+}
+/** @since 3.2.0 */
+function useRequestFetch() {
+	const event = useRequestEvent();
+	if (!event) return $fetch;
+	let fetcher = requestFetchers.get(event);
+	if (!fetcher) {
+		fetcher = createRequestFetch(event);
+		requestFetchers.set(event, fetcher);
+	}
+	return fetcher;
+}
+function setResponseStatus(arg1, arg2, arg3) {
+	if (arg1 && typeof arg1 !== "number") return writeResponseStatus(arg1, arg2, arg3);
+	const event = useRequestEvent();
+	if (event) return writeResponseStatus(event, arg1, arg2);
+}
+function writeResponseStatus(event, code, message) {
+	const webEvent = asWebRequestEvent(event);
+	if (!webEvent) return setResponseStatus$1(event, code, message);
+	webEvent.res.status = code;
+	webEvent.res.statusText = message;
+}
 // ../../node_modules/nuxt/dist/app/components/server-placeholder.js
 var ServerPlaceholder = defineComponent({
 	name: "ServerPlaceholder",
@@ -2274,8 +2419,8 @@ function resolveLayoutName(route, name) {
 }
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
-	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-rmGkwXgo.mjs').then((m) => m.default || m))
+	auth: defineAsyncComponent(() => import('../build/auth-C2gAz-3p.mjs').then((m) => m.default || m)),
+	default: defineAsyncComponent(() => import('../build/default-1SsN8vxq.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2405,6 +2550,538 @@ var LayoutProvider = defineComponent({
 		};
 	}
 });
+// ../../node_modules/nuxt/dist/app/components/route-match.js
+/** An absolute path with no query, hash or percent-encoding: its `href` is the history base plus the path. */
+function isPlainAbsolutePath(to) {
+	return to[0] === "/" && !to.includes("?") && !to.includes("#") && !to.includes("%");
+}
+var PARAM_SEGMENT_RE = /^:\w+\(\)$/;
+var routePatternCache = /* @__PURE__ */ new WeakMap();
+/**
+* Whether `path` might resolve to a record in `currentRoute.matched`, the precondition for a
+* link being active. Conservative: `true` unless every record's path is a plain mix of static
+* and required param segments and none can match.
+*/
+function mayMatchCurrentRoute(currentRoute, path) {
+	const matched = currentRoute.matched;
+	let patterns = routePatternCache.get(matched);
+	if (patterns === void 0) {
+		patterns = [];
+		for (const record of matched) {
+			if (record.aliasOf || record.alias) {
+				patterns = null;
+				break;
+			}
+			const segments = splitSegments(record.path);
+			for (const segment of segments) if (segment.includes(":") ? !PARAM_SEGMENT_RE.test(segment) : /[?*+()]/.test(segment)) {
+				patterns = null;
+				break;
+			}
+			if (!patterns) break;
+			patterns.push(segments);
+		}
+		routePatternCache.set(matched, patterns);
+	}
+	if (!patterns) return true;
+	const count = countSegments(path);
+	let target;
+	outer: for (const pattern of patterns) {
+		if (pattern.length !== count) continue;
+		target ??= splitSegments(path);
+		for (let i = 0; i < pattern.length; i++) {
+			const p = pattern[i];
+			const t = target[i];
+			if (p[0] === ":") {
+				if (!t) continue outer;
+			} else if (p.toLowerCase() !== t.toLowerCase()) continue outer;
+		}
+		return true;
+	}
+	return false;
+}
+/** The number of segments `splitSegments` returns for `path`. */
+function countSegments(path) {
+	let count = 1;
+	for (let i = path.indexOf("/"); i !== -1; i = path.indexOf("/", i + 1)) count++;
+	return count > 1 && path.endsWith("/") ? count - 1 : count;
+}
+function splitSegments(path) {
+	const segments = path.split("/");
+	if (segments.length > 1 && segments[segments.length - 1] === "") segments.pop();
+	return segments;
+}
+// ../../node_modules/nuxt/dist/app/components/nuxt-link.js
+var firstNonUndefined = (...args) => args.find((arg) => arg !== void 0);
+/* @__NO_SIDE_EFFECTS__ */
+function defineNuxtLink(options) {
+	const componentName = options.componentName || "NuxtLink";
+	function isHashLinkWithoutHashMode(link) {
+		return !hashMode && typeof link === "string" && link.startsWith("#");
+	}
+	function resolveTrailingSlashBehavior(to, resolve, trailingSlash) {
+		const effectiveTrailingSlash = trailingSlash ?? options.trailingSlash;
+		if (!to || effectiveTrailingSlash !== "append" && effectiveTrailingSlash !== "remove") return to;
+		if (typeof to === "string") return applyTrailingSlashBehavior(to, effectiveTrailingSlash);
+		const path = "path" in to && to.path !== void 0 ? to.path : resolve(to).path;
+		return {
+			...to,
+			name: void 0,
+			path: applyTrailingSlashBehavior(path, effectiveTrailingSlash)
+		};
+	}
+	/**
+	* The link state `<NuxtLink>` renders with. Kept separate from `useNuxtLink` so the component
+	* does not resolve the `<RouterLink>` link state backing `route`/`isActive`/`isExactActive`,
+	* which it never reads.
+	*/
+	function useLinkTarget(props, attrs) {
+		const router = useRouter();
+		const config = /* @__PURE__ */ useRuntimeConfig();
+		const rootedHref = router.options?.history?.createHref ?? ((path) => joinURL(config.app.baseURL, path));
+		const hasTarget = computed(() => !!unref(props.target) && unref(props.target) !== "_self");
+		const isAbsoluteUrl = computed(() => {
+			const path = unref(props.to) || unref(props.href) || "";
+			return typeof path === "string" && isAbsoluteHref(path);
+		});
+		const download = computed(() => attrs?.download !== void 0);
+		const isExternal = computed(() => {
+			if (unref(props.external)) return true;
+			const path = unref(props.to) || unref(props.href) || "";
+			if (typeof path === "object") return false;
+			return path === "" || isAbsoluteUrl.value;
+		});
+		const to = computed(() => {
+			const path = unref(props.to) || unref(props.href) || "";
+			if (isExternal.value) return path;
+			return resolveTrailingSlashBehavior(path, router.resolve, unref(props.trailingSlash));
+		});
+		const href = computed(() => {
+			const effectiveTrailingSlash = unref(props.trailingSlash) ?? options.trailingSlash;
+			if (!to.value || isAbsoluteUrl.value || isHashLinkWithoutHashMode(to.value)) {
+				const raw = to.value;
+				return typeof raw === "string" ? sanitizeAnchorHref(raw) : raw;
+			}
+			if (isExternal.value) {
+				const path = typeof to.value === "object" && "path" in to.value ? resolveRouteObject(to.value) : to.value;
+				const href = typeof path === "object" ? router.resolve(path).href : path;
+				const safe = typeof href === "string" ? sanitizeAnchorHref(href) : href;
+				return safe === null ? null : applyTrailingSlashBehavior(safe, effectiveTrailingSlash);
+			}
+			if (typeof to.value === "object") return router.resolve(to.value)?.href ?? null;
+			if (download.value && isRootedPath(to.value)) return joinURL(config.app.baseURL, to.value);
+			return applyTrailingSlashBehavior(isRootedPath(to.value) ? rootedHref(to.value) : router.resolve(to.value).href, effectiveTrailingSlash);
+		});
+		return {
+			to,
+			hasTarget,
+			isAbsoluteUrl,
+			isExternal,
+			download,
+			href,
+			async navigate(_e) {
+				if (href.value === null) return;
+				await navigateTo(href.value, {
+					replace: unref(props.replace),
+					external: isExternal.value || hasTarget.value
+				});
+			}
+		};
+	}
+	function useNuxtLink(props) {
+		const router = useRouter();
+		const target = useLinkTarget(props);
+		const builtinRouterLink = resolveComponent("RouterLink");
+		const useBuiltinLink = builtinRouterLink && typeof builtinRouterLink !== "string" ? builtinRouterLink.useLink : void 0;
+		const link = target.isExternal.value ? void 0 : useBuiltinLink?.({
+			...props,
+			to: target.to,
+			viewTransition: unref(props.viewTransition)
+		});
+		return {
+			...target,
+			isActive: link?.isActive ?? computed(() => target.to.value === router.currentRoute.value.path),
+			isExactActive: link?.isExactActive ?? computed(() => target.to.value === router.currentRoute.value.path),
+			route: link?.route ?? computed(() => router.resolve(target.to.value))
+		};
+	}
+	/**
+	* Resolve the link state `<RouterLink>` exposes for an internal location.
+	*/
+	function resolveStaticLink(props, router, rawTo, currentRoute = router.currentRoute.value) {
+		let route;
+		let href;
+		let isActive = false;
+		let isExactActive = false;
+		if (typeof rawTo === "string" && router.options.history && isPlainAbsolutePath(rawTo) && !hashMode && !props.trailingSlash && !options.trailingSlash && !mayMatchCurrentRoute(currentRoute, rawTo)) href = router.options.history.base + rawTo;
+		else {
+			route = router.resolve(resolveTrailingSlashBehavior(rawTo, router.resolve, props.trailingSlash));
+			href = route.href;
+			const index = activeRecordIndex(route, currentRoute);
+			isActive = index > -1 && includesParams(currentRoute.params, route.params);
+			isExactActive = index > -1 && index === currentRoute.matched.length - 1 && isSameRouteLocationParams(currentRoute.params, route.params);
+		}
+		return new StaticLink(router, rawTo, route, href, isActive, isExactActive, props.replace);
+	}
+	/**
+	* Render an internal link as a plain anchor, matching the markup `<RouterLink>` produces
+	* for the same location.
+	*/
+	function renderStaticInternalLink(props, slots, router, rawTo, nuxtApp) {
+		const link = resolveStaticLink(props, router, rawTo);
+		return h("a", staticInternalLinkAttrs(props, router, link), slots.default?.(link));
+	}
+	function staticInternalLinkClasses(props, router) {
+		return [getLinkClass(props.activeClass || options.activeClass, router.options.linkActiveClass, "router-link-active"), getLinkClass(props.exactActiveClass || options.exactActiveClass, router.options.linkExactActiveClass, "router-link-exact-active")];
+	}
+	function staticInternalLinkAttrs(props, router, link, nuxtApp) {
+		const linkClass = staticInternalLinkClass(props, router, link);
+		return {
+			"aria-current": link.isExactActive ? props.ariaCurrentValue ?? "page" : null,
+			"href": link.href,
+			...linkClass && { class: linkClass },
+			"rel": props.rel || void 0,
+			"data-internal": void 0
+		};
+	}
+	function staticInternalLinkClass(props, router, link) {
+		if (!link.isActive && !link.isExactActive) return "";
+		const [activeClass, exactActiveClass] = staticInternalLinkClasses(props, router);
+		return link.isExactActive ? activeClass === exactActiveClass ? activeClass : `${activeClass} ${exactActiveClass}` : activeClass !== exactActiveClass ? activeClass : "";
+	}
+	function staticInternalLinkOpenTag(props, router, link, nuxtApp) {
+		let tag = "<a";
+		if (link.isExactActive) tag += ` aria-current="${escapeHtml(props.ariaCurrentValue ?? "page")}"`;
+		tag += ` href="${escapeHtml(link.href)}"`;
+		const linkClass = staticInternalLinkClass(props, router, link);
+		if (linkClass) tag += ` class="${escapeHtml(linkClass)}"`;
+		if (props.rel) tag += ` rel="${escapeHtml(props.rel)}"`;
+		return tag;
+	}
+	function isStaticInternalLink(props, rawTo, download = false) {
+		return !(props.external || download || typeof rawTo === "string" && (rawTo === "" || isAbsoluteHref(rawTo))) && !isHashLinkWithoutHashMode(rawTo) && (!props.target || props.target === "_self");
+	}
+	/** Resolves the anchor of a template `<NuxtLink>` that can be rendered without a component instance. */
+	function resolveSsrLink(rawProps, parent) {
+		const props = directRenderProps(rawProps);
+		const rawTo = props?.to;
+		if (!props || !rawTo || !isStaticInternalLink(props, rawTo, props.attrs?.download !== void 0)) return;
+		const nuxtApp = parent.appContext.app.$nuxt;
+		const router = nuxtApp?.$router ?? useRouter();
+		const link = resolveStaticLink(props, router, rawTo);
+		return {
+			link,
+			openTag: props.class || props.style || props.attrs ? void 0 : staticInternalLinkOpenTag(props, router, link),
+			attrs: () => {
+				const attrs = staticInternalLinkAttrs(props, router, link);
+				if (props.attrs) Object.assign(attrs, props.attrs);
+				if (props.class) attrs.class = [attrs.class, props.class];
+				if (props.style) attrs.style = props.style;
+				return attrs;
+			}
+		};
+	}
+	/**
+	* Render the slot of an internal `custom` link with the props `<RouterLink custom>` passes to it.
+	*/
+	function renderStaticCustomLink(props, slots, router, rawTo) {
+		const link = resolveStaticLink(props, router, rawTo);
+		const vnodes = slots.default?.({
+			...link,
+			route: link.route,
+			rel: firstNonUndefined(props.noRel ? "" : props.rel, options.externalRelAttribute, "") || null,
+			target: props.target || null,
+			isExternal: false,
+			prefetch: async () => {},
+			prefetched: false,
+			shouldPrefetch: () => false
+		});
+		return vnodes?.length === 1 ? vnodes[0] : vnodes;
+	}
+	const component = defineComponent({
+		name: componentName,
+		props: {
+			to: {
+				type: [String, Object],
+				required: false
+			},
+			href: {
+				type: [String, Object],
+				required: false
+			},
+			target: {
+				type: String,
+				required: false
+			},
+			rel: {
+				type: String,
+				required: false
+			},
+			noRel: {
+				type: Boolean,
+				default: void 0,
+				required: false
+			},
+			prefetch: {
+				type: Boolean,
+				default: void 0,
+				required: false
+			},
+			prefetchOn: {
+				type: [String, Object],
+				required: false
+			},
+			noPrefetch: {
+				type: Boolean,
+				default: void 0,
+				required: false
+			},
+			activeClass: {
+				type: String,
+				required: false
+			},
+			exactActiveClass: {
+				type: String,
+				required: false
+			},
+			prefetchedClass: {
+				type: String,
+				required: false
+			},
+			replace: {
+				type: Boolean,
+				default: void 0,
+				required: false
+			},
+			ariaCurrentValue: {
+				type: String,
+				required: false
+			},
+			external: {
+				type: Boolean,
+				default: void 0,
+				required: false
+			},
+			custom: {
+				type: Boolean,
+				default: void 0,
+				required: false
+			},
+			trailingSlash: {
+				type: String,
+				required: false
+			}
+		},
+		useLink: useNuxtLink,
+		setup(props, { slots, attrs }) {
+			const router = useRouter();
+			{
+				const rawTo = props.to || props.href || "";
+				if (isStaticInternalLink(props, rawTo, attrs.download !== void 0)) {
+					if (props.custom) return () => renderStaticCustomLink(props, slots, router, rawTo);
+					return () => renderStaticInternalLink(props, slots, router, rawTo);
+				}
+			}
+			const routerLinkComponent = resolveComponent("RouterLink");
+			const { to, href, navigate, isExternal, hasTarget, isAbsoluteUrl, download } = useLinkTarget(props, attrs);
+			const prefetched = shallowRef(false);
+			const el = void 0;
+			const elRef = void 0;
+			function shouldPrefetch(mode) {
+				return false;
+			}
+			async function prefetch(nuxtApp = useNuxtApp()) {}
+			return () => {
+				const target = props.target || null;
+				const rel = firstNonUndefined(props.noRel ? "" : props.rel, options.externalRelAttribute, isAbsoluteUrl.value || hasTarget.value ? "noopener noreferrer" : "") || null;
+				const getCustomSlotProps = (routerLinkSlotProps) => ({
+					navigate,
+					get route() {
+						if (!href.value) return;
+						const url = new URL(href.value, "http://localhost");
+						return {
+							path: url.pathname,
+							fullPath: url.pathname,
+							get query() {
+								return url.search ? parseQuery(url.search) : {};
+							},
+							hash: url.hash,
+							params: {},
+							name: void 0,
+							matched: [],
+							redirectedFrom: void 0,
+							meta: {},
+							href: href.value
+						};
+					},
+					rel,
+					target,
+					isExternal: isExternal.value || hasTarget.value,
+					isActive: false,
+					isExactActive: false,
+					...routerLinkSlotProps,
+					href: typeof routerLinkSlotProps?.href === "string" ? sanitizeAnchorHref(routerLinkSlotProps.href) : href.value,
+					prefetch,
+					prefetched: prefetched.value,
+					shouldPrefetch
+				});
+				if (!isExternal.value && !download.value && !hasTarget.value && !isHashLinkWithoutHashMode(to.value)) {
+					const routerLinkProps = {
+						ref: elRef,
+						to: to.value,
+						activeClass: props.activeClass || options.activeClass,
+						exactActiveClass: props.exactActiveClass || options.exactActiveClass,
+						replace: props.replace,
+						ariaCurrentValue: props.ariaCurrentValue,
+						custom: props.custom
+					};
+					if (!props.custom) routerLinkProps.rel = props.rel || void 0;
+					return h(routerLinkComponent, routerLinkProps, props.custom && slots.default ? { default: (slotProps) => slots.default(getCustomSlotProps(slotProps)) } : slots.default);
+				}
+				if (props.custom) {
+					if (!slots.default) return null;
+					return slots.default(getCustomSlotProps());
+				}
+				return h("a", {
+					ref: el,
+					href: href.value || null,
+					rel,
+					target,
+					onClick: async (event) => {
+						if (isExternal.value || hasTarget.value || download.value) return;
+						event.preventDefault();
+						try {
+							const encodedHref = encodeRoutePath(href.value ?? "");
+							return await (props.replace ? router.replace(encodedHref) : router.push(encodedHref));
+						} finally {}
+					}
+				}, slots.default?.());
+			};
+		}
+	});
+	component.__ssrLink = resolveSsrLink;
+	return component;
+}
+var NuxtLink = /* @__PURE__ */ defineNuxtLink(nuxtLinkDefaults);
+function isSameRouteRecord(a, b) {
+	return (a.aliasOf || a) === (b.aliasOf || b);
+}
+function getOriginalPath(record) {
+	return record ? record.aliasOf ? record.aliasOf.path : record.path : "";
+}
+function isEquivalentArray(a, b) {
+	return Array.isArray(b) ? a.length === b.length && a.every((value, i) => value === b[i]) : a.length === 1 && a[0] === b;
+}
+function isSameParamValue(a, b) {
+	return Array.isArray(a) ? isEquivalentArray(a, b) : Array.isArray(b) ? isEquivalentArray(b, a) : (a && a.valueOf()) === (b && b.valueOf());
+}
+function isSameRouteLocationParams(a, b) {
+	if (Object.keys(a).length !== Object.keys(b).length) return false;
+	for (const key in a) if (!isSameParamValue(a[key], b[key])) return false;
+	return true;
+}
+/** The link state `<RouterLink>` exposes for an internal location, resolving `route` when it is read. */
+var StaticLink = class {
+	href;
+	isActive;
+	isExactActive;
+	navigate;
+	#router;
+	#to;
+	#route;
+	constructor(router, to, route, href, isActive, isExactActive, replace) {
+		this.href = sanitizeAnchorHref(href);
+		this.isActive = isActive;
+		this.isExactActive = isExactActive;
+		this.navigate = async () => {
+			await navigateTo(href, { replace });
+		};
+		this.#router = router;
+		this.#to = to;
+		this.#route = route;
+	}
+	get route() {
+		return this.#route ??= this.#router.resolve(this.#to);
+	}
+};
+var DIRECT_RENDER_PROPS = /* @__PURE__ */ new Set([
+	"key",
+	"to",
+	"class",
+	"style",
+	"rel",
+	"activeClass",
+	"exactActiveClass",
+	"ariaCurrentValue",
+	"prefetchOn",
+	"prefetchedClass"
+]);
+var COMPONENT_RENDER_KEYS = /* @__PURE__ */ new Set([
+	"href",
+	"target",
+	"noRel",
+	"prefetch",
+	"noPrefetch",
+	"replace",
+	"external",
+	"custom",
+	"trailingSlash",
+	"viewTransition",
+	"ref",
+	"ref_for",
+	"ref_key",
+	"innerHTML",
+	"textContent"
+]);
+function directRenderProps(raw) {
+	let props = raw;
+	let attrs;
+	for (const key in raw) {
+		const name = key.includes("-") ? camelize(key) : key;
+		if (!DIRECT_RENDER_PROPS.has(name)) {
+			if (COMPONENT_RENDER_KEYS.has(name) || key.startsWith("onVnode")) return;
+			(attrs ??= {})[key] = raw[key];
+		} else if (name !== key) {
+			if (props === raw) props = { ...raw };
+			props[name] = raw[key];
+		}
+	}
+	if (attrs) {
+		if (props === raw) props = { ...raw };
+		props.attrs = attrs;
+	}
+	return props;
+}
+function includesParams(outer, inner) {
+	for (const key in inner) {
+		const innerValue = inner[key];
+		const outerValue = outer[key];
+		if (typeof innerValue === "string") {
+			if (innerValue !== outerValue) return false;
+		} else if (!Array.isArray(outerValue) || outerValue.length !== innerValue.length || innerValue.some((value, i) => value.valueOf() !== outerValue[i].valueOf())) return false;
+	}
+	return true;
+}
+function activeRecordIndex(route, currentRoute) {
+	const { matched } = route;
+	const { length } = matched;
+	const routeMatched = matched[length - 1];
+	const currentMatched = currentRoute.matched;
+	if (!routeMatched || !currentMatched.length) return -1;
+	const index = currentMatched.findIndex(isSameRouteRecord.bind(null, routeMatched));
+	if (index > -1) return index;
+	const parentRecordPath = getOriginalPath(matched[length - 2]);
+	return length > 1 && getOriginalPath(routeMatched) === parentRecordPath && currentMatched[currentMatched.length - 1].path !== parentRecordPath ? currentMatched.findIndex(isSameRouteRecord.bind(null, matched[length - 2])) : index;
+}
+/** Resolve an active-link class, falling back from the per-link value to the router-wide one. */
+function getLinkClass(propClass, globalClass, defaultClass) {
+	return propClass ?? globalClass ?? defaultClass;
+}
+function applyTrailingSlashBehavior(to, trailingSlash) {
+	if (trailingSlash !== "append" && trailingSlash !== "remove") return to;
+	const normalizeFn = trailingSlash === "append" ? withTrailingSlash : withoutTrailingSlash;
+	if (hasProtocol(to) && !to.startsWith("http")) return to;
+	return normalizeFn(to, true);
+}
 // ../../node_modules/nuxt/dist/app/components/route-provider.js
 var defineRouteProvider = (name = "RouteProvider") => defineComponent({
 	name,
@@ -2550,18 +3227,69 @@ function useFavorites() {
 var app_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "app",
 	__ssrInlineRender: true,
-	setup(__props) {
+	async setup(__props) {
+		let __temp, __restore;
 		useFavorites();
 		useSiteSeo();
 		useLegalSync();
 		useSitePresence();
+		const { controls, offline, hidden, admin } = useAvailability();
+		controls.value = ([__temp, __restore] = withAsyncContext(() => $fetch$1("/api/availability")), __temp = await __temp, __restore(), __temp);
+		if (offline.value || hidden.value) {
+			const event = useRequestEvent();
+			setResponseStatus(event, offline.value ? 503 : 404);
+			if (!offline.value) event.node.res.setHeader("X-Robots-Tag", "noindex");
+			if (offline.value) event.node.res.setHeader("Retry-After", 120);
+			event.node.res.setHeader("Cache-Control", "private, no-store");
+		}
 		return (_ctx, _push, _parent, _attrs) => {
 			_push(`<!--[-->`);
 			_push(ssrRenderComponent(ServerPlaceholder, null, null, _parent));
 			_push(ssrRenderComponent(nuxt_layout_default, null, {
 				default: withCtx((_, _push, _parent, _scopeId) => {
-					if (_push) _push(ssrRenderComponent(page_default, { "page-key": (route) => route.path }, null, _parent, _scopeId));
-					else return [createVNode(page_default, { "page-key": (route) => route.path }, null, 8, ["page-key"])];
+					if (_push) {
+						if (unref(offline) || unref(hidden)) {
+							_push(`<section class="shell py-24 text-center"${_scopeId}><h1 class="page-title justify-center"${_scopeId}>${ssrInterpolate(unref(offline) ? "Технические работы" : "Раздел временно недоступен")}</h1><p class="my-6 text-muted"${_scopeId}>${ssrInterpolate(unref(offline) ? "Обновляем GORA. Страница откроется автоматически, когда закончим." : "Загляни позже или выбери другую игру.")}</p>`);
+							_push(ssrRenderNuxtLink(NuxtLink, {
+								class: "btn secondary",
+								to: unref(offline) ? "/login" : "/"
+							}, {
+								default: withCtx((_, _push, _parent, _scopeId) => {
+									if (_push) _push(`${ssrInterpolate(unref(offline) ? "Войти" : "На главную")}`);
+									else return [createTextVNode(toDisplayString(unref(offline) ? "Войти" : "На главную"), 1)];
+								}),
+								_: 1
+							}, _parent, _scopeId));
+							_push(`</section>`);
+						} else _push(`<!---->`);
+						if (unref(admin) && unref(controls).maintenance) _push(`<p class="shell py-3 text-accent"${_scopeId}> Идут технические работы. Сайт виден только администраторам. </p>`);
+						else _push(`<!---->`);
+						if (!unref(offline) && !unref(hidden)) _push(ssrRenderComponent(page_default, { "page-key": (route) => route.path }, null, _parent, _scopeId));
+						else _push(`<!---->`);
+					} else return [
+						unref(offline) || unref(hidden) ? (openBlock(), createBlock("section", {
+							key: 0,
+							class: "shell py-24 text-center"
+						}, [
+							createVNode("h1", { class: "page-title justify-center" }, toDisplayString(unref(offline) ? "Технические работы" : "Раздел временно недоступен"), 1),
+							createVNode("p", { class: "my-6 text-muted" }, toDisplayString(unref(offline) ? "Обновляем GORA. Страница откроется автоматически, когда закончим." : "Загляни позже или выбери другую игру."), 1),
+							createVNode(NuxtLink, {
+								class: "btn secondary",
+								to: unref(offline) ? "/login" : "/"
+							}, {
+								default: withCtx(() => [createTextVNode(toDisplayString(unref(offline) ? "Войти" : "На главную"), 1)]),
+								_: 1
+							}, 8, ["to"])
+						])) : createCommentVNode("", true),
+						unref(admin) && unref(controls).maintenance ? (openBlock(), createBlock("p", {
+							key: 1,
+							class: "shell py-3 text-accent"
+						}, " Идут технические работы. Сайт виден только администраторам. ")) : createCommentVNode("", true),
+						!unref(offline) && !unref(hidden) ? (openBlock(), createBlock(page_default, {
+							key: 2,
+							"page-key": (route) => route.path
+						}, null, 8, ["page-key"])) : createCommentVNode("", true)
+					];
 				}),
 				_: 1
 			}, _parent));
@@ -2672,5 +3400,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch as $, ApiError as A, asyncDataDefaults as B, ClientOnly as C, isUntrustedError as D, defineNuxtRouteMiddleware as E, nuxt_layout_default as F, entry as G, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, useNuxtApp as h, errorText as i, achievementIcon as j, useFavorites as k, encodeRoutePath as l, isAbsoluteHref as m, hashMode as n, navigateTo as o, parseQuery as p, isRootedPath as q, resolveRouteObject as r, sanitizeAnchorHref as s, nuxtLinkDefaults as t, useRoute as u, tryUseNuxtApp as v, vforBound as w, fetchDefaults as x, prodReporters as y, docsBase as z };
+export { $fetch$1 as $, ApiError as A, ClientOnly as C, NuxtLink as N, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, useNuxtApp as h, errorText as i, achievementIcon as j, useFavorites as k, fetchDefaults as l, useRequestFetch as m, docsBase as n, asyncDataDefaults as o, prodReporters as p, isUntrustedError as q, useAvailability as r, ssrRenderNuxtLink as s, tryUseNuxtApp as t, useRoute as u, vforBound as v, defineNuxtRouteMiddleware as w, navigateTo as x, nuxt_layout_default as y, entry as z };
 //# sourceMappingURL=entry.mjs.map

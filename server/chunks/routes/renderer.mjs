@@ -1,4 +1,4 @@
-import { b as appId, u as unheadOptions, e as appHead, f as createHead, N as NUXT_PRERENDER_NO_SSR_ROUTES, h as appSpaLoaderTag, i as appSpaLoaderAttrs, j as appRootTag, k as appRootAttrs, l as appTeleportTag, m as appTeleportAttrs, n as NUXT_PAGE_PATTERNS, o as NUXT_NO_SCRIPTS_PATTERNS, r as relative, p as joinURL, q as getQuery, t as destr, v as appComponentHead, w as NUXT_SSR_STREAMING, x as renderSSRHeadOptions, y as useRuntimeConfig, z as joinRelativeURL, A as writeEarlyHints, c as createError, B as toPortableEvent, C as useNitroApp, D as getRouteRules, E as defineRenderHandler, F as toRequestEvent, s as setResponseHeader } from '../nitro/nitro.mjs';
+import { b as appId, e as unheadOptions, f as appHead, h as createHead, N as NUXT_PRERENDER_NO_SSR_ROUTES, i as appSpaLoaderTag, j as appSpaLoaderAttrs, k as appRootTag, l as appRootAttrs, m as appTeleportTag, n as appTeleportAttrs, o as NUXT_PAGE_PATTERNS, p as NUXT_NO_SCRIPTS_PATTERNS, r as relative, q as joinURL, t as getQuery, v as destr, w as appComponentHead, x as NUXT_SSR_STREAMING, y as renderSSRHeadOptions, u as useRuntimeConfig, z as joinRelativeURL, A as writeEarlyHints, c as createError, B as toPortableEvent, C as useNitroApp, D as getRouteRules, E as defineRenderHandler, F as toRequestEvent, s as setResponseHeader } from '../nitro/nitro.mjs';
 import { createRenderer, getRequestDependencies, getPreloadLinks, getPrefetchLinks } from 'vue-bundle-renderer/runtime';
 import { prepareHeadInput, propsToString, renderSSRHead } from 'unhead/server';
 import { defineDiagnostics, createConsoleReporter } from 'nostics';
@@ -196,7 +196,7 @@ function lazyCachedFunction(fn) {
 // src/runtime/server/renderer/build-files.ts
 const APP_ROOT_OPEN_TAG = `<${appRootTag}${propsToString(appRootAttrs)}>`;
 const APP_ROOT_CLOSE_TAG = `</${appRootTag}>`;
-const getServerEntry = () => import('../virtual/entry.mjs').then(function (n) { return n.G; }).then((r) => r.default || r);
+const getServerEntry = () => import('../virtual/entry.mjs').then(function (n) { return n.z; }).then((r) => r.default || r);
 const getPrecomputedDependencies = () => import('../virtual/precomputed.mjs').then((r) => "default" in r ? r.default : r).then((r) => typeof r === "function" ? r() : r);
 /** Load the build artifacts for a set of renderer options, caching each of them on the returned object. */
 function createBuildFiles(options) {
@@ -617,7 +617,7 @@ function renderHTMLDocumentChunks(html, appChunks) {
 	];
 }
 
-const entryFileName = "4rLjGVfq.js";
+const entryFileName = "C3a6V4gB.js";
 
 /** A stylesheet Vite serves inline in development, which needs no link. */
 function isDevInlineStyle(file) {
