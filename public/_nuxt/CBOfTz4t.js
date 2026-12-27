@@ -1,0 +1,1 @@
+function e(e,t){let n=255*e.length,r=e.reduce((e,n,r)=>e+Math.abs(n-t[r]),0);return Math.round((n-r)*1e3/n)/10}export{e as t};

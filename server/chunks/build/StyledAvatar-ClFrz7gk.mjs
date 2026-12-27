@@ -940,5 +940,5 @@ StyledAvatar_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) =>
 };
 var StyledAvatar_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(StyledAvatar_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-f0473627"]]), { __name: "StyledAvatar" });
 
-export { PlayerAvatar_default as P, StyledAvatar_default as S, artPath as a, slots as b, themes as c, downloadAvatar as d, itemName as e, collections as f, stackInventory as g, collectionAlbum as h, isCollectionAchievement as i, craftRecipes as j, craftExtras as k, nickAttrs as n, rarities as r, slotKeys as s, tiers as t };
+export { PlayerAvatar_default as P, StyledAvatar_default as S, artPath as a, slotKeys as b, themes as c, downloadAvatar as d, itemName as e, collections as f, collectionAlbum as g, craftRecipes as h, isCollectionAchievement as i, craftExtras as j, stackInventory as k, nickAttrs as n, rarities as r, slots as s, tiers as t };
 //# sourceMappingURL=StyledAvatar-ClFrz7gk.mjs.map

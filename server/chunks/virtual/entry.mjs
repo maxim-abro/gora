@@ -1223,12 +1223,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-ChfYWPqn.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-DlcXyzGD.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-DNb9SspT.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-CPJ467Tk.mjs'))
 	},
 	{
 		name: "login",
@@ -1265,7 +1265,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-JoO2RTye.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-CZF6ee8r.mjs'))
 	},
 	{
 		name: "tests",
@@ -1699,7 +1699,7 @@ function openNotificationStream(base, refresh, restore, dashboard) {
 		ws.onmessage = ({ data }) => {
 			if (socket !== ws) return;
 			if (data === "ready") failures = 0;
-			if (data === "ready" || data === "changed") refresh();
+			if (data === "ready" || data === "changed") refresh(data);
 		};
 		ws.onclose = async ({ code }) => {
 			if (socket !== ws) return;
@@ -1878,7 +1878,17 @@ function createProgress(account, api) {
 	let queue = Promise.resolve();
 	let generation = 0;
 	let refreshTimer;
-	function scheduleProgressRefresh() {
+	let firstRead;
+	function cancelFirstRead() {
+		if (firstRead === void 0) return;
+		(void 0).clearTimeout(firstRead);
+		firstRead = void 0;
+	}
+	function scheduleProgressRefresh(streamReady = false) {
+		if (firstRead !== void 0) {
+			if (streamReady) syncProgress();
+			return;
+		}
 		if (refreshTimer !== void 0 || !account.value) return;
 		refreshTimer = (void 0).setTimeout(() => {
 			refreshTimer = void 0;
@@ -1886,6 +1896,7 @@ function createProgress(account, api) {
 		}, 120);
 	}
 	function syncProgress(input) {
+		cancelFirstRead();
 		const current = generation;
 		const task = queue.then(async () => {
 			if (current !== generation || !account.value) return;
@@ -1913,7 +1924,7 @@ function createProgress(account, api) {
 					daily: type === "expedition" || type === "ascent" || type === "hero" || type === "color" || type === "quiz"
 				};
 			} catch (error) {
-				if (input?.type === "avatar/regenerate") throw error;
+				if (input?.type === "avatar/regenerate" || input?.type === "expedition") throw error;
 				if (current === generation) progressFailed.value = true;
 			}
 		});
@@ -1940,6 +1951,7 @@ function createProgress(account, api) {
 	watch(account, (user, previous) => {
 		if (user?.id !== previous?.id) {
 			generation++;
+			cancelFirstRead();
 			if (refreshTimer !== void 0) (void 0).clearTimeout(refreshTimer);
 			refreshTimer = void 0;
 			queue = Promise.resolve();
@@ -1947,7 +1959,9 @@ function createProgress(account, api) {
 			progress.value = void 0;
 			progressFailed.value = false;
 		}
-		if (user) syncProgress();
+		if (!user || user.mustChangePassword) return;
+		if (user.id === previous?.id && !previous?.mustChangePassword) scheduleProgressRefresh();
+		else firstRead = (void 0).setTimeout(() => void syncProgress(), 350);
 	}, { flush: "sync" });
 	return {
 		progress,
@@ -2005,9 +2019,9 @@ function createSession(base) {
 		watch(() => account.value?.mustChangePassword ? void 0 : account.value?.id, (id, _, cleanup) => {
 			if (!id) return;
 			let active = true;
-			function refresh() {
+			function refresh(event) {
 				Promise.allSettled(scoreRequests).then(() => {
-					if (active) progress.scheduleProgressRefresh();
+					if (active) progress.scheduleProgressRefresh(event === "ready");
 				});
 			}
 			const close = openNotificationStream(base, refresh, restore);
@@ -2261,7 +2275,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BvnkfOq7.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-rmGkwXgo.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
