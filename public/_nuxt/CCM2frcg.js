@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import"./BoIGozAS.js";import{It as e,Ut as t,en as n}from"#entry";import{t as r}from"./Nf5JP-g9.js";var i=t({__name:`[project]`,setup(t){return(t,i)=>(n(),e(r,{section:`tests`}))}});export{i as default};
