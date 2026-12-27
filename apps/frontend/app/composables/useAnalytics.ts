@@ -6,7 +6,12 @@ function useEventSender() {
   const { api } = useSession()
   const { state, refresh } = useLegal()
   const { account } = useSession()
-  const enabled = () => state.value?.analytics === true && (!account.value || state.value.terms)
+  const { offline, hidden } = useAvailability()
+  const enabled = () =>
+    !offline.value &&
+    !hidden.value &&
+    state.value?.analytics === true &&
+    (!account.value || state.value.terms)
   return async (project?: AnalyticsProject) => {
     if (!enabled()) return
     try {

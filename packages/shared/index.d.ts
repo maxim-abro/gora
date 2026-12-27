@@ -96,7 +96,13 @@ export type HistoryAccount = {
   email: string | null
 }
 export type UserChangeField =
-  | { field: 'inventory'; action: 'grant' | 'remove' | 'clear'; before: number; after: number; item?: CosmeticDesign & { serial: number | null } }
+  | {
+      field: 'inventory'
+      action: 'grant' | 'remove' | 'clear'
+      before: number
+      after: number
+      item?: CosmeticDesign & { serial: number | null }
+    }
   | { field: 'xp' | 'level' | 'balance' | 'items' | 'designs' | 'badges'; before: number; after: number }
   | { field: 'sessions'; before: number | null; after: number }
   | { field: 'role'; before: Role; after: Role }
@@ -112,7 +118,8 @@ export type UserChange = {
 }
 export type UserHistory = { items: UserChange[]; total: number; player: HistoryAccount | null }
 
-export type PackTheme = 'frost' | 'neon' | 'sun' | 'forest' | 'racing' | 'newyear' | 'magic' | 'citadel' | 'ruins' | 'vhs'
+export type PackTheme =
+  'frost' | 'neon' | 'sun' | 'forest' | 'racing' | 'newyear' | 'magic' | 'citadel' | 'ruins' | 'vhs'
 export type CosmeticSlot = 'frame' | 'background' | 'nickname'
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }
@@ -154,6 +161,8 @@ export type SellDuplicates = { quote: string; keep: string[] }
 export type SellStack = { quote: string; keepId: string }
 export type CraftItems = { ingredients: string[]; revision: string }
 export type Inventory = {
+  totalItems?: number
+  stackSizes?: Record<string, number>
   items: CosmeticItem[]
   collected?: CosmeticDesign[]
   opened: number
@@ -165,7 +174,11 @@ export type Inventory = {
   sold?: number
 }
 
-export type TrailCheckpoint = { rulesVersion?: number; revision: string; state: import('./expedition.mjs').Save }
+export type TrailCheckpoint = {
+  rulesVersion?: number
+  revision: string
+  state: import('./expedition.mjs').Save
+}
 export type ExpeditionCompletion = {
   rulesVersion?: number
   action: 'open' | 'start' | 'reset' | 'buy' | 'finish' | 'equip'
@@ -175,7 +188,8 @@ export type ExpeditionCompletion = {
   frames?: number[]
 }
 export type AscentCompletion = { day: number; jumps: number[] }
-export type AnalyticsProject = 'ascent' | 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
+export type AnalyticsProject =
+  'ascent' | 'choices' | 'start' | 'interface' | 'memory' | 'hero-rgb' | 'color' | 'duel' | 'cinema' | 'raid'
 export type SiteEvent = { browserId: string; launch?: { id: string; project: AnalyticsProject } }
 export type DashboardPeriod = 1 | 7 | 30
 export interface DashboardDay {
@@ -232,18 +246,29 @@ export type LegalState = {
   configured: boolean
 }
 export type LegalRecord = {
-  id: string; key: LegalKey | 'consent'; version: number; granted: boolean; at: string
-  publicId: string | null; nickname: string | null; options: Visibility | null
+  id: string
+  key: LegalKey | 'consent'
+  version: number
+  granted: boolean
+  at: string
+  publicId: string | null
+  nickname: string | null
+  options: Visibility | null
 }
 export type LegalTicket = {
-  id: string; topic: 'privacy' | 'rights' | 'support'
-  email: string; message: string; version:number; createdAt: string; closedAt: string | null
+  id: string
+  topic: 'privacy' | 'rights' | 'support'
+  email: string
+  message: string
+  version: number
+  createdAt: string
+  closedAt: string | null
 }
 export type LegalHistory = Omit<LegalDocument, 'key'> & { key: LegalRecord['key']; editor: string | null }
 export type LegalOverview = LegalCatalog & {
-  drafts: {key: LegalKey; body: string; revision: number; base: number}[]
+  drafts: { key: LegalKey; body: string; revision: number; base: number }[]
   history: LegalHistory[]
-  reviews: {key:string;at:string;reviewer:string|null}[]
+  reviews: { key: string; at: string; reviewer: string | null }[]
 }
 
 export interface GameSuggestion {
@@ -309,10 +334,11 @@ export interface InterfaceList {
 }
 
 export type InterfaceScore = { played: number; correct: number }
-export type InterfaceQuestion = InterfaceScore & (
-  | { state: 'play'; attemptId: string; image: string; replay: boolean; hint?: string }
-  | { state: 'empty' | 'finished' }
-)
+export type InterfaceQuestion = InterfaceScore &
+  (
+    | { state: 'play'; attemptId: string; image: string; replay: boolean; hint?: string }
+    | { state: 'empty' | 'finished' }
+  )
 export interface InterfaceCredit {
   source: string
   author: string
@@ -328,6 +354,7 @@ export type InterfaceResult = InterfaceScore & {
 }
 
 export type ClientFault = {
+  version?: string
   kind: 'vue' | 'runtime' | 'promise'
   area: 'games' | 'inventory' | 'site'
 }
@@ -382,7 +409,13 @@ export interface PublicPlayer {
 
 export interface XpBoard {
   players: number
-  top: (Omit<PublicPlayer,'publicId'> & {publicId:string|null; rank: number; xp: number; level: number; unlocked: number|null })[]
+  top: (Omit<PublicPlayer, 'publicId'> & {
+    publicId: string | null
+    rank: number
+    xp: number
+    level: number
+    unlocked: number | null
+  })[]
 }
 
 export interface PlayerProfile extends PublicPlayer {
@@ -408,4 +441,34 @@ export interface PlayerProfile extends PublicPlayer {
     colors: number
     colorAccuracy: number | null
   }
+}
+
+export type Feature = AnalyticsProject | 'shop' | 'craft' | 'museum'
+export type FeatureMode = 'everyone' | 'admin' | 'off'
+export type Controls = {
+  revision: number
+  maintenance: boolean
+  flags: Partial<Record<Feature, FeatureMode>>
+}
+export type Operations = {
+  samples: {
+    time: string
+    cpu: number
+    ram: number
+    http: number | null
+    sql: number | null
+    errors: number
+  }[]
+  faults: { component: string; version: string; area: string; kind: string; hits: number; last: string }[]
+  releases: { component: string; version: string; sha: string; time: string }[]
+  changes: { revision: number; time: string; settings: Controls }[]
+}
+export type Economy = {
+  earned: number
+  sold: number
+  packs: number
+  packSpend: number
+  otherSpend: number
+  drops: { source: string; rarity: string; amount: number }[]
+  retention: { days: number; eligible: number; returned: number }[]
 }

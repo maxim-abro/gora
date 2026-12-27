@@ -26,9 +26,20 @@
     "test:backend": "npm test -w apps/backend",
     "test:admin": "npm run test -w apps/admin",
     "check:ssr": "npm run check:ssr -w apps/frontend --",
-    "migrate": "npm run migrate -w apps/backend"
+    "migrate": "npm run migrate -w apps/backend",
+    "lint": "eslint apps packages scripts --max-warnings=0",
+    "format": "prettier --write",
+    "format:check": "node scripts/check-format.mjs",
+    "test:e2e": "bash scripts/browser.sh",
+    "test:monitor": "node --test scripts/uptime.test.mjs"
   },
   "devDependencies": {
-    "concurrently": "^10.1.0"
+    "concurrently": "^10.1.0",
+    "eslint": "9.39.4",
+    "eslint-plugin-vue": "10.8.0",
+    "playwright": "1.58.2",
+    "prettier": "3.10.3",
+    "typescript-eslint": "8.56.0",
+    "vue-eslint-parser": "10.4.0"
   }
 }

@@ -6,15 +6,56 @@ import { themes, rarities, tiers, slots, slotKeys, nickAttrs, itemName } from '~
 const { wardrobe = false } = defineProps<{ wardrobe?: boolean }>()
 const route = useRoute()
 const album = computed(() => route.query.tab === 'collections')
+const { allowed } = useAvailability()
 const crafting = computed(() => route.query.tab === 'craft')
-const {state:legal}=useLegal()
+const { state: legal } = useLegal()
 const {
-  account, ready, inventory, catalog, packThemes, dialog, loadError, error, busy,
-  balance, seed, nickname, items, badges, active, tier, revealing, waitSeconds,
-  order, drops, bundles, stock, short, login, load, inspect, dismiss, reset,
-  change, craft, sale, selling, sold, filter, rarity, selectedCopies, stacks,
-  keptSerials, visible, equipped, outfit,
+  account,
+  ready,
+  inventory,
+  catalog,
+  packThemes,
+  dialog,
+  loadError,
+  error,
+  busy,
+  balance,
+  seed,
+  nickname,
+  items,
+  badges,
+  active,
+  tier,
+  revealing,
+  waitSeconds,
+  order,
+  drops,
+  bundles,
+  stock,
+  short,
+  login,
+  load,
+  inspect,
+  dismiss,
+  reset,
+  change,
+  craft,
+  sale,
+  selling,
+  sold,
+  filter,
+  rarity,
+  selectedCopies,
+  stacks,
+  keptSerials,
+  visible,
+  equipped,
+  outfit,
 } = useInventory(wardrobe)
+const total = computed(() => inventory.value?.totalItems ?? items.value.length)
+function count(key: string, copies: unknown[]) {
+  return inventory.value?.stackSizes?.[key] ?? copies.length
+}
 </script>
 
 <template>
@@ -30,7 +71,7 @@ const {
         <NuxtLink class="btn secondary" :to="wardrobe ? '/shop' : '/inventory'">
           <ShoppingBag v-if="wardrobe" :size="18" /><Backpack v-else :size="18" />
           {{ wardrobe ? 'Магазин' : 'Инвентарь'
-          }}<span v-if="!wardrobe && items.length" class="text-muted">{{ items.length }}</span>
+          }}<span v-if="!wardrobe && items.length" class="text-muted">{{ total }}</span>
         </NuxtLink>
       </div>
     </header>
@@ -46,7 +87,9 @@ const {
         <div class="copy">
           <small><Layers :size="16" />{{ packThemes.length }} коллекций · 3 предмета</small>
           <h2>Универсальный пак</h2>
-          <p>Внутри рамка аватара, фон профиля и цвет ника. У каждой вещи своя случайная коллекция и редкость.</p>
+          <p>
+            Внутри рамка аватара, фон профиля и цвет ника. У каждой вещи своя случайная коллекция и редкость.
+          </p>
           <button class="btn primary" @click="inspect">
             Посмотреть пак
             <span v-if="catalog" class="cost"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
@@ -62,8 +105,9 @@ const {
           </li>
         </ul>
         <p>
-          Для каждого предмета коллекция выбирается отдельно. Шанс каждой серии — 1 из {{ packThemes.length }}. У каждого легендарного дизайна всего 50 экземпляров.
-          Когда они закончатся, вместо легендарной вещи выпадет эпическая.
+          Для каждого предмета коллекция выбирается отдельно. Шанс каждой серии — 1 из
+          {{ packThemes.length }}. У каждого легендарного дизайна всего 50 экземпляров. Когда они закончатся,
+          вместо легендарной вещи выпадет эпическая.
         </p>
       </section>
       <div class="notes">
@@ -74,31 +118,61 @@ const {
           >
         </p>
         <p>
-          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. За первую вещь из каждой коллекции, кроме «Полярной ночи», «Неон-сити» и «Затерянного храма», получишь по 20 XP.
-          Собери все 15 вещей любой коллекции и получи её достижение и 100 XP.
-          Надень вещи всех трёх типов и получи ещё 25 XP.
-          За первое открытие пяти паков сразу получишь достижение «Дай пять!» и 25 XP.
+          <Sparkles :size="19" class="text-accent" />Первый пак даёт 15 XP. За первую вещь из каждой
+          коллекции, кроме «Полярной ночи», «Неон-сити» и «Затерянного храма», получишь по 20 XP. Собери все
+          15 вещей любой коллекции и получи её достижение и 100 XP. Надень вещи всех трёх типов и получи ещё
+          25 XP. За первое открытие пяти паков сразу получишь достижение «Дай пять!» и 25 XP.
         </p>
       </div>
     </template>
     <template v-else-if="inventory">
       <nav class="inventory-tabs" aria-label="Разделы инвентаря">
-        <NuxtLink to="/inventory" :class="{ selected: !album && !crafting }" :aria-current="!album && !crafting ? 'page' : 'false'">
+        <NuxtLink
+          to="/inventory"
+          :class="{ selected: !album && !crafting }"
+          :aria-current="!album && !crafting ? 'page' : 'false'"
+        >
           <Backpack :size="17" />Мои вещи
         </NuxtLink>
-        <NuxtLink to="/inventory?tab=collections" :class="{ selected: album }" :aria-current="album ? 'page' : 'false'">
+        <NuxtLink
+          to="/inventory?tab=collections"
+          :class="{ selected: album }"
+          :aria-current="album ? 'page' : 'false'"
+        >
           <Layers :size="17" />Коллекции
         </NuxtLink>
-        <NuxtLink to="/inventory?tab=craft" :class="{ selected: crafting }" :aria-current="crafting ? 'page' : 'false'">
+        <NuxtLink
+          v-if="allowed('craft')"
+          to="/inventory?tab=craft"
+          :class="{ selected: crafting }"
+          :aria-current="crafting ? 'page' : 'false'"
+        >
           <Hammer :size="17" />Крафт
         </NuxtLink>
       </nav>
-      <CollectionAlbum v-if="album" :collected="inventory.collected ?? items" :name="nickname" :seed="seed" :badges="badges" :available="packThemes" />
+      <CollectionAlbum
+        v-if="album"
+        :collected="inventory.collected ?? items"
+        :name="nickname"
+        :seed="seed"
+        :badges="badges"
+        :available="packThemes"
+      />
       <template v-else-if="crafting">
-        <InventoryCraft v-if="catalog?.craft && inventory.craftRevision" :rules="catalog.craft"
-          :items="items" :revision="inventory.craftRevision" :name="nickname" :seed="seed"
-          :badge="badges.find(b => b.id === 'craft')" :busy="busy || !!loadError" :submit="craft" />
-        <p v-else class="empty">Крафт временно недоступен. <button class="underline" @click="load">Обновить</button></p>
+        <InventoryCraft
+          v-if="catalog?.craft && inventory.craftRevision"
+          :rules="catalog.craft"
+          :items="items"
+          :revision="inventory.craftRevision"
+          :name="nickname"
+          :seed="seed"
+          :badge="badges.find(b => b.id === 'craft')"
+          :busy="busy || !!loadError"
+          :submit="craft"
+        />
+        <p v-else class="empty">
+          Крафт временно недоступен. <button class="underline" @click="load">Обновить</button>
+        </p>
       </template>
       <template v-else>
         <div class="fitting">
@@ -109,16 +183,22 @@ const {
             <strong class="break-anywhere block text-2xl" v-bind="nickAttrs(outfit.nickname)">{{
               nickname
             }}</strong>
-            <NuxtLink v-if="account && legal?.visibility.profile" :to="'/players/' + account.publicId">Посмотреть профиль ↗</NuxtLink>
+            <NuxtLink v-if="account && legal?.visibility.profile" :to="'/players/' + account.publicId"
+              >Посмотреть профиль ↗</NuxtLink
+            >
           </div>
         </div>
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
           <p role="status" class="text-muted">
-            Надето {{ equipped.length }} из 3 · Вещей {{ items.length }} · Дизайнов {{ stacks.length }}
+            Надето {{ equipped.length }} из 3 · Вещей {{ total }} · Дизайнов {{ stacks.length }}
           </p>
-          <NuxtLink v-if="badges.length" to="/account?achievements=collections"
-            class="inline-flex items-center gap-1.5 py-1 font-semibold text-accent hover:underline">
-            <Trophy :size="16" />Достижения коллекций · {{ badges.filter(b => b.unlocked).length }} / {{ badges.length }}
+          <NuxtLink
+            v-if="badges.length"
+            to="/account?achievements=collections"
+            class="inline-flex items-center gap-1.5 py-1 font-semibold text-accent hover:underline"
+          >
+            <Trophy :size="16" />Достижения коллекций · {{ badges.filter(b => b.unlocked).length }} /
+            {{ badges.length }}
             <ChevronRight :size="16" />
           </NuxtLink>
         </div>
@@ -146,7 +226,9 @@ const {
             <Check :size="18" />
             <template v-if="sold">
               Продано дубликатов · {{ sold }}
-              <span class="price">+{{ sold }} <CrystalIcon class="size-5" /><span class="sr-only">к балансу</span></span>
+              <span class="price"
+                >+{{ sold }} <CrystalIcon class="size-5" /><span class="sr-only">к балансу</span></span
+              >
             </template>
             <template v-else>Эти дубликаты уже проданы.</template>
           </p>
@@ -172,11 +254,11 @@ const {
             <article v-for="{ key, item, copies, keep } in visible" :key="key" class="owned">
               <InventoryActions
                 :keep="keep"
-                :count="copies.length - 1"
+                :count="count(key, copies) - 1"
                 :disabled="busy || !sale || !!loadError"
                 @sell="change('sell', keep)"
               />
-              <ShopItem :item="item" :seed="seed" :name="nickname" :count="copies.length" />
+              <ShopItem :item="item" :seed="seed" :name="nickname" :count="count(key, copies)" />
               <small>{{ themes[item.theme].title }}</small>
               <select
                 v-if="item.serial && copies.length > 1"
@@ -212,13 +294,19 @@ const {
     >
       <div v-if="active" class="pack-content">
         <header class="shop-head">
-          <h2 id="pack-title">{{ revealing ? 'Открываем…' : drops.length ? 'Твои вещи' : 'Универсальный пак' }}</h2>
+          <h2 id="pack-title">
+            {{ revealing ? 'Открываем…' : drops.length ? 'Твои вещи' : 'Универсальный пак' }}
+          </h2>
           <button aria-label="Закрыть" class="icon-btn" :disabled="busy" @click="dismiss"><X /></button>
         </header>
         <PackReveal v-if="revealing" :drops="drops" @done="revealing = false" />
         <template v-else-if="drops.length">
           <p class="muted" role="status">
-            {{ bundles.length > 1 ? 'Открыто 5 паков. Все 15 вещей в инвентаре.' : 'Пак открыт. Вещи уже в инвентаре.' }}
+            {{
+              bundles.length > 1
+                ? 'Открыто 5 паков. Все 15 вещей в инвентаре.'
+                : 'Пак открыт. Вещи уже в инвентаре.'
+            }}
           </p>
           <section v-for="(bundle, index) in bundles" :key="index" class="bundle">
             <h3 v-if="bundles.length > 1" class="mt-4 font-bold">Пак {{ index + 1 }}</h3>
@@ -234,7 +322,9 @@ const {
           </section>
         </template>
         <template v-else-if="catalog?.pack === 'mixed'">
-          <p class="muted">Выбери коллекцию и редкость для примерки. В паке они выпадут случайно для каждой вещи.</p>
+          <p class="muted">
+            Выбери коллекцию и редкость для примерки. В паке они выпадут случайно для каждой вещи.
+          </p>
           <div class="pills odds" role="group" aria-label="Коллекция для просмотра">
             <button
               v-for="theme in packThemes"
@@ -289,12 +379,15 @@ const {
         <div v-if="!revealing && catalog?.pack === 'mixed' && inventory" class="actions">
           <div class="funds-row">
             <span class="funds" title="Баланс кристаллов"><CrystalIcon class="size-5" />{{ balance }}</span>
-            <NuxtLink v-if="short && !order" class="text-accent" to="/games">Не хватает {{ short }} · К играм →</NuxtLink>
-            <NuxtLink v-if="drops.length" class="text-accent" to="/inventory" @click="dismiss">В инвентарь →</NuxtLink>
+            <NuxtLink v-if="short && !order" class="text-accent" to="/games"
+              >Не хватает {{ short }} · К играм →</NuxtLink
+            >
+            <NuxtLink v-if="drops.length" class="text-accent" to="/inventory" @click="dismiss"
+              >В инвентарь →</NuxtLink
+            >
           </div>
           <button v-if="waitSeconds" class="btn primary" disabled>Повторить через {{ waitSeconds }} с</button>
-          <button v-else-if="order" class="btn primary" :disabled="busy"
-            @click="change(order.count ?? 1)">
+          <button v-else-if="order" class="btn primary" :disabled="busy" @click="change(order.count ?? 1)">
             <template v-if="busy">Открываем…</template>
             <template v-else>Повторить запрос · {{ order.price }} <CrystalIcon class="size-5" /></template>
           </button>
@@ -303,14 +396,19 @@ const {
               {{ drops.length ? 'Открыть ещё' : 'Купить и открыть' }}
               <span class="cost">{{ catalog.price }} <CrystalIcon class="size-4" /></span>
             </button>
-            <button v-if="catalog.bulkSize === 5" class="btn secondary"
-              :disabled="busy || !!loadError || inventory.balance < catalog.price * 5" @click="change(5)">
+            <button
+              v-if="catalog.bulkSize === 5"
+              class="btn secondary"
+              :disabled="busy || !!loadError || inventory.balance < catalog.price * 5"
+              @click="change(5)"
+            >
               Открыть 5 шт.
               <span class="cost">{{ catalog.price * 5 }} <CrystalIcon class="size-4" /></span>
             </button>
           </template>
           <p v-if="error || loadError" role="alert" class="issue">
-            {{ error || loadError }} <button v-if="loadError" class="underline" @click="load">Повторить</button>
+            {{ error || loadError }}
+            <button v-if="loadError" class="underline" @click="load">Повторить</button>
           </p>
         </div>
         <p v-else-if="loadError" role="alert" class="issue">
@@ -405,7 +503,8 @@ const {
   background: radial-gradient(#a0ece99c 1px, transparent 1.2px) 0 0 / 19px 19px;
   mask-image: radial-gradient(ellipse, #000 0, transparent 70%);
 }
-.orbit, .orbit::after {
+.orbit,
+.orbit::after {
   position: absolute;
   width: 87%;
   height: 51%;
@@ -437,8 +536,11 @@ const {
   transform: rotate(-8deg);
   transition: transform 0.45s;
 }
-.copy { padding: 2rem clamp(1.5rem, 5vw, 4rem) 2rem 0.5rem; }
-.copy small, .cost {
+.copy {
+  padding: 2rem clamp(1.5rem, 5vw, 4rem) 2rem 0.5rem;
+}
+.copy small,
+.cost {
   display: flex;
   align-items: center;
   gap: 0.48rem;
@@ -450,7 +552,8 @@ const {
   letter-spacing: 0.11em;
   font-weight: 750;
 }
-.copy h2, .shop-head h2 {
+.copy h2,
+.shop-head h2 {
   font-weight: 750;
   font-size: clamp(1.1rem, 2vw, 1.42rem);
   letter-spacing: -0.04em;
@@ -460,9 +563,17 @@ const {
   font-size: clamp(1.7rem, 3.35vw, 2.8rem);
   line-height: 1.1;
 }
-.copy p { max-width: 29rem; }
-.copy .btn { margin-top: 1.45rem; }
-.cost { border-left: 1px solid #16221040; padding-left: 0.68rem; gap: 0.24rem; }
+.copy p {
+  max-width: 29rem;
+}
+.copy .btn {
+  margin-top: 1.45rem;
+}
+.cost {
+  border-left: 1px solid #16221040;
+  padding-left: 0.68rem;
+  gap: 0.24rem;
+}
 .price {
   gap: 0.28rem;
   font-size: 0.96rem;
@@ -563,10 +674,18 @@ dialog::backdrop {
   border-bottom: 2px solid transparent;
   color: var(--color-muted);
 }
-.inventory-tabs a:hover, .inventory-tabs .selected { color: var(--color-accent); border-color: currentColor }
+.inventory-tabs a:hover,
+.inventory-tabs .selected {
+  color: var(--color-accent);
+  border-color: currentColor;
+}
 @media (max-width: 460px) {
-  .inventory-tabs { justify-content: space-between }
-  .inventory-tabs a svg { display: none }
+  .inventory-tabs {
+    justify-content: space-between;
+  }
+  .inventory-tabs a svg {
+    display: none;
+  }
 }
 .funds-row {
   display: flex;
@@ -577,10 +696,20 @@ dialog::backdrop {
   font-size: 0.85rem;
   font-weight: 650;
 }
-.actions .btn { flex: 1 1 auto }
-.actions .issue, .funds-row { width: 100% }
-.actions .cost { color: inherit; margin: 0 }
-.bundle + .bundle { border-top: 1px solid #ffffff20 }
+.actions .btn {
+  flex: 1 1 auto;
+}
+.actions .issue,
+.funds-row {
+  width: 100%;
+}
+.actions .cost {
+  color: inherit;
+  margin: 0;
+}
+.bundle + .bundle {
+  border-top: 1px solid #ffffff20;
+}
 .pack-content .actions {
   gap: 0.6rem;
   position: sticky;
@@ -725,17 +854,29 @@ select,
   border-radius: 1rem;
   background: linear-gradient(110deg, #85ea500c, #131920);
 }
-.sale > div { flex: 1 1 23rem }
-.sale h2 { font-size: 1.05rem; letter-spacing: -0.02em }
+.sale > div {
+  flex: 1 1 23rem;
+}
+.sale h2 {
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
 .sale p {
   margin-top: 0.3rem;
   font-size: 0.85rem;
   line-height: 1.5;
   color: var(--color-muted);
 }
-.sale p.serials { color: #ffce76 }
-.sale button { flex: 0 1 auto; font-size: 0.9rem }
-.sale button:disabled { opacity: 0.65 }
+.sale p.serials {
+  color: #ffce76;
+}
+.sale button {
+  flex: 0 1 auto;
+  font-size: 0.9rem;
+}
+.sale button:disabled {
+  opacity: 0.65;
+}
 .payout {
   display: inline-flex;
   align-items: center;
@@ -744,33 +885,61 @@ select,
   color: #9deeff;
   border-left: 1px solid #ffffff38;
 }
-.sale-result { color: var(--color-accent); font-weight: 650 }
+.sale-result {
+  color: var(--color-accent);
+  font-weight: 650;
+}
 @media (max-width: 720px) {
-  .sale { padding: 0.9rem }
-  .sale button { width: 100%; padding-inline: 0.5rem }
+  .sale {
+    padding: 0.9rem;
+  }
+  .sale button {
+    width: 100%;
+    padding-inline: 0.5rem;
+  }
 }
 .grid-items .owned {
   background: linear-gradient(165deg, #1a1f2c, #0e121b 75%);
   box-shadow: 0 0.45rem 1rem #0002;
 }
-.grid-items :deep(.example) { height: 8.5rem; }
-.grid-items :deep(.example > :is(b,.styled-avatar)) { margin-top: 1rem; }
-.grid-items :deep(.caption) { padding: 0.75rem; }
+.grid-items :deep(.example) {
+  height: 8.5rem;
+}
+.grid-items :deep(.example > :is(b, .styled-avatar)) {
+  margin-top: 1rem;
+}
+.grid-items :deep(.caption) {
+  padding: 0.75rem;
+}
 .grid-items {
   grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   gap: 1rem;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pack-hero:has(button:hover) .featured-pack { transform: translateY(-0.4rem) rotate(-3deg) scale(1.04); }
-  .reveal { animation: flip 0.38s ease-out both; }
-  .reveal:nth-child(2) { animation-delay: 0.09s; }
-  .reveal:nth-child(3) { animation-delay: 0.18s; }
+  .pack-hero:has(button:hover) .featured-pack {
+    transform: translateY(-0.4rem) rotate(-3deg) scale(1.04);
+  }
+  .reveal {
+    animation: flip 0.38s ease-out both;
+  }
+  .reveal:nth-child(2) {
+    animation-delay: 0.09s;
+  }
+  .reveal:nth-child(3) {
+    animation-delay: 0.18s;
+  }
   @keyframes flip {
-    from { opacity: 0; transform: perspective(45rem) rotateY(-88deg) scale(0.9); }
+    from {
+      opacity: 0;
+      transform: perspective(45rem) rotateY(-88deg) scale(0.9);
+    }
   }
 }
 @media (max-width: 1120px) {
-  .chance-row li { flex-direction: column; gap: 0.3rem; }
+  .chance-row li {
+    flex-direction: column;
+    gap: 0.3rem;
+  }
 }
 @media (max-width: 850px) {
   .chance-row {
@@ -779,18 +948,42 @@ select,
   .chance-row li {
     flex-direction: row;
   }
-  .copy { padding-right: 1.3rem; }
-  .copy p { font-size: 0.9rem; }
+  .copy {
+    padding-right: 1.3rem;
+  }
+  .copy p {
+    font-size: 0.9rem;
+  }
 }
 @media (max-width: 690px) {
-  .pack-hero { grid-template-columns: 1fr; text-align: center; }
-  .featured-pack { height: 12.5rem; }
-  .showcase { min-height: 16.5rem; }
-  .orbit { max-width: 23rem; }
-  .copy { padding: 0 1rem 1.25rem; }
-  .copy small { justify-content: center; }
-  .copy p { margin-inline: auto; }
-  .copy .btn { max-width: 20rem; width: 100%; margin-top: 1rem; padding-inline: 0.4rem; }
+  .pack-hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .featured-pack {
+    height: 12.5rem;
+  }
+  .showcase {
+    min-height: 16.5rem;
+  }
+  .orbit {
+    max-width: 23rem;
+  }
+  .copy {
+    padding: 0 1rem 1.25rem;
+  }
+  .copy small {
+    justify-content: center;
+  }
+  .copy p {
+    margin-inline: auto;
+  }
+  .copy .btn {
+    max-width: 20rem;
+    width: 100%;
+    margin-top: 1rem;
+    padding-inline: 0.4rem;
+  }
 }
 @media (max-width: 540px) {
   .chance-row li:last-child {
@@ -827,7 +1020,9 @@ select,
   .grid-items .owned {
     padding: 0.3rem;
   }
-  .grid-items :deep(.example) { height: 7.5rem; }
+  .grid-items :deep(.example) {
+    height: 7.5rem;
+  }
   .grid-items :deep(.example b) {
     font-size: 0.9rem;
   }
@@ -846,9 +1041,16 @@ select,
     font-size: 0.88rem;
     padding-inline: 0.5rem;
   }
-  .pack-content .odds { gap: 0.3rem; margin-top: 0.65rem; }
-  .odds button { padding: 0.48rem 0.42rem; }
-  .pack-content .muted { font-size: 0.82rem; }
+  .pack-content .odds {
+    gap: 0.3rem;
+    margin-top: 0.65rem;
+  }
+  .odds button {
+    padding: 0.48rem 0.42rem;
+  }
+  .pack-content .muted {
+    font-size: 0.82rem;
+  }
   .chance-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -857,10 +1059,21 @@ select,
   }
 }
 @media (max-width: 360px) {
-  .grid-items :deep(.caption) { padding: 0.52rem; }
-  .grid-items :deep(.caption strong) { font-size: 0.81rem; letter-spacing: -0.02em; }
-  .sale button { font-size: 0.8rem; }
-  .copy h2 { font-size: 1.5rem; }
-  .odds button { font-size: 0.71rem; }
+  .grid-items :deep(.caption) {
+    padding: 0.52rem;
+  }
+  .grid-items :deep(.caption strong) {
+    font-size: 0.81rem;
+    letter-spacing: -0.02em;
+  }
+  .sale button {
+    font-size: 0.8rem;
+  }
+  .copy h2 {
+    font-size: 1.5rem;
+  }
+  .odds button {
+    font-size: 0.71rem;
+  }
 }
 </style>

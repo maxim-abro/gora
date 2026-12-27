@@ -1,6 +1,7 @@
+import { History } from '../operations/history';
 import { Body, Controller, ForbiddenException, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsIn } from 'class-validator';
+import { IsIn, Matches, ValidateIf } from 'class-validator';
 import type { Request } from 'express';
 import type { ClientFault } from '@gora/shared';
 import { AccessLevel } from '../auth/access';
@@ -10,6 +11,9 @@ import { Db } from '../database/db';
 import { Metrics } from './metrics';
 
 class FaultDto implements ClientFault {
+  @ValidateIf((_, v) => v !== undefined)
+  @Matches(/^\d{1,4}\.\d{1,4}\.\d{1,4}(?:\+\d{1,10})?$/)
+  version?: string;
   @IsIn(['vue', 'runtime', 'promise']) kind!: ClientFault['kind'];
   @IsIn(['games', 'inventory', 'site']) area!: ClientFault['area'];
 }
@@ -19,6 +23,7 @@ export class MonitoringController {
   constructor(
     private readonly db: Db,
     private readonly metrics: Metrics,
+    private readonly history: History,
   ) {}
 
   @Get('admin/metrics')
@@ -35,5 +40,6 @@ export class MonitoringController {
     if (!browserRequest(req) || !(await analyticsAllowed(this.db.pool, decision(req))))
       throw new ForbiddenException();
     this.metrics.fault(fault);
+    this.history.error('site', fault.version ?? '—', fault.area, fault.kind);
   }
 }

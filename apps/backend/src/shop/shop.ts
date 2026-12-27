@@ -21,7 +21,16 @@ import { progress } from '../progress/progress';
 import { accountWallet } from '../progress/wallet';
 
 export const themes: PackTheme[] = [
-  'frost', 'neon', 'sun', 'forest', 'racing', 'newyear', 'magic', 'citadel', 'ruins', 'vhs',
+  'frost',
+  'neon',
+  'sun',
+  'forest',
+  'racing',
+  'newyear',
+  'magic',
+  'citadel',
+  'ruins',
+  'vhs',
 ];
 export const slots: CosmeticSlot[] = ['frame', 'background', 'nickname'];
 const price = 15;
@@ -80,7 +89,8 @@ export async function issueSerial(client: PoolClient, theme: PackTheme, slot: Co
 
 // A retired theme can only identify a receipt for a retry.
 export type PackRequest = OpenPack & { theme?: 'frost' | 'neon' | 'sun' | 'racing' };
-type Action = PackRequest | SellDuplicates | SellStack | CraftItems | { id: string; equipped: boolean };
+type Action =
+  PackRequest | SellDuplicates | SellStack | CraftItems | { id: string; equipped: boolean };
 
 async function craftItem(c: PoolClient, user: string, { ingredients, revision }: CraftItems) {
   const ids = ingredients.map((id) => id.toLowerCase()).sort();
@@ -120,6 +130,7 @@ async function craftItem(c: PoolClient, user: string, { ingredients, revision }:
      VALUES($1,$2,$3,$4,$5) RETURNING id`,
     [user, order, themes[randomInt(themes.length)], slots[randomInt(slots.length)], rarity],
   );
+  await logDrops(c, 'craft', [rarity]);
   // Retain the first craft even if the player later consumes the result.
   await c.query(
     `INSERT INTO achievement_notifications(user_id,achievement_id) VALUES($1,'craft')
@@ -213,6 +224,14 @@ export async function readItems(c: PoolClient, user: string, orders?: string[]) 
 
 // A batch keeps one receipt and order UUID per pack for the existing wallet,
 // analytics and inventory constraints. The shared product ties them to one retry key.
+async function logDrops(c: PoolClient, source: string, rarities: string[]) {
+  await c.query(
+    `INSERT INTO daily_drops(source,rarity,amount)
+    SELECT $1,r,count(*) FROM unnest($2::text[]) r GROUP BY r ORDER BY r
+    ON CONFLICT(day,source,rarity) DO UPDATE SET amount=daily_drops.amount+excluded.amount`,
+    [source, rarities],
+  );
+}
 async function openPacks(
   c: PoolClient,
   user: string,
@@ -278,7 +297,31 @@ async function openPacks(
        AS items(id uuid,theme text,slot text,rarity text,serial int)`,
     [user, JSON.stringify(entries)],
   );
+  await logDrops(
+    c,
+    'pack',
+    entries.map((e) => e.rarity),
+  );
   return { orders, charged: total };
+}
+
+// Only compress for clients which explicitly opt in. Crafting needs every ID.
+// Numbered copies, newly opened packs and equipped copies stay individually addressable.
+export function stacked(snapshot: Inventory, view?: string): Inventory {
+  if (view !== 'stacks') return snapshot;
+  const stackSizes: Record<string, number> = {};
+  const visible = new Set(snapshot.received);
+  for (const item of snapshot.items) {
+    const key = design(item);
+    stackSizes[key] = (stackSizes[key] ?? 0) + 1;
+    if (item.serial || item.equipped || stackSizes[key] === 1) visible.add(item.id);
+  }
+  return {
+    ...snapshot,
+    totalItems: snapshot.items.length,
+    stackSizes,
+    items: snapshot.items.filter((item) => visible.has(item.id)),
+  };
 }
 
 export async function inventory(

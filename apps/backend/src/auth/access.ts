@@ -1,3 +1,4 @@
+import { Availability } from '../operations/availability';
 import { credentials } from './browser';
 import {
   CanActivate,
@@ -23,15 +24,31 @@ export class AccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly auth: AuthService,
+    private readonly availability: Availability,
   ) {}
   async canActivate(ctx: ExecutionContext) {
     const level = this.reflector.getAllAndOverride<Access>('access', [
       ctx.getHandler(),
       ctx.getClass(),
     ]);
-    if (level === 'public') return true;
     const req = ctx.switchToHttp().getRequest<ApiRequest>();
-    const session = await this.auth.session(credentials(req));
+    const reason = await this.availability.restriction(req);
+    if (reason === 'off') this.availability.reject(reason);
+    if (level === 'public' && reason === 'everyone') return true;
+    const reject = () => {
+      if (reason === 'maintenance') {
+        const res = ctx.switchToHttp().getResponse();
+        res.setHeader('X-Gora-Maintenance', '1');
+        res.setHeader('Retry-After', '120');
+      }
+      return this.availability.reject(reason);
+    };
+    const token = credentials(req);
+    if (!token && reason !== 'everyone') reject();
+    const session = await this.auth.session(token);
+    if (reason !== 'everyone' && (session.user.role !== 'admin' || session.user.temporary_until))
+      reject();
+    if (level === 'public') return true;
     if (
       session.user.temporary_until &&
       (level !== 'account' || (req.path.startsWith('/legal/') && req.method !== 'GET'))

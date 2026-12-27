@@ -8,6 +8,7 @@ import { usePackOpening } from '../shop/usePackOpening'
 
 export function useInventory(wardrobe: boolean) {
   const { api, account, progress, ready, scheduleProgressRefresh } = useSession()
+  const route = useRoute()
   const catalog = shallowRef<ShopCatalog>()
   // The web client can be deployed before the API adds the new editions.
   const packThemes = computed(() => {
@@ -60,7 +61,11 @@ export function useInventory(wardrobe: boolean) {
     try {
       const [data, closet] = await Promise.all([
         api<ShopCatalog>('/progress/shop'),
-        owner.value && !account.value?.mustChangePassword ? api<Inventory>('/progress/inventory') : undefined,
+        owner.value && !account.value?.mustChangePassword
+          ? api<Inventory>(
+              route.query.tab === 'craft' ? '/progress/inventory' : '/progress/inventory?view=stacks',
+            )
+          : undefined,
       ])
       if (current !== revision) return
       catalog.value = data
@@ -170,10 +175,13 @@ export function useInventory(wardrobe: boolean) {
         dialog.value?.scrollTo(0, 0)
         refreshStock()
       } else {
-        const result = await api<Inventory>('/progress/inventory/equip', {
-          id: item.id,
-          equipped: !item.equipped,
-        })
+        const result = await api<Inventory>(
+          wardrobe ? '/progress/inventory/equip?view=stacks' : '/progress/inventory/equip',
+          {
+            id: item.id,
+            equipped: !item.equipped,
+          },
+        )
         if (current !== revision) return
         inventory.value = result
       }

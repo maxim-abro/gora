@@ -50,7 +50,7 @@ export function usePackOpening(
       opened: inventory.value.opened,
       order: crypto.randomUUID(),
     }
-    const result = await api<Inventory>('/progress/shop/open', order.value)
+    const result = await api<Inventory>('/progress/shop/open?view=stacks', order.value)
     return () => {
       inventory.value = result
       received.value = result.received ?? []

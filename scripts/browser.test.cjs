@@ -1,0 +1,241 @@
+const { test, before, after } = require('node:test')
+const assert = require('node:assert/strict')
+const { randomBytes } = require('node:crypto')
+const { createApp } = require(process.cwd() + '/apps/backend/dist/app')
+const { Db } = require(process.cwd() + '/apps/backend/dist/database/db')
+const { Mailer } = require(process.cwd() + '/apps/backend/dist/auth/mail')
+const { migrate } = require(process.cwd() + '/apps/backend/dist/migrate')
+
+const schema = 'test_' + randomBytes(10).toString('hex')
+const password = 'Testpass123!'
+const email = 'user@example.org'
+let db, app, base
+const messages = []
+before(async () => {
+  assert.match(
+    process.env.TEST_PGDATABASE || '',
+    /_test$/,
+    'Set TEST_PGDATABASE to a local database ending in _test',
+  )
+  delete process.env.LEGAL_OPERATOR_FILE
+  delete process.env.CHOICE_KEY_FILE
+  delete process.env.CHOICE_KEY
+  delete process.env.PGPASSWORD_FILE
+  delete process.env.SMTP_PASSWORD_FILE
+  Object.assign(process.env, {
+    NODE_ENV: 'test',
+    PGHOST: '127.0.0.1',
+    PGPORT: process.env.TEST_PGPORT || '5432',
+    PGUSER: process.env.TEST_PGUSER || 'postgres',
+    PGPASSWORD: process.env.TEST_PGPASSWORD || 'postgres',
+    PGDATABASE: process.env.TEST_PGDATABASE,
+    PG_TLS: 'off',
+    PGOPTIONS: '-c search_path=' + schema,
+    SMTP_USER: 'robot@example.org',
+    SMTP_PASSWORD: 'unused',
+    SMTP_HOST: '127.0.0.1',
+    API_ORIGIN: 'http://127.0.0.1:3100',
+    WEB_ORIGINS: 'http://127.0.0.1:3200,http://127.0.0.1:3001',
+  })
+  db = new Db()
+  await db.pool.query('CREATE SCHEMA ' + schema)
+  assert.equal((await db.pool.query('SELECT current_schema() AS name')).rows[0].name, schema)
+  await migrate(db)
+  await migrate(db)
+  await db.pool.query(
+    `INSERT INTO legal_operator(info) VALUES('{"name":"Test","email":"test@example.org","address":"Test"}')`,
+  )
+  app = await createApp()
+  app.get(Mailer).send = async (to, purpose, token) => {
+    messages.push({ to, purpose, token })
+  }
+  await app.listen(3100, '127.0.0.1')
+  base = await app.getUrl()
+})
+after(async () => {
+  await app?.close()
+  if (db) {
+    await db.pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE')
+    await db.onModuleDestroy()
+  }
+})
+const { chromium } = require('playwright')
+
+test('navigation and scoped admin metrics', async () => {
+  const b = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ['--disable-webgl', '--disable-dev-shm-usage'],
+  })
+  const web = 'http://127.0.0.1:3200',
+    admin = 'http://127.0.0.1:3001'
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 840 }, reducedMotion: 'reduce' })
+  const p = await ctx.newPage()
+  const errs = []
+  let planned = false
+  p.on('response', response => {
+    if (response.status() < 500) return
+    if (planned && response.status() === 503 && response.request().resourceType() === 'document') return
+    errs.push('HTTP ' + response.status() + ' ' + new URL(response.url()).pathname)
+  })
+  p.on('pageerror', err => errs.push(err.message))
+  p.on('console', m => {
+    if (/hydration|ReferenceError/i.test(m.text())) errs.push(m.text().slice(0, 100))
+  })
+  p.setDefaultTimeout(15000)
+  const go = async path => {
+    await p.goto(web + path, { waitUntil: 'domcontentloaded' })
+    await p.waitForTimeout(600)
+  }
+  const submit = async () => p.locator('form.auth-form button[type=submit]').click()
+  try {
+    await go('/leaderboard?game=start')
+    await p.getByText('Среднее за 5', { exact: true }).click()
+    await p.getByText('Лучшее среднее за 5 успешных стартов подряд').waitFor()
+    await p.locator('.boards').getByText('Опыт').click()
+    await p.locator('.ranking .placeholder h2, .ranking ol').first().waitFor()
+    await p.locator('.boards').getByText('Память').click()
+    await p.locator('.game-board').waitFor()
+    console.log('FLOW ratings OK')
+    await go('/shop')
+    await p.getByText('Посмотреть пак').click()
+    await p.locator('dialog[open]').getByText('Войти', { exact: false }).first().waitFor()
+    await go('/register')
+    await p.locator('#email').fill(email)
+    await p.locator('#nickname').fill('GoraPilot')
+    await p.locator('#new').fill(password)
+    await p.locator('#repeat').fill(password)
+    await p.locator('form input[type=checkbox]').check()
+    const mailed = p.waitForResponse(
+      r => r.url() === base + '/auth/register' && r.request().method() === 'POST',
+    )
+    await submit()
+    assert.equal((await mailed).status(), 202)
+    assert.equal(messages.length, 1)
+    await go('/verify-email#token=' + messages[0].token)
+    await p.locator('#current').fill(password)
+    await submit()
+    await p.waitForURL('**/login')
+    await p.locator('#email').fill(email)
+    await p.locator('#current').fill(password)
+    await submit()
+    await p.waitForURL('**/account')
+    const { id } = (
+      await db.pool.query('SELECT id FROM users WHERE email=$1 AND verified_at IS NOT NULL', [email])
+    ).rows[0]
+    await db.pool.query(
+      "INSERT INTO progress_changes(user_id,xp_adjustment,crystal_adjustment,granted,revoked,xp_before,xp_after,balance_before,balance_after,unlocked_before,unlocked_after) VALUES($1,0,5000,'{}','{}',0,0,0,5000,'{}','{}')",
+      [id],
+    )
+    console.log('FLOW signup, email verification and login OK')
+    await go('/shop')
+    await p.getByText('Посмотреть пак').click()
+    await p.locator('dialog[open]').getByText('Открыть 5 шт.').click()
+    await p.getByText('Открыто 5 паков.', { exact: false }).waitFor()
+    assert.equal(await p.locator('dialog[open] .reveal').count(), 15)
+    await p.getByText('Открыть ещё').click()
+    await p.getByText('Пак открыт.', { exact: false }).waitFor()
+    assert.equal(await p.locator('dialog[open] .reveal').count(), 3)
+    await p.locator('dialog[open] .reveal button').first().click()
+    await p.locator('dialog[open] .reveal button[aria-pressed=true]').first().waitFor()
+    await p.getByText('В инвентарь →').click()
+    await p.locator('.grid-items').waitFor()
+    await p.setViewportSize({ width: 390, height: 844 })
+    await p.locator('.inventory-tabs a[href*=collections]').click()
+    await p.waitForTimeout(450)
+    await p.locator('.inventory-tabs a[href*=craft]').click()
+    await p.locator('.inventory-tabs a[href*=craft][aria-current=page]').waitFor()
+    console.log(
+      'FLOW packs, equip, inventory, collections & craft OK',
+      await p
+        .locator('main')
+        .innerText()
+        .then(s => s.slice(0, 120)),
+    )
+    const sky = []
+    await p.route('**/art/ascent*.webp', r => {
+      const f = r.request().url().split('/').pop()
+      sky.push(f)
+      if (f === 'ascent-forest.webp' || f === 'ascent-night.webp') return r.abort()
+      return r.continue()
+    })
+    await go('/games/ascent')
+    await p.locator('dialog[open] canvas').waitFor()
+    await p.waitForTimeout(500)
+    assert.ok(!sky.includes('ascent-night.webp'))
+    assert.ok(sky.includes('ascent-forest.webp'))
+    await p.keyboard.press('Space')
+    await p.waitForTimeout(240)
+    console.log('FLOW sky fallback OK', sky)
+    for (const path of [
+      '/games/start',
+      '/games/memory',
+      '/games/hero-rgb',
+      '/games/color',
+      '/tests/cinema',
+    ]) {
+      await go(path)
+      await p.locator('dialog[open]').first().waitFor()
+      const content = await p.locator('dialog[open]').first().innerText()
+      assert.ok(content.trim().length > 20, path + ':' + content)
+      console.log('FLOW', path, content.length)
+    }
+    await p.goto(admin)
+    await p.waitForTimeout(1200)
+    assert.equal(await p.locator('.health').count(), 0)
+    await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [id])
+    await p.reload()
+    await p.locator('.health dl').waitFor({ timeout: 15000 })
+    await p.locator('.health button').click()
+    assert.ok(
+      await p
+        .locator('.health dl')
+        .innerText()
+        .then(t => t.includes('API')),
+    )
+    console.log(
+      'FLOW admin OK',
+      await p
+        .locator('.health dl')
+        .innerText()
+        .then(t => t.slice(0, 155)),
+    )
+    await p.goto(admin + '/operations')
+    await p.locator('.trends').waitFor()
+    await p.getByRole('button', { name: 'Экономика', exact: true }).click()
+    await p.getByText('Полученные вещи').waitFor()
+    await p.getByRole('button', { name: 'Удержание', exact: true }).click()
+    await p.getByText('День 30').waitFor()
+    await p.getByRole('button', { name: 'Доступ', exact: true }).click()
+    await p.locator('select').first().selectOption('admin')
+    await p.getByRole('button', { name: 'Сохранить', exact: true }).click()
+    await p.getByRole('button', { name: 'Применить', exact: true }).click()
+    await p.getByText('Настройки сохранены').waitFor()
+    await p.waitForTimeout(4300)
+    const filtered = await b.newPage()
+    assert.equal((await filtered.goto(web + '/games/ascent')).status(), 404)
+    await filtered.getByText('Раздел временно недоступен').waitFor()
+    await filtered.goto(web + '/games')
+    assert.equal(await filtered.locator('#project-ascent').count(), 0)
+    await filtered.close()
+    planned = true
+    await p.locator('.maintenance input').check()
+    await p.getByRole('button', { name: 'Сохранить', exact: true }).click()
+    await p.getByRole('button', { name: 'Применить', exact: true }).click()
+    await p.getByText('Настройки сохранены').waitFor()
+    await p.waitForTimeout(4400)
+    const guest = await b.newPage()
+    const landing = await guest.goto(web)
+    assert.equal(landing.status(), 503)
+    await guest.getByRole('heading', { name: 'Технические работы' }).waitFor()
+    await guest.close()
+    await go('/games/ascent')
+    await p.locator('dialog[open] canvas').waitFor()
+    console.log('FLOW settings, maintenance, administrator access OK')
+    assert.deepEqual(errs, [])
+  } catch (e) {
+    console.error('Browser check failed', new URL(p.url()).pathname, errs)
+    throw e
+  } finally {
+    await b.close()
+  }
+})

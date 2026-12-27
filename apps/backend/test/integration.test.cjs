@@ -1,0 +1,25 @@
+// These integration scenarios share one temporary schema and its migration history.
+require('./authentication.cases.cjs');
+require('./choices.cases.cjs');
+require('./reaction.cases.cjs');
+require('./profiles.cases.cjs');
+require('./memory.cases.cjs');
+require('./progress.cases.cjs');
+require('./notifications.cases.cjs');
+require('./standings.cases.cjs');
+require('./wallet.cases.cjs');
+require('./administration.cases.cjs');
+require('./shop.cases.cjs');
+require('./analytics.cases.cjs');
+require('./legal.cases.cjs');
+require('./catalog.cases.cjs');
+require('./editor.cases.cjs');
+require('./interface.cases.cjs');
+require('./inventory.cases.cjs');
+require('./editions.cases.cjs');
+require('./craft.cases.cjs');
+require('./ascent.cases.cjs');
+require('./monitoring.cases.cjs');
+require('./summary.cases.cjs');
+require('./compatibility.cases.cjs');
+require('./operations.cases.cjs');

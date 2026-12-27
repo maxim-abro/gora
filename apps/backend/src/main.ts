@@ -1,3 +1,4 @@
+import { History } from './operations/history';
 import { createApp } from './app';
 import { Db } from './database/db';
 import { rebuildSummaries } from './leaderboard/summary';
@@ -6,6 +7,7 @@ async function start() {
   await rebuildSummaries(app.get(Db), false);
   app.enableShutdownHooks();
   await app.listen(Number(process.env.PORT || 3100), '127.0.0.1');
+  app.get(History).start();
   process.send?.('ready');
 }
 start().catch((e) => {

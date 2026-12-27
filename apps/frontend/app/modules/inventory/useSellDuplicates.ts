@@ -20,7 +20,7 @@ export function useSellDuplicates(
       ? { quote, keepId: keeper.id }
       : { quote, keep: stacks.value.map(({ keep }) => keep.id) }
     const route = keeper ? '/progress/inventory/sell-stack' : '/progress/inventory/sell-duplicates'
-    const result = await api<Inventory>(route, request)
+    const result = await api<Inventory>(route + '?view=stacks', request)
     return () => {
       inventory.value = result
       sold.value = result.sold

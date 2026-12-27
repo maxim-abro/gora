@@ -38,12 +38,14 @@ fi
 
 # Check a real server-rendered page, then compare the live entry chunk after PM2 reload.
 check() {
-  local port=$1 expected=$2
+  local port=$1 expected=$2 status
   for attempt in {1..20}; do
-    if curl -fs --max-time 3 "http://127.0.0.1:$port/games/choices" -o "$stage/page" &&
+    # Games can be hidden individually. During maintenance the home page is a real SSR 503.
+    if status=$(curl -sS --max-time 4 -w '%{http_code}' "http://127.0.0.1:$port/" -o "$stage/page") &&
+       { [[ $status == 200 ]] || { [[ $status == 503 ]] && grep -q 'Технические работы' "$stage/page"; }; } &&
        grep -q '<h1' "$stage/page" && grep -qF "$expected" "$stage/page" &&
-       curl -fs --max-time 3 "http://127.0.0.1:$port/sitemap.xml" -o "$stage/map" &&
-       grep -qF '<loc>https://gora.digital/games/choices</loc>' "$stage/map"; then return 0; fi
+       curl -fs --max-time 4 "http://127.0.0.1:$port/sitemap.xml" -o "$stage/map" &&
+       grep -qF '<loc>https://gora.digital/</loc>' "$stage/map"; then return 0; fi
     sleep 0.4
   done
   return 1

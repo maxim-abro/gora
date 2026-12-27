@@ -1,3 +1,7 @@
+import { History, apiVersion } from './operations/history';
+import { Availability } from './operations/availability';
+import { Cleanup } from './operations/cleanup';
+import { OperationsController } from './operations/operations.controller';
 import 'reflect-metadata';
 import {
   Controller,
@@ -69,9 +73,12 @@ class HealthController {
     MemoryModule,
     InterfaceModule,
   ],
-  controllers: [HealthController, MonitoringController],
+  controllers: [HealthController, MonitoringController, OperationsController],
   providers: [
     Metrics,
+    History,
+    Availability,
+    Cleanup,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
@@ -84,12 +91,22 @@ export async function createApp() {
     logger: ['error', 'warn', 'log'],
   });
   const metrics = app.get(Metrics);
+  const history = app.get(History);
+  metrics.onFailure = (label) => history.error('api', apiVersion, label, 'SQL');
   metrics.observe(app.get(Db).pool);
   app.use((req: Request, res: Response, next: NextFunction) => {
     const start = performance.now();
     res.once('finish', () => {
       // Express route patterns contain placeholders, never actual account IDs.
       const pattern = req.route?.path;
+      if (
+        res.statusCode >= 500 &&
+        res.getHeader('X-Gora-Maintenance') !== '1' &&
+        typeof pattern === 'string' &&
+        req.route?.path &&
+        pattern.startsWith('/')
+      )
+        history.error('api', apiVersion, pattern, String(res.statusCode));
       metrics.http.add(
         typeof pattern === 'string' ? pattern : 'other',
         performance.now() - start,

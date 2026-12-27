@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
+import { Query, Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
   ArrayMaxSize,
@@ -17,7 +17,16 @@ import type { CraftItems, SellDuplicates, SellStack } from '@gora/shared';
 import { AccessLevel, Current } from '../auth/access';
 import type { Session } from '../auth/auth.service';
 import { Db } from '../database/db';
-import { catalog, chances, craft, inventory, slots, themes, type PackRequest } from './shop';
+import {
+  stacked,
+  catalog,
+  chances,
+  craft,
+  inventory,
+  slots,
+  themes,
+  type PackRequest,
+} from './shop';
 
 class OpenDto implements PackRequest {
   // Retired single-series packs are accepted only for retries of paid orders.
@@ -74,16 +83,16 @@ export class ShopController {
   }
 
   @Get('inventory')
-  items(@Current() session: Session) {
-    return this.db.tx((c) => inventory(c, session));
+  items(@Current() session: Session, @Query('view') view?: string) {
+    return this.db.tx((c) => inventory(c, session)).then((data) => stacked(data, view));
   }
 
   @Post('shop/open')
   @HttpCode(200)
   // Only slow bursts. Let the next request through as soon as the oldest hit expires.
   @Throttle({ default: { ttl: 5000, limit: 8, blockDuration: 0 } })
-  open(@Current() session: Session, @Body() order: OpenDto) {
-    return this.db.tx((c) => inventory(c, session, order));
+  open(@Current() session: Session, @Body() order: OpenDto, @Query('view') view?: string) {
+    return this.db.tx((c) => inventory(c, session, order)).then((data) => stacked(data, view));
   }
 
   @Post('inventory/craft')
@@ -96,21 +105,21 @@ export class ShopController {
   @Post('inventory/equip')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 45 } })
-  equip(@Current() session: Session, @Body() dto: EquipDto) {
-    return this.db.tx((c) => inventory(c, session, dto));
+  equip(@Current() session: Session, @Body() dto: EquipDto, @Query('view') view?: string) {
+    return this.db.tx((c) => inventory(c, session, dto)).then((data) => stacked(data, view));
   }
 
   @Post('inventory/sell-duplicates')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 20 } })
-  sell(@Current() session: Session, @Body() dto: SellDuplicatesDto) {
-    return this.db.tx((c) => inventory(c, session, dto));
+  sell(@Current() session: Session, @Body() dto: SellDuplicatesDto, @Query('view') view?: string) {
+    return this.db.tx((c) => inventory(c, session, dto)).then((data) => stacked(data, view));
   }
 
   @Post('inventory/sell-stack')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 45 } })
-  sellStack(@Current() session: Session, @Body() dto: SellStackDto) {
-    return this.db.tx((c) => inventory(c, session, dto));
+  sellStack(@Current() session: Session, @Body() dto: SellStackDto, @Query('view') view?: string) {
+    return this.db.tx((c) => inventory(c, session, dto)).then((data) => stacked(data, view));
   }
 }

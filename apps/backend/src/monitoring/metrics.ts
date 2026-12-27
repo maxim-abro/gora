@@ -9,8 +9,15 @@ type Sample = { label: string; ms: number; error: boolean };
 export class Timings {
   private samples: Sample[] = [];
   private cursor = 0;
+  private window: number[] = [];
+  interval() {
+    const sorted = this.window.filter(Number.isFinite).sort((a, b) => a - b);
+    this.window = [];
+    return sorted[Math.ceil(sorted.length * 0.95) - 1] ?? null;
+  }
   constructor(private readonly threshold: number) {}
   add(label: string, ms: number, error = false) {
+    this.window[this.cursor] = Math.round(ms * 10) / 10;
     this.samples[this.cursor] = { label, ms: Math.round(ms * 10) / 10, error };
     this.cursor = (this.cursor + 1) % 1024;
   }
@@ -79,9 +86,11 @@ export class Metrics implements OnModuleDestroy {
     pool.on('connect', (client) => this.watchQueries(client));
   }
 
+  onFailure?: (label: string) => void;
   // pg uses callbacks for pool.query and promises inside transactions.
   private watchQueries(client: PoolClient) {
     const times = this.sql;
+    const onFailure = this.onFailure;
     client.query = new Proxy(client.query, {
       apply(target, self, args) {
         const start = performance.now();
@@ -94,6 +103,7 @@ export class Metrics implements OnModuleDestroy {
                   /\b(?:reaction_summary|reaction_results|player_summary|activity_results|achievement_notifications|legal_receipts|site_visits|game_terms|choice_credits|cosmetic_items|crystal_purchases|sessions|users)\b/i,
                 )?.[0]
               : undefined;
+          if (failed) onFailure?.(tag ?? 'SQL');
           times.add(tag ?? 'SQL', ms, failed);
         };
         const i = args.length - 1,

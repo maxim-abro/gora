@@ -3,7 +3,6 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  OnModuleDestroy,
   OnModuleInit,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -53,38 +52,14 @@ export interface Session {
 }
 
 @Injectable()
-export class AuthService implements OnModuleInit, OnModuleDestroy {
+export class AuthService implements OnModuleInit {
   private dummy!: string;
-  private cleanup?: NodeJS.Timeout;
   constructor(
     private readonly db: Db,
     private readonly mail: Mailer,
   ) {}
   async onModuleInit() {
     this.dummy = await hashPassword(generatePassword());
-    await this.purge();
-    this.cleanup = setInterval(
-      () => this.purge().catch(() => console.error('Token cleanup failed')),
-      3600000,
-    ).unref();
-  }
-  onModuleDestroy() {
-    clearInterval(this.cleanup);
-  }
-  private async purge() {
-    // Cleanup must also run when everyone has declined analytics.
-    await this.db.pool
-      .query(`DELETE FROM site_visits WHERE day < (now() AT TIME ZONE 'Europe/Moscow')::date - 30;
-      DELETE FROM project_launches WHERE launched_at < now() - interval '31 days';
-      DELETE FROM gem_earnings WHERE earned_at < now() - interval '31 days'`);
-    await this.db.pool.query(
-      "DELETE FROM legal_tickets WHERE closed_at < now()-interval '30 days'; DELETE FROM legal_receipts WHERE browser IS NOT NULL AND created_at<now()-interval '180 days'",
-    );
-    await this.db.pool.query('DELETE FROM sessions WHERE expires_at<=now()');
-    await this.db.pool.query('DELETE FROM email_tokens WHERE expires_at<=now()');
-    await this.db.pool.query(
-      "DELETE FROM users WHERE verified_at IS NULL AND password_changed_at < now()-interval '7 days'",
-    );
   }
   checkTerms(id: string) {
     return requireTerms(this.db.pool, id);

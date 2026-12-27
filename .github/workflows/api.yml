@@ -71,13 +71,18 @@ jobs:
     if: github.ref == 'refs/heads/master'
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 16
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Require integration checks for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/await-quality.sh
       - name: Advance api-build to the tested source commit
         run: |
           set -euo pipefail

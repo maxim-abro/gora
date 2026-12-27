@@ -45,11 +45,12 @@ jobs:
         working-directory: apps/frontend
         run: |
           set -euo pipefail
-          HOST=127.0.0.1 PORT=3200 node .output/server/index.mjs &
+          NUXT_PUBLIC_API_ORIGIN=http://127.0.0.1:3100 HOST=127.0.0.1 PORT=3200 node .output/server/index.mjs &
           server=$!
           trap 'kill "$server"' EXIT
           curl -fsS --retry 6 --retry-connrefused --retry-delay 1 http://127.0.0.1:3200/ -o /dev/null
           npm run check:ssr
+          node -e "require('fs').writeFileSync('.output/public/release.json',JSON.stringify({sha:process.env.GITHUB_SHA,version:require('./package.json').version+'+'+process.env.GITHUB_RUN_NUMBER}))"
           echo "$GITHUB_SHA" > .output/SOURCE
           tar -czf "$RUNNER_TEMP/nuxt.tgz" -C .output public server nitro.json SOURCE
       - name: Test installation and PM2 reload on the ephemeral runner
@@ -67,12 +68,16 @@ jobs:
     if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 16
     permissions:
       contents: write
       actions: read
     steps:
       - uses: actions/checkout@v7
+      - name: Require integration checks for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/await-quality.sh
       - uses: actions/download-artifact@v8
         with:
           name: nuxt-server

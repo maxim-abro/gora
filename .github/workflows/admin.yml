@@ -46,6 +46,7 @@ jobs:
           grep -q 'https://api.gora.digital' assets/*.js
           test -z "$(find . -type l -print -quit)"
           test -z "$(find . -name '*.map' -print -quit)"
+          node -e "require('fs').writeFileSync('release.json',JSON.stringify({sha:process.env.GITHUB_SHA,version:require('../package.json').version}))"
           echo "$GITHUB_SHA" > SOURCE
       - uses: actions/upload-artifact@v7
         with:
@@ -58,12 +59,16 @@ jobs:
     if: github.ref == 'refs/heads/master'
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 16
     permissions:
       contents: write
       actions: read
     steps:
       - uses: actions/checkout@v7
+      - name: Require integration checks for this revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/await-quality.sh
       - uses: actions/download-artifact@v8
         with:
           name: admin-site

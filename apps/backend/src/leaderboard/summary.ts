@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import type { XpBoard } from '@gora/shared';
 import type { Pool, PoolClient } from 'pg';
 import { playerStats } from '../progress/player-stats';
@@ -6,9 +8,10 @@ import type { Db } from '../database/db';
 
 type Score = ReturnType<typeof progress>;
 
-// Increment when XP or achievement rules change. A release switches the API
-// after migrations, so populate here after the old writer has stopped.
-const version = 1;
+// Check the actual compiled rules and stats inputs before accepting requests.
+const rules = ['../progress/progress', '../progress/player-stats']
+  .reduce((hash, file) => hash.update(readFileSync(require.resolve(file))), createHash('sha256'))
+  .digest('hex');
 
 export function milestoneKey(score: Score) {
   return JSON.stringify([
@@ -42,7 +45,7 @@ export async function rebuildSummaries(db: Db, force = true) {
     await c.query("SELECT pg_advisory_xact_lock(hashtext('gora-summary-rebuild'))");
     if (
       !force &&
-      (await c.query('SELECT 1 FROM leaderboard_build WHERE version=$1', [version])).rowCount
+      (await c.query('SELECT 1 FROM leaderboard_build WHERE rules=$1', [rules])).rowCount
     )
       return;
     let last = '00000000-0000-0000-0000-000000000000';
@@ -71,8 +74,8 @@ export async function rebuildSummaries(db: Db, force = true) {
       );
     }
     await c.query(
-      'INSERT INTO leaderboard_build VALUES (true,$1) ON CONFLICT(id) DO UPDATE SET version=$1',
-      [version],
+      'INSERT INTO leaderboard_build(id,version,rules) VALUES (true,1,$1) ON CONFLICT(id) DO UPDATE SET rules=$1',
+      [rules],
     );
   });
 }
