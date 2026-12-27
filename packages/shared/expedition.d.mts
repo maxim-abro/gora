@@ -18,6 +18,7 @@ export type Perk =
 export type Enemy = 'guard' | 'mage' | 'boar' | 'slime' | 'turret' | 'bat' | 'boss'
 export type Save = {
   seed: number
+  resetId?: string
   loadout: Technique[]
   fullBuild: boolean
   perks: Record<Perk, number>
@@ -102,13 +103,15 @@ export type Run = Omit<Save, 'phase'> & {
     direction: number
     hp: number
     max: number
+    armoured: boolean
+    exposed: number
     stun: number
     cooldown: number
     action: number
     age: number
     aim: number
   }[]
-  shots: { x: number; y: number; vx: number; vy: number; life: number }[]
+  shots: { x: number; y: number; vx: number; vy: number; life: number; heavy: boolean }[]
   traps: {
     p: Rock
     kind: 'spikes' | 'teeth' | 'vent'
@@ -119,6 +122,8 @@ export type Run = Omit<Save, 'phase'> & {
   }[]
   loot: { p: Rock; kind: 'chest' | 'gem' | 'flower'; x: number; y: number; taken: boolean }[]
 }
+export const exposedTicks: number
+export function protectedByArmour(m: Run['mobs'][number]): boolean
 export const zones: string[]
 export const keepers: string[]
 export const maxTicks: number

@@ -31,7 +31,8 @@ import { dayNumber } from '@gora/shared/ascent.mjs';
 import { lockProgress } from './notifications';
 
 export class ExpeditionDto implements ExpeditionCompletion {
-  @IsIn(['open', 'finish', 'buy', 'start', 'equip']) action!: ExpeditionCompletion['action'];
+  @IsIn(['open', 'finish', 'buy', 'start', 'reset', 'equip'])
+  action!: ExpeditionCompletion['action'];
   @IsOptional() @IsUUID() revision?: string;
   @IsOptional() @IsIn(Object.keys(prices)) perk?: Perk;
   @IsOptional()
@@ -91,9 +92,14 @@ export async function checkpoint(
   let next: Save | null;
   if (action === 'buy') next = upgrade(row.state, perk!);
   else if (action === 'equip') next = equip(row.state, loadout!);
-  else if (action === 'start') {
+  else if (action === 'start' || action === 'reset') {
     const n = seed();
-    next = restart(row.state, n === row.state.seed ? (n + 1) >>> 0 : n);
+    const route = n === row.state.seed ? (n + 1) >>> 0 : n;
+    // Keep the row and its revision chain. Old tabs cannot revive the previous campaign.
+    next =
+      action === 'reset'
+        ? { ...baseCamp(route), resetId: row.revision }
+        : restart(row.state, route);
   } else next = replay(row.state, frames!);
   if (!next) throw new BadRequestException('INVALID_EXPEDITION');
   if (action === 'finish' && row.state.zone === 0 && next.zone === 1) {

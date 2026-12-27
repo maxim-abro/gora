@@ -20,44 +20,7 @@ import {
   maxTicks,
 } from '@gora/shared/expedition.mjs'
 
-// Walk towards the next ledge and swing. Dash only at the marked chasms.
-// Use the same input policy at every power level, including against keepers.
-function play(s) {
-  let i = 1,
-    airtime = 0,
-    jump,
-    frames = []
-  for (let t = 0; t < 8000 && s.phase === 'play'; t++) {
-    const boss = s.mobs.at(-1)
-    if (s.floor) {
-      const on = s.path.indexOf(s.floor)
-      if (on >= i && on < s.path.length - 1 && !(boss.hp && on >= s.path.length - 2)) i = on + 1
-      if (!boss.hp && i === s.path.length - 2) i++
-    }
-    const p = s.path[i]
-    const fight = boss.hp && p.kind === 'arena'
-    const goal = fight ? boss.x : p.x
-    const d = goal - s.x - s.vx * 2.15
-    let mask = 16 | (Math.abs(d) > 6 ? (d < 0 ? 1 : 2) : 0)
-    if (s.floor) {
-      airtime = 0
-      jump = s.floor.jump
-      const ready = jump
-        ? s.x - s.floor.x >= (jump === 'dash' ? 24 : jump === 'span' ? 15 : 0)
-        : Math.abs(goal - s.x) < 221 || Math.abs(s.x - s.floor.x) > s.floor.w / 2 - 21
-      if (s.floor !== p && ready) {
-        if (s.floor.y < p.y && Math.abs(goal - s.x) < 70) mask |= 32
-        else mask |= 4
-      }
-      if (fight && s.floor === p && boss.action && Math.abs(boss.x - s.x) < 95) mask |= 4
-    } else if (++airtime === 20 && (jump || s.y > p.y - 95)) mask |= 4
-    else if (airtime === 39 && jump === 'dash') mask |= 8
-    if (frames.at(-1) === mask) frames[frames.length - 2]++
-    else frames.push(1, mask)
-    advance(s, mask)
-  }
-  return frames
-}
+import { play } from '@gora/shared/test/expedition-pilot.mjs'
 
 test('seeded mountain mixes routes, hazards and enemies without requiring upgrades', () => {
   const rooms = new Set(),
@@ -530,4 +493,49 @@ test('later climbs get higher and narrower, and a missed chasm returns to the la
       assert.equal(s.jumps + s.dashes, 0)
     }
   }
+})
+
+test('armour limits sword damage, doubles contact and breaks only on a dash into the warning', () => {
+  function fight(cooldown) {
+    const s = arena()
+    s.perks.sword = 3
+    const m = Object.assign(dummy(s, 30, 20), { kind: 'boss', armoured: true, exposed: 0, cooldown })
+    return { s, m }
+  }
+  const ordinary = fight(60)
+  advance(ordinary.s, 16)
+  assert.equal(ordinary.m.hp, 19)
+  const contact = fight(60)
+  advance(contact.s, 0)
+  assert.equal(contact.s.hp, 1)
+  const early = fight(60)
+  advance(early.s, 8)
+  assert.equal(early.m.exposed, 0)
+  assert.equal(early.m.hp, 20)
+  const { s, m } = fight(20)
+  advance(s, 8 | 16)
+  assert.equal(m.exposed, 60)
+  assert.equal(m.hp, 16)
+  assert.equal(s.hp, 3)
+  s.hurt = 80
+  for (let i = 0; i < 60; i++) advance(s, 0)
+  assert.equal(m.exposed, 0)
+})
+
+test('camp healing is capped and carries to the next slope together with kill count and loot', () => {
+  const save = baseCamp(22)
+  save.perks.heart = 6
+  const s = expedition({ ...save, hp: 2, defeated: 7, gold: 23 })
+  s.mobs = []
+  s.floor = s.camp
+  s.x = s.camp.x
+  s.y = s.camp.y
+  advance(s, 0)
+  assert.equal(s.phase, 'camp')
+  const next = expedition(settle(save, s))
+  assert.equal(next.zone, 1)
+  assert.equal(next.hp, 4)
+  assert.equal(next.maxHp, 9)
+  assert.equal(next.gold, 23)
+  assert.equal(next.defeated, 7)
 })

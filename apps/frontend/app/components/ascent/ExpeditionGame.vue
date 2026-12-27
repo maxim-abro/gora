@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsRight, Flag, Heart, Maximize, Minimize,
-  Mountain, Pause, Play, RotateCcw, Shield, Sword, TentTree, Trophy, Volume2, VolumeX, Trees, X } from '@lucide/vue'
-import { controls, zones, keepers, critChance, critDamage, isTechnique, type Perk } from '@gora/shared/expedition.mjs'
+  Mountain, Pause, Play, RotateCcw, Shield, Sword, TentTree, Trophy, Trash2, Volume2, VolumeX, Trees, X } from '@lucide/vue'
+import { controls, zones, keepers, protectedByArmour, critChance, critDamage, isTechnique, type Perk } from '@gora/shared/expedition.mjs'
 import { talents } from './talents'
 import TalentTree from './TalentTree.vue'
 import { useSession } from '~/account'
 import { useExpedition } from './useExpedition'
 
 defineEmits<{ close: []; classic: [] }>()
-const { toastHost } = useSession()
+const { toastHost, account } = useSession()
+const confirmation = ref<HTMLDialogElement>()
+function confirmReset() {
+  confirmation.value?.close()
+  eraseProgress()
+}
 const muted = ref(false)
 const dialog = ref<HTMLDialogElement>()
 const panel = ref<HTMLElement>()
 const wide = ref(false)
 const { field, ready, failed, started, paused, best, notice, status, run, reward,
-  up, key, press, pause, resume, reset, select, changeBuild, checkpoint, pending, issue, storageWarning, climb,
+  up, key, press, pause, resume, newRun, eraseProgress, select, changeBuild, checkpoint, pending, issue, storageWarning, climb,
   retry, reload, canRetry } = useExpedition(muted)
 const save = computed(()=>checkpoint.value.state)
 const preview = ref(false)
@@ -70,6 +75,9 @@ const tip = computed(()=>{
   if (s.floor?.kind === 'crack') return 'Уступ осыпается!'
   if (s.floor?.jump==='climb') return 'Прыгни второй раз в верхней точке'
   if (s.floor?.jump==='span') return 'Разбегись до края и прыгни дважды'
+  const guardian = s.mobs.at(-1)
+  if (guardian?.hp && guardian.armoured && Math.abs(guardian.x - s.x) < 510)
+    return protectedByArmour(guardian) ? 'При жёлтой вспышке сделай рывок сквозь стража' : 'Броня пробита! Бей мечом'
   if (s.floor?.kind === 'arena') return s.mobs.at(-1)?.hp ? keepers[s.zone]+' · Уклоняйся рывком' : 'Путь к флагу открыт'
   if (!s.active.bomb && s.loot.some(v=>!v.taken && v.kind==='chest' && v.p===s.floor)) return 'Победи охранника сундука'
   if (s.floor?.kind === 'camp') return 'Иди к флагу'
@@ -150,6 +158,7 @@ onMounted(() => dialog.value?.showModal())
             </div>
             <GameReward :reward="reward" />
             <div class="actions"><button class="primary" :disabled="pending" @click="climb">{{ pending?'Сохраняю…':'Продолжить подъём' }} <ArrowRight/></button></div>
+            <button class="erase" :disabled="pending" @click="confirmation?.showModal()"><Trash2 :size="15" /> Сбросить всё</button>
           </section>
           <section v-else-if="paused && !preview" class="summary">
             <div class="eyebrow"><Mountain />Восхождение · {{ run.height }} м</div>
@@ -159,7 +168,7 @@ onMounted(() => dialog.value?.showModal())
                 <component :is="i<4?TentTree:Flag" :size="19"/>{{ (i+1)*100 }} м
               </span>
             </div>
-            <p>Прыгай на врагов, бей мечом и отбивай снаряды. Рывок спасает от шипов. Следи за вспышками на уступах и отыщи целебный эдельвейс.</p>
+            <p>Прыгай на врагов, бей мечом и отбивай снаряды. Рывок спасает от шипов. Страж со щитом бьёт на два сердца и получает по единице урона. Когда полоска здоровья вспыхнет жёлтым, проскочи сквозь стража рывком. Броня отключится на секунду.</p>
             <div class="stats"><span><Sword :size="17"/>Враги · {{ run.defeated }}</span><span>Тайники · {{ run.chests }}</span><span><Trophy :size="17"/>{{ best }} м</span></div>
             <div v-if="run.loadout.length" class="picked loadout">
               <span v-for="id in run.loadout" :key="id" :style="{color:talents[id].color}"><component :is="talents[id].icon" :size="16" />{{ talents[id].name }}</span>
@@ -170,13 +179,14 @@ onMounted(() => dialog.value?.showModal())
             <div class="actions">
               <button class="primary" @click="resume"><Play /> Продолжить</button>
               <button @click="showTree(true)"><Trees /> Таланты</button>
-              <button :disabled="pending" @click="reset"><RotateCcw /> Новый поход</button>
+              <button :disabled="pending" @click="newRun"><RotateCcw /> Новый поход</button>
             </div>
             <p v-if="status" role="alert">{{ status }}</p>
             <button v-if="status" class="classic" @click="reload">Загрузить сохранение</button>
             <p class="xp">При перезапуске золото текущего похода пропадёт. Улучшения и запас в лагере останутся.</p>
-            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. За три разных дня получишь 30 XP. Первая покупка даёт 15 XP, «До конца ветки» — 25 XP. Впервые займи все три места в наборе и получи «Три козыря» и 30 XP. Первый ранг шанса крита даёт «Точный удар» и 20 XP. Войди до старта.</p>
-            <button v-if="paused" class="classic" @click="$emit('classic')">Классический режим с прицелом <ArrowRight :size="15" /></button>
+            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. За три разных дня получишь 30 XP. Первая покупка даёт 15 XP, «До конца ветки» — 25 XP. Впервые займи все три места в наборе и получи «Три козыря» и 30 XP. Первый ранг шанса крита даёт «Точный удар» и 20 XP. За первую вершину получишь «Покоритель вершины» и 50 XP. Войди до старта.</p>
+            <button class="classic" @click="$emit('classic')">Классический режим с прицелом <ArrowRight :size="15" /></button>
+            <button class="erase" :disabled="pending" @click="confirmation?.showModal()"><Trash2 :size="15" /> Сбросить всё</button>
           </section>
           <section v-else class="workshop" aria-labelledby="talents-title">
             <div class="tree-head">
@@ -199,8 +209,9 @@ onMounted(() => dialog.value?.showModal())
             <GameReward :reward="reward" />
             <div class="actions">
               <span>{{ 3+save.perks.heart }} ♥ · Урон {{ 1+save.perks.sword }} · Крит {{ critChance(save.perks.crit) }}%<template v-if="save.perks.crit"> (+{{ critDamage(save.perks.precision) }})</template> · Смертей {{ save.deaths }}</span>
+              <button v-if="!preview" class="erase" :disabled="pending" @click="confirmation?.showModal()"><Trash2 :size="15" /> Сбросить всё</button>
               <button v-if="preview" class="primary" @click="showTree(false)"><ArrowLeft /> К привалу</button>
-              <button v-else class="primary" :disabled="pending" @click="reset"><RotateCcw /> {{ pending?'Сохраняю…':'Новый поход' }}</button>
+              <button v-else class="primary" :disabled="pending" @click="newRun"><RotateCcw /> {{ pending?'Сохраняю…':'Новый поход' }}</button>
             </div>
           </section>
         </div>
@@ -214,6 +225,19 @@ onMounted(() => dialog.value?.showModal())
         <span><kbd>Esc</kbd> Пауза</span>
       </footer>
     </div>
+    <dialog ref="confirmation" class="confirmation" aria-labelledby="erase-title" aria-describedby="erase-description"
+      @keydown.stop @cancel.stop @close.stop>
+      <div class="eyebrow"><Trash2 :size="17" /> Восхождение</div>
+      <h2 id="erase-title">Сбросить весь прогресс?</h2>
+      <div id="erase-description">
+        <p>Текущий поход, золото, таланты, набор приёмов, рекорд высоты, победы и смерти исчезнут {{ account ? 'на всех устройствах этого аккаунта' : 'в этом браузере' }}. Отменить сброс нельзя.</p>
+        <p>{{ account ? 'XP, достижения и прогресс в других играх сохранятся.' : 'Сохранение в аккаунте и другие игры останутся без изменений.' }}</p>
+      </div>
+      <div class="actions">
+        <button autofocus @click="confirmation?.close()">Отмена</button>
+        <button class="confirm-erase" :disabled="pending" @click="confirmReset">Сбросить навсегда</button>
+      </div>
+    </dialog>
     <div ref="toastHost" class="contents"></div>
   </dialog>
 </template>
@@ -298,6 +322,18 @@ kbd{padding:3px 7px;line-height:1.3;border-radius:5px;background:#ffffff0b;borde
 .actions .primary:hover{background:#c9ff98}
 .overlay .xp{font-size:12px}
 .classic{margin:12px auto 0;background:none;color:#c1cde0;font-size:13px}
+.overlay button.erase{display:flex;align-items:center;justify-content:center;gap:6px;margin:6px auto 0;padding:10px 12px;color:#ffabaa;background:transparent;border-radius:10px;font-size:13px;font-weight:600}
+.overlay .actions button.erase{margin:0 0 0 auto}
+.overlay button.erase:hover{background:#ff657317}
+.confirmation{margin:auto;width:min(420px,94vw);max-height:92dvh;background:#10192d;color:#fff;text-align:center;border-radius:18px;border:1px solid #ffffff36;padding:clamp(16px,4vw,26px);box-shadow:0 20px 70px #02040bbe;overscroll-behavior:contain}
+.confirmation::backdrop{background:#020615cb;backdrop-filter:blur(4px)}
+.confirmation .eyebrow{color:#ffabaa}
+.confirmation h2{margin:12px 0;font-size:23px;font-weight:750;line-height:1.16;letter-spacing:-.03em}
+.confirmation p{color:#ced9ea;font-size:14px;line-height:1.5;margin-top:8px}
+.confirmation .actions{margin:20px 0 0}
+.confirmation .actions button{flex:auto}
+.confirmation .confirm-erase{background:#ffa5a1;color:#331018}
+.confirmation .confirm-erase:hover{background:#ffc0bd}
 .overlay :deep(.game-reward){justify-content:center;margin-top:12px}
 .route{margin:18px 0;gap:5px}
 .route span{flex:1;flex-direction:column;gap:6px;color:#aab8d5;font-size:12px;padding:7px 0;background:#ffffff09;border-radius:8px}

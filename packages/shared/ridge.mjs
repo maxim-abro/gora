@@ -28,6 +28,8 @@ const natives = [
 
 export function mountain(seed, zone) {
   const rand = random(seed, zone)
+  // Armour is rolled separately so it never rerolls the route, loot or other enemies.
+  const armoured = random(seed ^ 0x651fe, zone)(1, 100) <= [23, 7, 16, 24, 30][zone]
   const rocks = [],
     mobs = [],
     loot = [],
@@ -56,7 +58,7 @@ export function mountain(seed, zone) {
   function guard(p, kind = pick(natives[zone])) {
     const boss = kind === 'boss'
     const hp = boss
-      ? [15, 23, 32, 39, 46][zone]
+      ? [10, 15, 24, 30, 31][zone]
       : { guard: 4, slime: 3, bat: 2, boar: 5, mage: 3, turret: 4 }[kind] + zone
     const cooldown = rand(49, 92)
     mobs.push({
@@ -66,6 +68,8 @@ export function mountain(seed, zone) {
       y: p.y - (kind === 'bat' ? 75 : 0),
       hp,
       max: hp,
+      armoured: boss && armoured,
+      exposed: 0,
       direction: -1,
       stun: 0,
       cooldown,

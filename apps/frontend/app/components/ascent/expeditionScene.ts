@@ -1,5 +1,5 @@
 import { Application, Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js'
-import { blastRadius, type Run } from '@gora/shared/expedition.mjs'
+import { blastRadius, exposedTicks, protectedByArmour, type Run } from '@gora/shared/expedition.mjs'
 import { explorer, guardian, marker, tent, travelPoses } from './art'
 import { trailMotion, trailCamera } from './trailMotion'
 import { beasts, crag, equipment } from './trailArt'
@@ -311,6 +311,23 @@ export async function expeditionScene(host: HTMLElement) {
       const width = m.kind === 'boss' ? 78 : 30
       ink.roundRect(x - width / 2 - 2, y - 2, width + 4, 8, 2).fill(0x17142f)
       ink.rect(x - width / 2, y, (width * m.hp) / m.max, 4).fill(0xff595e)
+      if (m.armoured) {
+        const left = x - width / 2 - 13
+        const colour = protectedByArmour(m) ? 0x85e8ff : 0xffc475
+        ink
+          .poly([left - 7, y - 5, left + 7, y - 5, left + 6, y + 5, left, y + 11, left - 6, y + 5])
+          .fill(0x10213f)
+          .stroke({ color: colour, width: 2 })
+        if (m.exposed) {
+          ink
+            .moveTo(left - 2, y - 5)
+            .lineTo(left + 2, y)
+            .lineTo(left - 2, y + 3)
+            .lineTo(left + 1, y + 9)
+            .stroke({ color: colour, width: 2 })
+          ink.rect(x - width / 2, y + 7, (width * m.exposed) / exposedTicks, 3).fill(colour)
+        } else ink.rect(x - width / 2, y + 7, width, 3).fill(colour)
+      }
       if (
         !m.action &&
         m.kind !== 'guard' &&
@@ -319,6 +336,17 @@ export async function expeditionScene(host: HTMLElement) {
         Math.abs(m.x - s.x) < (boss ? 380 : 305) &&
         Math.abs(m.y - s.y) < 229
       ) {
+        if (protectedByArmour(m)) {
+          ink.roundRect(x - width / 2 - 4, y - 4, width + 8, 16, 4).stroke({ color: 0xffe26e, width: 2 })
+          for (const sign of [-1, 1]) {
+            const edge = x + sign * 22
+            ink
+              .moveTo(edge, y - 19)
+              .lineTo(edge - sign * 8, y - 13)
+              .lineTo(edge, y - 7)
+              .stroke({ color: 0xffe26e, width: 4 })
+          }
+        }
         ink.circle(x, y - 13, reduced ? 5 : 5 + Math.sin(clock * 24)).fill(0xff904d)
         ink.circle(x, y - 13, 3).fill(0xffffbf)
       }
@@ -326,6 +354,7 @@ export async function expeditionScene(host: HTMLElement) {
     for (const b of s.shots) {
       const bx = xOf(b),
         by = yOf(b)
+      if (b.heavy) ink.circle(bx, by, 12).stroke({ color: 0x85e8ff, width: 2 })
       ink.circle(bx, by, 10).fill({ color: 0xff6742, alpha: 0.44 })
       ink.circle(bx, by, 6).fill(0xff4526).circle(bx, by, 3).fill(0xffff93)
     }

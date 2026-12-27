@@ -21,6 +21,7 @@ export type Stats = {
   trailMaster?: boolean;
   trailBuild?: boolean;
   trailCrit?: boolean;
+  trailSummit?: boolean;
   ascents?: number;
   eruptions?: number;
   climbs?: number;
@@ -468,6 +469,15 @@ export function progress(s: Stats) {
       Number(!!s.trailCrit),
       1,
       20,
+    ),
+    badge(
+      'trail-summit',
+      'Покоритель вершины',
+      'Пройди все пять склонов «Восхождения» за один поход и доберись до флага на высоте 500 м.',
+      'ascent',
+      Number(!!s.trailSummit),
+      1,
+      50,
     ),
     badge(
       'trail-days',

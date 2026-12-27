@@ -133,11 +133,12 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        m.moves AS "bestMoves", m.ms::float8 AS "bestTime",
        (SELECT count(*)::int FROM ascent_summits WHERE user_id=u.id) AS ascents,
        COALESCE(camp.trained, false) AS trained, camp.revision AS "campRevision",
-       COALESCE((camp.state->>'fullBuild')::boolean, false) AS "trailBuild",
-       COALESCE((camp.state->'perks'->>'crit')::int, 0) > 0 AS "trailCrit",
-       GREATEST(0, (camp.state->'perks'->>'sun')::int,
+       (COALESCE((camp.state->>'fullBuild')::boolean, false) OR awards.build) AS "trailBuild",
+       (COALESCE((camp.state->'perks'->>'crit')::int, 0) > 0 OR awards.crit) AS "trailCrit",
+       (GREATEST(0, (camp.state->'perks'->>'sun')::int,
          (camp.state->'perks'->>'blood')::int,
-         (camp.state->'perks'->>'feather')::int) > 0 AS "trailMaster",
+         (camp.state->'perks'->>'feather')::int) > 0 OR awards.mastery) AS "trailMaster",
+       (COALESCE((camp.state->>'wins')::int, 0) > 0 OR awards.summit) AS "trailSummit",
        (SELECT count(*)::int FROM ascent_trials WHERE user_id=u.id AND mode='lava') AS eruptions,
        (SELECT count(*)::int FROM ascent_trials WHERE user_id=u.id AND mode='hook') AS climbs,
        coalesce(p.quizzes,0) AS quizzes, coalesce(p.tests,0) AS tests,
@@ -152,6 +153,16 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        p.color_best::float8/10 AS "colorAccuracy"
      FROM eligible u
      LEFT JOIN ascent_camps camp ON camp.user_id=u.id
+     -- A campaign reset keeps site rewards. Look up prior unlocks only for reset campaigns.
+     CROSS JOIN LATERAL (
+       SELECT coalesce(bool_or(achievement_id='trail-build'),false) AS build,
+              coalesce(bool_or(achievement_id='trail-crit'),false) AS crit,
+              coalesce(bool_or(achievement_id='trail-mastery'),false) AS mastery,
+              coalesce(bool_or(achievement_id='trail-summit'),false) AS summit
+       FROM achievement_notifications
+       WHERE camp.state ? 'resetId' AND user_id=u.id AND NOT manual
+         AND achievement_id IN ('trail-build','trail-crit','trail-mastery','trail-summit')
+     ) awards
      LEFT JOIN sharing_permissions sp ON sp.user_id=u.id
      LEFT JOIN player_outfits o ON o.owner_id=u.id
      LEFT JOIN collections col ON col.user_id=u.id

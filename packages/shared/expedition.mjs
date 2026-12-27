@@ -139,6 +139,7 @@ export function upgrade(save, key) {
 export function restart(save, seed) {
   return {
     ...baseCamp(seed),
+    ...(save.resetId && { resetId: save.resetId }),
     bank: save.bank,
     deaths: save.deaths,
     wins: save.wins,
@@ -212,11 +213,11 @@ function reachCamp(s) {
   s.phase = s.zone === zones.length - 1 ? 'summit' : 'camp'
   if (s.phase === 'camp') s.hp = Math.min(s.maxHp, s.hp + 2)
 }
-function damage(s, reason, direction = 0) {
+function damage(s, reason, direction = 0, heavy = false) {
   const fall = reason === 'Срыв в пропасть'
   if (!fall && (s.hurt || s.dash)) return
   if (s.shield) s.shield--
-  else s.hp--
+  else s.hp = Math.max(0, s.hp - (heavy ? 2 : 1))
   s.hurt = 63
   event(s, fall ? 'fall' : 'hurt')
   if (s.hp <= 0) {
@@ -334,13 +335,24 @@ const enemyNames = {
   turret: 'Самострел',
   boar: 'Кабан',
 }
+export const exposedTicks = 60
+export function protectedByArmour(m) {
+  return m.armoured && !m.exposed
+}
 function shoot(s, m, count) {
   const y = m.y - (m.kind === 'boss' ? 36 : 18),
     dx = s.x - m.x,
     dy = s.y - 15 - y
   const speed = (m.kind === 'turret' ? 4.9 : m.kind === 'boss' ? 4.2 : 3.4) / Math.max(1, Math.hypot(dx, dy))
   for (let i = 0; i < count; i++) {
-    s.shots.push({ x: m.x, y, vx: dx * speed, vy: dy * speed + (i - (count - 1) / 2) * 1.25, life: 118 })
+    s.shots.push({
+      x: m.x,
+      y,
+      vx: dx * speed,
+      vy: dy * speed + (i - (count - 1) / 2) * 1.25,
+      life: 118,
+      heavy: protectedByArmour(m),
+    })
   }
 }
 function behavior(s, m) {
@@ -398,7 +410,7 @@ function behavior(s, m) {
 }
 // All damage sources use the same kill, healing and guardian reward path.
 function strike(s, m, damage) {
-  m.hp = Math.max(0, m.hp - damage)
+  m.hp = Math.max(0, m.hp - (protectedByArmour(m) ? 1 : damage))
   m.stun = 12
   if (m.hp) return
   s.defeated++
@@ -444,7 +456,12 @@ function hitPower(s, m, swing, stomp, ram) {
       random(s.seed ^ 0xa53c91d7, s.zone + zones.length * s.hits)(1, 100) <= critChance(s.perks.crit)
     ) {
       power += critDamage(s.perks.precision)
-      s.critical = { x: m.x, y: m.y - (m.kind === 'boss' ? 84 : 52), tick: s.tick, power }
+      s.critical = {
+        x: m.x,
+        y: m.y - (m.kind === 'boss' ? 84 : 52),
+        tick: s.tick,
+        power: protectedByArmour(m) ? 1 : power,
+      }
     }
   }
   return power
@@ -452,6 +469,7 @@ function hitPower(s, m, swing, stomp, ram) {
 
 function combat(s) {
   for (const m of s.mobs) {
+    if (m.exposed) m.exposed--
     if (!m.hp || Math.abs(m.x - s.x) > 520 || Math.abs(m.y - s.y) > 415) continue
     const boss = m.kind === 'boss',
       size = boss ? 33 : 16
@@ -468,7 +486,9 @@ function combat(s) {
       dy > -32 &&
       dy < size * 2 + 15
     const ram = s.dash && close && Math.abs(dy) < size * 2
-    if (!m.stun && (stomp || swing || ram)) {
+    // A dash through the wind-up breaks armour for a second, even during hit stun.
+    if (ram && protectedByArmour(m) && !m.action && m.cooldown <= 25) m.exposed = exposedTicks
+    if (!m.stun && (stomp || swing || (ram && !protectedByArmour(m)))) {
       strike(s, m, hitPower(s, m, swing, stomp, ram))
       if (ram && s.active.vault && s.jumps > 1) s.jumps = Math.max(1, s.jumps - 1)
       if (stomp) {
@@ -479,7 +499,7 @@ function combat(s) {
       }
       event(s, m.hp ? 'hit' : 'kill', m.x, m.y - size)
     } else if (!m.stun && close && dy > -30 && dy < size * 1.65) {
-      damage(s, boss ? keepers[s.zone] : enemyNames[m.kind], dx < 0 ? 1 : -1)
+      damage(s, boss ? keepers[s.zone] : enemyNames[m.kind], dx < 0 ? 1 : -1, protectedByArmour(m))
       if (!s.hp) return
     }
   }
@@ -491,7 +511,7 @@ function combat(s) {
     if (s.slash > 15 && Math.abs(b.x - s.x) < 48 + s.perks.reach * 13) b.life = 0
     else if (Math.abs(b.x - s.x) < 14) {
       b.life = 0
-      damage(s, 'Попадание снаряда', Math.sign(b.vx))
+      damage(s, 'Попадание снаряда', Math.sign(b.vx), b.heavy)
       if (!s.hp) return
     }
   }

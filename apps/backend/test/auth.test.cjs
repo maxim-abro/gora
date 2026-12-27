@@ -4680,6 +4680,9 @@ test('trail builds validate owned techniques and award full slots once, includin
   assert.equal(start.xp, 45);
 });
 
+const { baseCamp, expedition, prices, restart } = require('@gora/shared/expedition.mjs');
+const { play } = require('@gora/shared/test/expedition-pilot.mjs');
+
 test('first guardian is beatable without training, rewards only once, archives survive', async () => {
   const { request, id } = await playerForProgress('summit@example.org', '192.0.2.241');
   const path = '/expedition';
@@ -4691,24 +4694,7 @@ test('first guardian is beatable without training, rewards only once, archives s
   const win = {
     action: 'finish',
     revision: trail.revision,
-    frames: [
-      7, 18, 1, 22, 19, 18, 1, 22, 23, 18, 21, 16, 5, 18, 1, 22, 19, 18, 1, 22, 23, 18, 22, 16, 5,
-      18, 1, 22, 19, 18, 1, 22, 23, 18, 23, 16, 6, 18, 1, 22, 19, 18, 1, 22, 23, 18, 18, 16, 1, 22,
-      19, 18, 1, 22, 21, 18, 23, 16, 1, 22, 19, 18, 1, 22, 19, 18, 24, 16, 1, 22, 19, 18, 1, 22, 8,
-      18, 32, 16, 1, 22, 19, 18, 1, 22, 11, 18, 113, 16, 1, 22, 19, 18, 1, 22, 10, 18, 30, 16, 1,
-      22, 19, 18, 1, 22, 10, 18, 30, 16, 1, 22, 19, 18, 1, 22, 18, 18, 27, 16, 8, 18, 1, 22, 51, 18,
-      1, 22, 19, 18, 1, 22, 23, 18, 85, 16, 1, 22, 19, 18, 1, 22, 16, 18, 26, 16, 1, 22, 19, 18, 1,
-      22, 18, 18, 25, 16, 1, 22, 19, 18, 1, 22, 15, 18, 25, 16, 1, 22, 40, 18, 5, 16, 1, 22, 19, 18,
-      1, 22, 15, 18, 25, 16, 1, 22, 39, 18, 6, 16, 1, 22, 19, 18, 1, 22, 18, 18, 25, 16, 13, 18, 1,
-      22, 16, 18, 1, 16, 2, 17, 1, 21, 2, 17, 14, 16, 1, 18, 1, 16, 1, 18, 1, 16, 2, 18, 2, 16, 2,
-      18, 2, 16, 2, 18, 2, 16, 1, 18, 1, 50, 3, 16, 2, 18, 2, 16, 1, 18, 19, 16, 1, 48, 4, 16, 6,
-      17, 8, 16, 1, 18, 1, 16, 1, 18, 1, 16, 2, 18, 2, 16, 1, 18, 1, 50, 3, 16, 1, 18, 1, 16, 2, 18,
-      1, 16, 1, 18, 2, 16, 2, 18, 2, 16, 2, 18, 2, 16, 2, 18, 2, 16, 1, 18, 3, 16, 1, 48, 20, 16, 6,
-      17, 1, 16, 1, 48, 8, 16, 1, 18, 1, 16, 1, 18, 1, 16, 2, 18, 2, 16, 1, 22, 15, 18, 10, 17, 2,
-      18, 1, 22, 5, 18, 8, 17, 64, 18, 1, 26, 4, 18, 4, 17, 1, 21, 34, 17, 1, 25, 3, 17, 44, 18, 1,
-      26, 3, 18, 5, 17, 1, 21, 32, 17, 1, 25, 4, 17, 35, 18, 1, 22, 13, 18, 7, 17, 1, 25, 7, 17, 2,
-      18, 12, 26, 1, 18, 15, 17, 1, 25, 3, 17, 39, 18, 1, 26, 10, 22, 52, 18, 1, 22, 39, 18,
-    ],
+    frames: play(expedition(baseCamp(19))),
   };
   const runs = await Promise.all([request(path, win), request(path, win)]);
   for (const run of runs) {
@@ -4733,6 +4719,57 @@ test('first guardian is beatable without training, rewards only once, archives s
     (await db.pool.query('SELECT * FROM ascent_trials WHERE user_id=$1', [id])).rowCount,
     4,
   );
+});
+
+test('one continuous expedition grants summit XP once and a reset cannot replay old saves or rewards', async () => {
+  const { request, id } = await playerForProgress('trailreset@example.org', '192.0.2.246');
+  const path = '/expedition';
+  const open = () => request(path, { action: 'open' });
+  await open();
+  const camp = baseCamp(0);
+  for (const [k, costs] of Object.entries(prices)) camp.perks[k] = costs.length;
+  Object.assign(camp, { bank: 100, deaths: 5, fullBuild: true, loadout: ['combo', 'magnet', 'gild'] });
+  await db.pool.query('UPDATE ascent_camps SET state=$2, trained=true WHERE user_id=$1', [
+    id,
+    restart(camp, 0),
+  ]);
+  let result = await open();
+  let last;
+  let before;
+  for (let zone = 0; zone < 5; zone++) {
+    const { state, revision } = result.trail;
+    assert.equal(state.zone, zone);
+    assert.equal(state.wins, 0);
+    before = result.xp;
+    const run = expedition(state);
+    last = { action: 'finish', revision, frames: play(run) };
+    result = await request(path, last);
+    assert.equal(result.trail.state.hp, run.hp);
+    assert.equal(earned(result).includes('trail-summit'), zone === 4);
+  }
+  assert.equal(result.trail.state.wins, 1);
+  assert.equal(result.xp, before + 50);
+  assert.equal((await request(path, last)).xp, result.xp);
+  const reset = { action: 'reset', revision: result.trail.revision };
+  await request(path, { action: 'reset' }, 400);
+  await request(path, { ...reset, perk: 'heart' }, 400);
+  const [a, b] = await Promise.all([request(path, reset), request(path, reset)]);
+  assert.deepEqual(a.trail, b.trail);
+  assert.notEqual(a.trail.revision, reset.revision);
+  assert.notEqual(a.trail.state.seed, camp.seed);
+  assert.deepEqual(a.trail.state, { ...baseCamp(a.trail.state.seed), resetId: reset.revision });
+  assert.equal(a.xp, result.xp);
+  assert.equal(a.wallet.earned, result.wallet.earned);
+  assert.deepEqual(earned(a), earned(result));
+  assert.equal(a.notifications.filter(n => n.id === 'trail-summit').length, 1);
+  await request(path, last, 409);
+  await request(path, { ...reset, action: 'start' }, 409);
+  const fresh = await request(path, { action: 'start', revision: a.trail.revision });
+  assert.equal(fresh.trail.state.resetId, reset.revision);
+  assert.equal(fresh.xp, a.xp);
+  await request(path, reset, 409);
+  assert.deepEqual((await open()).trail, fresh.trail);
+  assert.equal((await db.pool.query('SELECT * FROM ascent_trials WHERE user_id=$1', [id])).rowCount, 1);
 });
 
 test('035 verifies a populated recovery copy, retains old writes and cascades deletions', async () => {

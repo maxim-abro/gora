@@ -73,7 +73,8 @@ export function useExpedition(muted: Ref<boolean>) {
     'gora.expedition.trail.' +
     (account.value?.publicId ?? 'guest') +
     '.' +
-    (progress.value?.wallet?.resetVersion ?? '0')
+    (progress.value?.wallet?.resetVersion ?? '0') +
+    (checkpoint.value.state.resetId ? '.' + checkpoint.value.state.resetId : '')
 
   function sound(from: number, to: number) {
     if (muted.value || audio?.state !== 'running') return
@@ -126,6 +127,17 @@ export function useExpedition(muted: Ref<boolean>) {
     last = idleTicks = 0
     focus()
   }
+  function guestSave(): Save | null {
+    const raw = localStorage.getItem(guestKey)
+    if (!raw) return null
+    try {
+      return JSON.parse(raw) as Save
+    } catch {
+      // A damaged save must not block a fresh start or an explicit reset.
+      return null
+    }
+  }
+
   // Local expeditions are independent of authenticated saves, even on the same device.
   function guest(
     action: ExpeditionCompletion['action'],
@@ -137,28 +149,28 @@ export function useExpedition(muted: Ref<boolean>) {
     switch (action) {
       case 'open':
         try {
-          const raw = localStorage.getItem(guestKey)
-          if (raw) {
-            const saved = JSON.parse(raw) as Save
-            if (
-              saved &&
-              Number.isInteger(saved.zone) &&
-              saved.zone >= 0 &&
-              saved.zone < 5 &&
-              ['play', 'dead', 'summit'].includes(saved.phase) &&
-              Number.isInteger(saved.bank) &&
-              saved.perks &&
-              typeof saved.perks === 'object'
-            )
-              next = restore(saved)
-          }
+          const saved = guestSave()
+          if (
+            saved &&
+            Number.isInteger(saved.zone) &&
+            saved.zone >= 0 &&
+            saved.zone < 5 &&
+            ['play', 'dead', 'summit'].includes(saved.phase) &&
+            Number.isInteger(saved.bank) &&
+            saved.perks &&
+            typeof saved.perks === 'object'
+          )
+            next = restore(saved)
         } catch {
           storageWarning.value = true
         }
         break
-      case 'start': {
+      case 'start':
+      case 'reset': {
         const n = seed()
-        next = restart(current, n === current.seed ? (n + 1) >>> 0 : n)
+        const route = n === current.seed ? (n + 1) >>> 0 : n
+        next =
+          action === 'reset' ? { ...baseCamp(route), resetId: crypto.randomUUID() } : restart(current, route)
         break
       }
       case 'buy':
@@ -174,9 +186,16 @@ export function useExpedition(muted: Ref<boolean>) {
     if (!next) throw new Error('Invalid expedition')
     if (action !== 'open') {
       try {
+        const previous = guestSave()
+        if (previous && previous.resetId !== current.resetId) {
+          throw new Error('STALE_CAMP')
+        }
         localStorage.setItem(guestKey, JSON.stringify(next))
-      } catch {
+        storageWarning.value = false
+      } catch (error) {
+        if (error instanceof Error && error.message === 'STALE_CAMP') throw error
         storageWarning.value = true
+        if (action === 'reset') throw error
       }
     }
     return { revision: '', state: next }
@@ -221,20 +240,34 @@ export function useExpedition(muted: Ref<boolean>) {
         )
           reward.value = result
       } else next = guest(action, perk, loadout)
+      const oldKey = localKey()
       checkpoint.value = next
-      best.value = Math.max(best.value, next.state.best)
-      if (action === 'open' || action === 'start') embark()
+      if (action === 'open' || action === 'reset') {
+        best.value = next.state.best
+        try {
+          if (action === 'reset') localStorage.removeItem(oldKey)
+          const local = Number(localStorage.getItem(localKey()))
+          if (Number.isSafeInteger(local) && local > best.value) best.value = local
+        } catch {
+          /* Local best is optional. */
+        }
+      } else best.value = Math.max(best.value, next.state.best)
+      if (action === 'open' || action === 'start' || action === 'reset') embark()
       else if (action === 'buy') sound(320, 840)
       else if (action === 'equip') sound(440, 620)
     } catch {
-      issue.value =
-        'Не удалось синхронизировать лагерь. Проверь связь. Если играл в другой вкладке, загрузи её сохранение.'
+      issue.value = account.value
+        ? 'Не удалось синхронизировать лагерь. Проверь связь. Если играл в другой вкладке, загрузи её сохранение.'
+        : 'Не удалось записать прогресс. Проверь доступ к хранилищу браузера или загрузи сохранение из другой вкладки.'
       retryCommand = () => void send(action, perk, loadout)
     } finally {
       pending.value = false
     }
   }
-  function reset() {
+  function eraseProgress() {
+    if (!pending.value && !issue.value && (paused.value || run.value.phase !== 'play')) void send('reset')
+  }
+  function newRun() {
     if (!pending.value && !issue.value) void send('start')
   }
   function select(key: Perk) {
@@ -345,12 +378,20 @@ export function useExpedition(muted: Ref<boolean>) {
     if (started.value) {
       const s = run.value
       const { floor, hp, gold, shield, phase } = s
+      const exposed = !!s.mobs.at(-1)?.exposed
       elapsed += dt
       while (elapsed + 1e-10 >= 1 / 60 && !blocked()) {
         elapsed = Math.max(0, elapsed - 1 / 60)
         tick()
       }
-      if (s.floor !== floor || s.hp !== hp || s.gold !== gold || s.shield !== shield || s.phase !== phase)
+      if (
+        s.floor !== floor ||
+        s.hp !== hp ||
+        s.gold !== gold ||
+        s.shield !== shield ||
+        s.phase !== phase ||
+        exposed !== !!s.mobs.at(-1)?.exposed
+      )
         triggerRef(run)
     }
     scene.draw(run.value, dt, elapsed * 60)
@@ -380,7 +421,7 @@ export function useExpedition(muted: Ref<boolean>) {
     if (e.altKey || e.ctrlKey || e.metaKey || !ready.value) return
     if (e.code === 'KeyR' && !e.repeat && (paused.value || ['dead', 'summit'].includes(run.value.phase))) {
       e.preventDefault()
-      reset()
+      newRun()
       return
     }
     if (blocked()) {
@@ -405,12 +446,6 @@ export function useExpedition(muted: Ref<boolean>) {
     if (started.value) pause()
   }
   onMounted(async () => {
-    try {
-      const n = Number(localStorage.getItem(localKey()))
-      if (Number.isSafeInteger(n) && n > 0) best.value = n
-    } catch {
-      /* private mode */
-    }
     window.addEventListener('keyup', lift)
     window.addEventListener('blur', blur)
     document.addEventListener('visibilitychange', visibility)
@@ -465,7 +500,8 @@ export function useExpedition(muted: Ref<boolean>) {
     press,
     pause,
     resume,
-    reset,
+    newRun,
+    eraseProgress,
     select,
     changeBuild,
   }
