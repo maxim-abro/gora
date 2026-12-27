@@ -1,5 +1,16 @@
 <script setup lang="ts">
-import { ArrowRight, Check, ChevronLeft, Coins, LockKeyhole, Sparkles, Plus, Zap, Layers } from '@lucide/vue'
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  Coins,
+  LockKeyhole,
+  Plus,
+  Zap,
+  Layers,
+  TrendingUp,
+  GitFork,
+} from '@lucide/vue'
 import {
   isTechnique,
   parents,
@@ -11,103 +22,87 @@ import {
   type Perk,
   type Save,
 } from '@gora/shared/expedition.mjs'
-import { branches, talents, presets, type Branch } from './talents'
+import { branches, talents, presets, upgrades, type Branch } from './talents'
 
 const props = defineProps<{ save: Save; pending: boolean; preview: boolean }>()
 const emit = defineEmits<{ buy: [perk: Perk]; equip: [loadout: Technique[]] }>()
 const keys = Object.keys(talents) as Perk[]
 const roots = Object.keys(branches) as Branch[]
 const selected = ref<Perk>('heart')
-const branch = ref<Branch>('sword')
+const pages = [
+  { title: 'Усиления', icon: TrendingUp },
+  { title: 'Приёмы', icon: GitFork },
+  { title: 'Сборки', icon: Layers },
+]
+const page = ref(0)
+const lastUpgrade = ref<Perk>('heart')
+const lastMove = ref<Technique>('combo')
 const replacing = ref(false)
 const slotGroup = ref<HTMLElement>()
-const exploring = ref(false)
+const exploring = computed(() => page.value === 2)
 const preset = ref(presets[0])
 const missingMove = computed(() => preset.value.moves.find(k => !props.save.perks[k]))
 const applied = computed(() => preset.value.moves.every(k => props.save.loadout.includes(k)))
-function explore() {
+function switchPage(index: number) {
   replacing.value = false
-  exploring.value = !exploring.value
+  page.value = index
+  selected.value = index === 0 ? lastUpgrade.value : lastMove.value
 }
 
-const learned = computed(() => keys.filter(id => props.save.perks[id]).length)
 const build = computed(() => Array.from({ length: slots }, (_, i) => props.save.loadout.at(i)))
 const full = computed(() => props.save.loadout.length === slots)
 const buttons = new Map<Perk, HTMLButtonElement>()
 
-function lineage(id: Perk) {
-  const path: Perk[] = [id]
-  let parent = parents[id]
-  while (parent) {
-    path.unshift(parent)
-    parent = parents[parent]
-  }
-  return path
-}
-const route = computed(() => lineage(selected.value))
 const descendants = (id: Perk) => keys.filter(k => parents[k] === id)
 const children = computed(() => descendants(selected.value).map(k => talents[k].name))
-const nodes = computed(() => {
-  // The three branch heads stay visible. Open one subtree at a time so that
-  // even a small screen only needs room for five tips across.
-  const group = descendants(branch.value)
-  const [left, right] = group.filter(isTechnique)
-  const center = group.find(id => !isTechnique(id))!
-  const rows = [
-    [null, 'heart', null],
-    roots,
-    [left, center, right],
-    [...descendants(left), descendants(center)[0] ?? null, ...descendants(right)],
-  ] as (Perk | null)[][]
-  const positions = new Map<Perk, number>()
-  return rows.flatMap((ids, i) =>
-    ids.flatMap((id, j) => {
-      if (!id) return []
-      const width = 30 / ids.length
-      const x = (j + 0.5) * width * 20
-      const y = 37 + i * 100
-      positions.set(id, x)
-      const parent = parents[id]
-      const px = parent ? positions.get(parent)! : x
-      // Route the long horizontal links below the three branch buttons.
-      const bend = Math.sign(x - px) * 10
-      const connection =
-        i === 2 && bend
-          ? `M${px} 180 V197 Q${px} 207 ${px + bend} 207 H${x - bend} Q${x} 207 ${x} 217 V${y}`
-          : `M${px} ${y - 100} C${px} ${y - 28} ${x} ${y - 68} ${x} ${y}`
-      const rank = props.save.perks[id]
-      const cost = price(props.save, id)
-      const missing = prerequisite(props.save, id)
-      const technique = isTechnique(id)
-      const equipped = technique && props.save.loadout.includes(id)
-      return [
-        {
-          ...talents[id],
-          id,
-          parent,
-          connection,
-          rank,
-          cost,
-          missing,
-          technique,
-          equipped,
-          label: i === 1 ? branches[id as Branch] : talents[id].name,
-          column: 1 + j * width + ' / span ' + width,
-          row: i + 1,
-          max: prices[id].length,
-          canBuy: !missing && cost !== null && props.save.bank >= cost,
-        },
-      ]
-    }),
-  )
+const columns = roots.map(root => {
+  const first = descendants(root).find(isTechnique)!
+  return { root, moves: [first, ...descendants(first).filter(isTechnique)] }
 })
-const current = computed(() => nodes.value.find(n => n.id === selected.value)!)
+function describe(id: Perk) {
+  const rank = props.save.perks[id]
+  const cost = price(props.save, id)
+  const missing = prerequisite(props.save, id)
+  const technique = isTechnique(id)
+  const equipped = technique && props.save.loadout.includes(id)
+  const max = prices[id].length
+  const label = [
+    talents[id].name,
+    equipped ? 'в наборе' : '',
+    technique ? talents[id].value(rank) : 'ранг ' + rank + ' из ' + max,
+    missing ? 'нужен талант ' + talents[missing].name : cost === null ? '' : 'цена ' + cost,
+  ]
+    .filter(Boolean)
+    .join(', ')
+  return {
+    ...talents[id],
+    id,
+    rank,
+    cost,
+    missing,
+    technique,
+    equipped,
+    label,
+    max,
+    canBuy: !missing && cost !== null && props.save.bank >= cost,
+  }
+}
+const stats = computed(() => upgrades.map(describe))
+const tree = computed(() =>
+  columns.map(group => ({
+    root: group.root,
+    nodes: group.moves.map(describe),
+  })),
+)
+const current = computed(() => describe(selected.value))
 function pick(id: Perk) {
-  exploring.value = false
-  replacing.value = false
-  const head = lineage(id)[1] as Branch | undefined
-  if (head) branch.value = head
-  selected.value = id
+  if (isTechnique(id)) {
+    lastMove.value = id
+    switchPage(1)
+  } else {
+    lastUpgrade.value = id
+    switchPage(0)
+  }
   nextTick(() => {
     const node = buttons.get(id)
     node?.focus({ preventScroll: true })
@@ -119,17 +114,22 @@ function bind(id: Perk, el: unknown) {
   else buttons.delete(id)
 }
 function move(e: KeyboardEvent, id: Perk) {
-  let next: Perk | undefined
-  if (e.key === 'ArrowUp') next = parents[id] ?? undefined
-  else if (e.key === 'ArrowDown') {
-    const list = descendants(id)
-    next = id === 'heart' ? branch.value : list.length === 3 ? list[1] : list[0]
-  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    const level = lineage(id).length
-    const row = nodes.value.filter(k => k.row === level).map(k => k.id)
-    next = row[row.indexOf(id) + (e.key === 'ArrowLeft' ? -1 : 1)]
-  } else return
+  const grid: Perk[][] = isTechnique(id)
+    ? [0, 1, 2].map(row => columns.map(c => c.moves[row]))
+    : stats.value.reduce<Perk[][]>((rows, n, i) => {
+        if (!(i % 2)) rows.push([])
+        rows[rows.length - 1].push(n.id)
+        return rows
+      }, [])
+  let y = grid.findIndex(row => row.includes(id))
+  let x = grid[y].indexOf(id)
+  if (e.key === 'ArrowUp') y--
+  else if (e.key === 'ArrowDown') y++
+  else if (e.key === 'ArrowLeft') x--
+  else if (e.key === 'ArrowRight') x++
+  else return
   e.preventDefault()
+  const next = grid[y]?.[x]
   if (next) pick(next)
 }
 
@@ -176,10 +176,41 @@ function slotClick(id: Technique) {
         <path fill="#111e36" d="m0 71 107 64 50-14 90 40 77-41 53 24 112-41 23 14 88-56v119H0Z" />
         <path fill="#091325" d="m0 130 86 15 38 14 63 13 126-34 60 17 34-4 64 14 129-47v62H0Z" />
       </svg>
-      <button type="button" class="guide" :aria-pressed="exploring" @click="explore">
-        <component :is="exploring ? ChevronLeft : Layers" :size="15" />{{ exploring ? 'К дереву' : 'Сборки' }}
-      </button>
-      <div v-if="exploring" class="recipes">
+      <div class="pages" role="group" aria-label="Раздел прокачки">
+        <button
+          type="button"
+          v-for="(option, index) in pages"
+          :key="option.title"
+          :aria-pressed="page === index"
+          @click="switchPage(index)"
+        >
+          <component :is="option.icon" :size="15" /> {{ option.title }}
+        </button>
+      </div>
+      <div class="bonuses" v-if="page === 0">
+        <button
+          v-for="n in stats"
+          :key="n.id"
+          type="button"
+          :ref="el => bind(n.id, el)"
+          :style="{ '--tint': n.color }"
+          :class="{ locked: n.missing }"
+          :aria-label="n.label"
+          :aria-pressed="selected === n.id"
+          @click="pick(n.id)"
+          @keydown="move($event, n.id)"
+        >
+          <component :is="n.icon" :size="19" />
+          <span
+            >{{ n.name }}<small>{{ n.value(n.rank) }}</small></span
+          >
+          <LockKeyhole v-if="n.missing" :size="14" />
+          <Check v-else-if="n.cost === null" :size="16" />
+          <strong v-else-if="n.canBuy && !preview">+</strong>
+          <small v-else>{{ n.rank }}/{{ n.max }}</small>
+        </button>
+      </div>
+      <div v-else-if="exploring" class="recipes">
         <h3>Идеи сборок</h3>
         <button
           type="button"
@@ -200,63 +231,34 @@ function slotClick(id: Technique) {
           </span>
         </button>
       </div>
-      <template v-else>
-        <svg class="links" aria-hidden="true" viewBox="0 0 600 400" preserveAspectRatio="none">
-          <template v-for="node in nodes" :key="node.id">
-            <path
-              v-if="node.parent"
-              :d="node.connection"
-              :style="{ '--tint': node.color }"
-              :class="{ active: !node.missing, route: route.includes(node.id) }"
-              vector-effect="non-scaling-stroke"
-            />
-          </template>
-        </svg>
-        <button
-          v-for="n in nodes"
-          :key="n.id"
-          type="button"
-          class="node"
-          :ref="el => bind(n.id, el)"
-          :style="{ gridColumn: n.column, gridRow: n.row, '--tint': n.color }"
-          :class="{
-            locked: n.missing,
-            learned: n.rank,
-            head: n.row === 2,
-            open: branch === n.id,
-            equipped: n.equipped,
-            technique: n.technique,
-          }"
-          :aria-pressed="selected === n.id"
-          :aria-label="
-            (n.row === 2 ? 'Ветка «' + n.label + '». ' : '') +
-            n.name +
-            (n.equipped ? ', в наборе' : '') +
-            ', ранг ' +
-            n.rank +
-            ' из ' +
-            n.max +
-            (n.missing
-              ? ', нужен талант ' + talents[n.missing].name
-              : n.cost === null
-                ? ', максимум'
-                : ', цена ' + n.cost)
-          "
-          @click="pick(n.id)"
-          @keydown="move($event, n.id)"
-        >
-          <span class="rune">
-            <component :is="n.icon" :size="23" />
-            <small v-if="n.equipped" class="active-mark"><Zap :size="12" fill="currentColor" /></small>
-            <small v-else-if="n.missing" class="lock"><LockKeyhole :size="11" /></small>
-            <small v-else-if="n.rank === n.max"><Check :size="12" /></small>
-            <small v-else-if="n.rank">{{ n.rank }}</small>
-            <small v-else-if="n.canBuy && !preview" class="plus">+</small>
-          </span>
-          <span class="name">{{ n.label }}</span>
-        </button>
-        <span class="total"><Sparkles :size="13" /> {{ learned }} / {{ keys.length }}</span>
-      </template>
+      <div class="paths" v-else>
+        <section v-for="group in tree" :key="group.root" :style="{ '--tint': talents[group.root].color }">
+          <h3>{{ branches[group.root] }}</h3>
+          <div class="fork" :class="{ unlocked: group.nodes[0].rank }">
+            <button
+              type="button"
+              v-for="n in group.nodes"
+              :key="n.id"
+              class="node"
+              :ref="el => bind(n.id, el)"
+              :class="{ locked: n.missing, learned: n.rank, equipped: n.equipped }"
+              :aria-label="n.label"
+              :aria-pressed="selected === n.id"
+              @click="pick(n.id)"
+              @keydown="move($event, n.id)"
+            >
+              <span class="rune">
+                <component :is="n.icon" :size="23" />
+                <small v-if="n.equipped" class="active-mark"><Zap :size="12" fill="currentColor" /></small>
+                <small v-else-if="n.missing" class="lock"><LockKeyhole :size="11" /></small>
+                <small v-else-if="n.rank"><Check :size="12" /></small>
+                <small v-else-if="n.canBuy && !preview" class="plus">+</small>
+              </span>
+              <span class="name">{{ n.name }}</span>
+            </button>
+          </div>
+        </section>
+      </div>
     </div>
 
     <div class="inspector" :style="{ '--tint': current.color }">
@@ -340,7 +342,8 @@ function slotClick(id: Technique) {
             </template>
           </div>
           <p v-if="current.id === 'heart'" class="next">
-            Выбери ветку на схеме. Постоянные таланты не занимают места. В поход можно взять три любых приёма.
+            Усиления действуют постоянно. Первый ранг открывает бой, добычу и ловкость. На вкладке «Приёмы»
+            выбери три навыка для похода.
           </p>
           <p v-else-if="children.length" class="next">
             {{ current.rank ? 'Открыто' : 'Откроет' }}
@@ -349,7 +352,10 @@ function slotClick(id: Technique) {
           <p v-else-if="current.technique" class="next">
             Можно сочетать с приёмами любой ветки. Смена в лагере бесплатна.
           </p>
-          <p v-else class="next">Вершина ветки · «До конца ветки»</p>
+          <p v-else-if="['blood', 'sun', 'feather'].includes(current.id)" class="next">
+            Вершина ветки · «До конца ветки»
+          </p>
+          <p v-else class="next">Действует постоянно и не занимает место в наборе.</p>
         </div>
         <div class="purchase">
           <template v-if="current.missing">
@@ -421,8 +427,8 @@ function slotClick(id: Technique) {
 .map {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(30, minmax(0, 1fr));
-  grid-template-rows: repeat(4, 1fr);
+  grid-template-rows: auto 1fr;
+  min-width: 0;
   align-content: center;
   min-height: clamp(360px, 45vh, 410px);
   isolation: isolate;
@@ -441,7 +447,6 @@ function slotClick(id: Technique) {
     107px 95px;
   opacity: 0.34;
 }
-.links,
 .skyline {
   z-index: -1;
   position: absolute;
@@ -454,24 +459,110 @@ function slotClick(id: Technique) {
   height: 39%;
   z-index: -2;
 }
-.links path {
-  fill: none;
-  stroke: #596884;
-  stroke-width: 2;
-  stroke-dasharray: 4 4;
+.pages,
+.paths,
+.bonuses {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 10px;
+  gap: 6px;
 }
-.links .active,
-.links .route {
-  stroke: var(--tint);
+.pages {
+  padding-bottom: 0;
 }
-.links .active {
-  stroke-dasharray: none;
-  opacity: 0.8;
+.pages button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #c2d3eb;
+  background: #132440;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 36px;
+  border-radius: 9px;
 }
-.links .route {
-  stroke-width: 3;
-  opacity: 1;
-  filter: drop-shadow(0 0 4px var(--tint));
+.pages [aria-pressed='true'] {
+  background: #c2ff92;
+  color: #0a1a2c;
+}
+.bonuses {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.bonuses button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  background: #101f39ee;
+  border: 1px solid #354c6c;
+  border-radius: 10px;
+  padding: 4px 11px;
+  color: var(--tint);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.18;
+}
+.bonuses button[aria-pressed='true'],
+.bonuses button:hover {
+  border-color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 14%, #101f39);
+}
+.bonuses span {
+  color: white;
+}
+.bonuses .locked span,
+.bonuses .locked {
+  color: #b4c3db;
+}
+.bonuses small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #b1c8e8;
+}
+.bonuses strong {
+  color: #bcff8f;
+  font-size: 18px;
+}
+.paths section {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-width: 0;
+}
+.paths h3 {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--tint);
+}
+.fork {
+  display: grid;
+  position: relative;
+  grid-template-rows: repeat(3, 1fr);
+  --line: 2px dashed #516686;
+}
+.fork.unlocked {
+  --line: 2px solid var(--tint);
+}
+.fork:before,
+.node:nth-child(2):before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 16.67%;
+  bottom: 16.67%;
+  left: 7%;
+  right: 50%;
+  border: var(--line);
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+}
+.node:nth-child(2):before {
+  top: 50%;
+  border-width: 2px 0 0;
+  border-radius: 0;
 }
 .node {
   position: relative;
@@ -561,18 +652,6 @@ function slotClick(id: Technique) {
 }
 .node[aria-pressed='true'] .name {
   color: var(--tint);
-}
-.total {
-  display: flex;
-  justify-content: center;
-  gap: 5px;
-  align-items: center;
-  position: absolute;
-  top: 14px;
-  left: 15px;
-  font-size: 12px;
-  font-weight: 650;
-  color: #d4e4ff;
 }
 .inspector {
   display: flex;
@@ -669,19 +748,6 @@ function slotClick(id: Technique) {
   font-size: 12px;
   margin: 0 0 6px;
 }
-.guide {
-  position: absolute;
-  z-index: 1;
-  right: 10px;
-  top: 10px;
-  font-size: 12px;
-  font-weight: 720;
-  background: #243856;
-  border: 1px solid #536a8b;
-  border-radius: 10px;
-  padding: 8px 11px;
-}
-.guide,
 .icons,
 .ingredients,
 .ingredients button {
@@ -690,11 +756,9 @@ function slotClick(id: Technique) {
   gap: 6px;
 }
 .recipes {
-  grid-column: 1/-1;
-  grid-row: 1/-1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto repeat(4, 1fr);
+  grid-template-rows: auto repeat(3, 1fr);
   gap: 8px;
   padding: 12px;
 }
@@ -735,39 +799,15 @@ function slotClick(id: Technique) {
   border-radius: 8px;
 }
 .recipes button:hover,
-.guide:hover,
+.pages button:hover,
 .ingredients button:hover {
   border-color: #baff81;
   filter: brightness(1.15);
 }
-.head {
-  margin: 3px 6px 6px;
-  border: 1px solid #ffffff20;
-  background: #101d35ef;
-  color: var(--tint);
-}
-.head.open {
-  border-color: var(--tint);
-  background: linear-gradient(0deg, color-mix(in srgb, var(--tint) 17%, #0b1930), #101d35);
-}
-.head .name {
-  color: var(--tint);
-  background: transparent;
-}
-.head.open::after {
-  content: '';
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  background: var(--tint);
-  right: 7px;
-  top: 8px;
+.node .rune {
   border-radius: 50%;
 }
-.technique .rune {
-  border-radius: 50%;
-}
-.technique.learned:not(.equipped) .rune {
+.node.learned:not(.equipped) .rune {
   background: #142442;
   color: var(--tint);
 }
@@ -920,10 +960,32 @@ function slotClick(id: Technique) {
   .node {
     gap: 5px;
   }
-  .guide {
-    top: 6px;
-    right: 5px;
-    padding: 7px;
+  .pages,
+  .bonuses,
+  .paths {
+    padding: 6px;
+    gap: 4px;
+  }
+  .pages {
+    padding-bottom: 0;
+  }
+  .pages button {
+    gap: 4px;
+    font-size: 11px;
+    min-height: 33px;
+  }
+  .bonuses button {
+    font-size: 11px;
+    gap: 5px;
+    padding: 3px 6px;
+  }
+  .bonuses small {
+    font-size: 10px;
+  }
+  .bonuses button svg {
+    width: 15px;
+  }
+  .paths h3 {
     font-size: 11px;
   }
   .recipes {
@@ -950,9 +1012,6 @@ function slotClick(id: Technique) {
   .ingredients button {
     padding: 3px;
     font-size: 11px;
-  }
-  .total {
-    font-size: 10px;
   }
 }
 @media (max-height: 500px) and (min-width: 721px) {
@@ -982,8 +1041,9 @@ function slotClick(id: Technique) {
   .name {
     font-size: 9px;
   }
-  .head .name {
-    font-size: 11px;
+  .bonuses button > small,
+  .pages svg {
+    display: none;
   }
   .slots > * {
     font-size: 10px;
@@ -1020,10 +1080,6 @@ function slotClick(id: Technique) {
   .done {
     min-height: 36px;
     font-size: 13px;
-  }
-  .guide {
-    padding: 6px;
-    font-size: 11px;
   }
   .recipes {
     gap: 6px;

@@ -20,6 +20,7 @@ export type Stats = {
   trained?: boolean;
   trailMaster?: boolean;
   trailBuild?: boolean;
+  trailCrit?: boolean;
   ascents?: number;
   eruptions?: number;
   climbs?: number;
@@ -458,6 +459,15 @@ export function progress(s: Stats) {
       Number(!!s.trailBuild),
       1,
       30,
+    ),
+    badge(
+      'trail-crit',
+      'Точный удар',
+      'Купи первый ранг шанса крита в «Восхождении».',
+      'ascent',
+      Number(!!s.trailCrit),
+      1,
+      20,
     ),
     badge(
       'trail-days',

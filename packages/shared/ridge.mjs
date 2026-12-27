@@ -56,7 +56,7 @@ export function mountain(seed, zone) {
   function guard(p, kind = pick(natives[zone])) {
     const boss = kind === 'boss'
     const hp = boss
-      ? [15, 23, 29, 36, 46][zone]
+      ? [15, 23, 32, 39, 46][zone]
       : { guard: 4, slime: 3, bat: 2, boar: 5, mage: 3, turret: 4 }[kind] + zone
     const cooldown = rand(49, 92)
     mobs.push({
@@ -81,6 +81,55 @@ export function mountain(seed, zone) {
     const x = p.x + side * (p.w / 2 - 29)
     traps.push({ p, kind, x, offset: rand(0, 159), height: kind === 'spikes' ? 18 : 0, warning: false })
   }
+  // Space out short traversal sequences between combat rooms. A separate stream
+  // keeps the room layout, guardians and gold unchanged when tuning the jumps.
+  const roll = random(seed ^ 0x375ade, zone)
+  const courses = new Map()
+  for (let i = 0; i < zone; i++) {
+    const start = Math.floor((i * count) / zone)
+    const end = Math.floor(((i + 1) * count) / zone) - 1
+    courses.set(roll(start, end), i)
+  }
+
+  let firstChasm = true
+  function crossing(number) {
+    // All distances are centre-to-centre. Launch and recovery are stable and
+    // unguarded. Never require a dash directly off a moving or breaking ledge.
+    const width = [0, 115, 93, 77, 62][zone]
+    const high = [0, 155, 168, 183, 197][zone]
+    const span = [0, 242, 260, 278, 296][zone]
+    const long = zone >= 3 && (number === zone - 1 || (zone === 4 && number === 1))
+    const climbFirst = roll(0, 1)
+    const steps = 2 + Number(zone >= 2) + Number(zone === 4)
+    for (let i = 0; i < steps; i++) {
+      const finish = i === steps - 1
+      const takeoff = long && i === steps - 2
+      let kind = 'rock'
+      if (finish) kind = 'ridge'
+      else if (!takeoff) {
+        if (zone === 2) kind = number ? 'ice' : 'lift'
+        if (zone >= 3 && (i + number) % 2) kind = 'crack'
+        else if (zone === 4) kind = 'lift'
+      }
+      const w = finish ? 155 : width + roll(0, 10)
+      if (long && finish) {
+        at.jump = 'dash'
+        step(roll(399, 414) + (zone - 3) * 16, roll(53, 78), w, kind)
+        // A visible target and a breather after the first wide gap.
+        if (firstChasm) item(at, 'flower')
+        firstChasm = false
+      } else if ((i + climbFirst) % 2) {
+        at.jump = 'climb'
+        step(roll(160, 194), high - roll(0, 9), w, kind)
+      } else {
+        at.jump = 'span'
+        // A lift can drift 36px. Leave space to correct in the air.
+        const drift = at.kind === 'lift' || kind === 'lift' ? 30 : 0
+        step(span - roll(0, 12) - drift, roll(32, 63), w, kind)
+      }
+    }
+  }
+
   // An early, safe cache so even a short first expedition can fund the next.
   item(step(rand(236, 279), rand(26, 79), rand(124, 168)))
   for (const name of rooms) {
@@ -132,8 +181,8 @@ export function mountain(seed, zone) {
           const right = i % 2 === 0
           const p = step(
             right ? 155 : -155,
-            rand(110, 148),
-            rand(98, 134),
+            rand(110, 148) + zone * 6,
+            rand(98, 134) - zone * 5,
             name === 'shaft' && i === 1 ? 'lift' : 'rock',
           )
           if (i === 1 || i === n - 1) guard(p, name === 'shaft' ? 'bat' : 'slime')
@@ -149,9 +198,9 @@ export function mountain(seed, zone) {
         const length = rand(4, 6)
         for (let i = 0; i < length; i++) {
           const p = step(
-            rand(152, 211),
+            rand(152, 211) + zone * 11,
             rand(-26, 45),
-            ice ? 154 : 115,
+            (ice ? 154 : 115) - zone * 6,
             ice ? 'ice' : i % 3 === 0 ? 'crack' : 'rock',
           )
           if (i === 1 || i === 3) hazard(p, ice ? 'teeth' : 'spikes')
@@ -187,7 +236,7 @@ export function mountain(seed, zone) {
       }
       case 'stairs': {
         for (let i = 0; i < 4; i++) {
-          const p = step(rand(123, 158), rand(87, 131), rand(96, 128))
+          const p = step(rand(123, 158) + zone * 8, rand(87, 131) + zone * 10, rand(96, 128) - zone * 6)
           if (i % 2) guard(p, i === 1 ? 'slime' : 'mage')
           else item(p)
         }
@@ -223,9 +272,11 @@ export function mountain(seed, zone) {
     item(ridge)
     if (index === refuge) {
       // A healing detour, above the incoming path and away from the camp.
+      ridge.refuge = true
       item(rock(ridge.x - 114, ridge.y - 164, 107, 'nook'))
       item(rock(ridge.x - 298, ridge.y - 252, 122, 'nook'), 'flower')
     }
+    if (courses.has(index)) crossing(courses.get(index))
     index++
   }
   const arena = step(327, 42, 462, 'arena')

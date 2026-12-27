@@ -134,6 +134,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        (SELECT count(*)::int FROM ascent_summits WHERE user_id=u.id) AS ascents,
        COALESCE(camp.trained, false) AS trained, camp.revision AS "campRevision",
        COALESCE((camp.state->>'fullBuild')::boolean, false) AS "trailBuild",
+       COALESCE((camp.state->'perks'->>'crit')::int, 0) > 0 AS "trailCrit",
        GREATEST(0, (camp.state->'perks'->>'sun')::int,
          (camp.state->'perks'->>'blood')::int,
          (camp.state->'perks'->>'feather')::int) > 0 AS "trailMaster",

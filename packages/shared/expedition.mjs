@@ -1,4 +1,4 @@
-import { mountain } from './ridge.mjs'
+import { mountain, random } from './ridge.mjs'
 // Fixed 60 Hz simulation. Coordinates refer to feet or the top centre of a ledge.
 export const zones = ['У подножия', 'Аметистовые шахты', 'Снежный перевал', 'Сердце вулкана', 'Ледяной пик']
 export const keepers = [
@@ -11,33 +11,28 @@ export const keepers = [
 export const maxTicks = 36000
 export const controls = { left: 1, right: 2, jump: 4, dash: 8, attack: 16, drop: 32 }
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
-// These techniques are learned permanently, but only three travel with the hero.
-// Keep the original passive ranks independent of the slots.
+// Permanent upgrades never consume a slot. Each discipline has one opener and two specialisations.
 export const slots = 3
 const techniques = {
   combo: ['sword', 18],
-  fury: ['sword', 20],
   sweep: ['combo', 45],
-  execute: ['combo', 60],
-  revenge: ['fury', 46],
-  leech: ['fury', 64],
+  leech: ['combo', 64],
   magnet: ['purse', 14],
-  pick: ['purse', 18],
   gild: ['magnet', 40],
-  mint: ['magnet', 52],
-  cache: ['pick', 35],
-  bomb: ['pick', 49],
-  ram: ['boots', 18],
-  stomp: ['boots', 16],
-  spark: ['ram', 54],
-  vault: ['ram', 42],
-  spring: ['stomp', 34],
-  quake: ['stomp', 50],
+  bomb: ['magnet', 49],
+  spark: ['boots', 18],
+  vault: ['spark', 42],
+  quake: ['spark', 50],
 }
+export const critChance = rank => rank * 5
+export const critDamage = rank => 2 + rank
 export const isTechnique = key => Object.hasOwn(techniques, key)
 export const prices = {
   heart: [6, 19, 44, 86, 147, 224],
   sword: [12, 58, 162],
+  crit: [15, 32, 54, 85, 130],
+  precision: [48, 115],
+  impact: [16, 18],
   purse: [10, 42, 116],
   reach: [16, 77],
   sun: [23, 107],
@@ -55,6 +50,9 @@ export const parents = {
   purse: 'heart',
   boots: 'heart',
   reach: 'sword',
+  crit: 'sword',
+  precision: 'crit',
+  impact: 'boots',
   sun: 'purse',
   dash: 'boots',
   blood: 'reach',
@@ -93,12 +91,30 @@ export function restore(save) {
     const rank = save.perks?.[key]
     perks[key] = Number.isInteger(rank) && rank >= 0 && rank <= prices[key].length ? rank : 0
   }
+  // Legacy costs are fixed here so later shop changes cannot affect compensation.
+  // Normalised saves always contain impact, including rank zero, on both client and API.
+  let refund = 0
+  if (save.perks && !Object.hasOwn(save.perks, 'impact')) {
+    const spent = key => Number(save.perks[key] === 1)
+    perks.impact = spent('ram') + spent('stomp')
+    if (spent('ram') && !spent('stomp')) refund += 2
+    const retired = { fury: 20, execute: 60, revenge: 46, mint: 52, pick: 18, cache: 35, spring: 34 }
+    for (const [k, cost] of Object.entries(retired)) refund += spent(k) * cost
+    refund += spent('spark') * 36
+  }
   const loadout = Array.isArray(save.loadout)
     ? [...new Set(save.loadout)]
         .filter(k => typeof k === 'string' && isTechnique(k) && perks[k])
         .slice(0, slots)
     : []
-  return { ...save, perks, loadout, fullBuild: save.fullBuild === true || loadout.length === slots }
+  return {
+    ...save,
+    bank: save.bank + refund,
+    ...(refund && { refund }),
+    perks,
+    loadout,
+    fullBuild: save.fullBuild === true || loadout.length === slots,
+  }
 }
 export function equip(save, loadout) {
   if (
@@ -140,7 +156,7 @@ export function expedition(save) {
     tick: 0,
     active: Object.fromEntries(save.loadout.map(k => [k, true])),
     hits: 0,
-    gems: 0,
+    critical: null,
     gilded: false,
     savedByLeech: false,
     lightning: 0,
@@ -300,6 +316,8 @@ function move(s, mask) {
     if (!last) event(s, 'land', s.x, s.y)
     s.height = Math.max(s.height, s.zone * 100 + p.mark)
   }
+  // In the middle of a wide chasm both banks can be outside the collision window.
+  if (bottom === -Infinity) bottom = s.safe.y
   if (s.y > bottom + 168) damage(s, 'Срыв в пропасть')
   if (!s.hp) return
   for (const t of s.traps) {
@@ -386,7 +404,7 @@ function strike(s, m, damage) {
   s.defeated++
   const boss = m.kind === 'boss'
   gain(s, boss ? 14 + s.zone * 4 : 4 + s.zone)
-  const heal = s.perks.blood && s.defeated % (s.perks.blood === 1 ? 5 : 2) === 0
+  const heal = s.perks.blood && s.defeated % (s.perks.blood === 1 ? 5 : 3) === 0
   const leech = !!s.active.leech && s.hp === 1 && !s.savedByLeech
   if (leech) s.savedByLeech = true
   s.hp = Math.min(s.maxHp, s.hp + Number(heal) + Number(leech))
@@ -406,13 +424,11 @@ function blast(s, kind, origin, except = null) {
 
 function hitPower(s, m, swing, stomp, ram) {
   const a = s.active
-  let power = 1
+  let power = 1 + (stomp || ram ? s.perks.impact : 0)
   if (swing) {
     power += s.perks.sword
-    if (a.combo && ++s.hits % 3 === 0) power += 2
-    if (a.fury && s.hp <= 2) power += 1
-    if (a.execute && m.hp * 3 <= m.max) power += 2
-    if (a.revenge && s.hurt > 33) power += 2
+    s.hits++
+    if (a.combo && s.hits % 3 === 0) power += 2
     if (s.gilded) {
       power += 2
       s.gilded = false
@@ -421,9 +437,16 @@ function hitPower(s, m, swing, stomp, ram) {
       power += 2
       s.lightning = 0
     }
+    // A flat bonus keeps combo, dash and coin bonuses from multiplying each other.
+    // Index by successful sword contact, independent of terrain and frame timing.
+    if (
+      s.perks.crit &&
+      random(s.seed ^ 0xa53c91d7, s.zone + zones.length * s.hits)(1, 100) <= critChance(s.perks.crit)
+    ) {
+      power += critDamage(s.perks.precision)
+      s.critical = { x: m.x, y: m.y - (m.kind === 'boss' ? 84 : 52), tick: s.tick, power }
+    }
   }
-  if (stomp && a.stomp) power += 2
-  if (ram && a.ram) power += 2
   return power
 }
 
@@ -449,7 +472,7 @@ function combat(s) {
       strike(s, m, hitPower(s, m, swing, stomp, ram))
       if (ram && s.active.vault && s.jumps > 1) s.jumps = Math.max(1, s.jumps - 1)
       if (stomp) {
-        s.vy = s.active.spring ? -13 : -8.8
+        s.vy = s.active.quake ? -13 : -8.8
         s.jumps = 1
         s.dashes = 0
         if (s.active.quake) blast(s, 'quake', m, m)
@@ -491,10 +514,9 @@ export function advance(s, mask) {
     const attracted = s.active.magnet && item.kind === 'gem' && Math.hypot(dx, dy) <= 108
     if (!attracted && (Math.abs(dx) > 30 || Math.abs(dy) > 37)) continue
     if (item.kind === 'chest') {
-      if (!s.active.pick && s.mobs.some(m => m.hp && m.p === item.p)) continue
+      if (!s.active.bomb && s.mobs.some(m => m.hp && m.p === item.p)) continue
       s.chests++
       gain(s, 11 + s.zone * 2)
-      if (s.active.cache) s.hp = Math.min(s.maxHp, s.hp + 2)
       if (s.active.bomb) blast(s, 'bomb', item)
     } else if (item.kind === 'flower') {
       s.flowers++
@@ -502,9 +524,7 @@ export function advance(s, mask) {
       s.shield = Math.max(1, s.shield)
     } else {
       gain(s, item.p.id === 1 ? 6 : 2)
-      s.gems++
       if (s.active.gild) s.gilded = true
-      if (s.active.mint && s.gems === 5) s.shield = Math.min(2, s.shield + 1)
     }
     item.taken = true
     event(s, item.kind, item.x, item.y)

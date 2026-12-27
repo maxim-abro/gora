@@ -4579,6 +4579,47 @@ test('talent dependencies are checked before spending, terminal talent XP cannot
   assert.equal((await request()).xp, 40);
 });
 
+test('crit training requires sword, is permanent, and grants XP only once on concurrent requests', async () => {
+  const { request, id } = await playerForProgress('trailcrit@example.org', '192.0.2.244');
+  const path = '/expedition';
+  const open = async () => (await request(path, { action: 'open' })).trail;
+  const { state, revision } = await open();
+  Object.assign(state, { phase: 'dead', hp: 0, deaths: 1, bank: 1000 });
+  state.perks = { heart: 1, ram: 1, fury: 1, combo: 1, sword: 0 };
+  state.loadout = ['fury', 'ram', 'combo'];
+  state.fullBuild = true;
+  await db.pool.query('UPDATE ascent_camps SET state=$2 WHERE user_id=$1', [id, state]);
+  for (let i = 0; i < 2; i++) {
+    const restored = await open();
+    assert.equal(restored.state.bank, 1022);
+    assert.deepEqual(restored.state.loadout, ['combo']);
+    assert.equal(restored.state.perks.impact, 1);
+    assert.equal(restored.state.fullBuild, true);
+  }
+  const buy = (perk, revision, status = 200) =>
+    request(path, { action: 'buy', perk, revision }, status);
+  await buy('crit', revision, 400);
+  const sword = await buy('sword', revision);
+  await buy('precision', sword.trail.revision, 400);
+  const [a, b] = await Promise.all([
+    buy('crit', sword.trail.revision),
+    buy('crit', sword.trail.revision),
+  ]);
+  assert.deepEqual(a.trail, b.trail);
+  assert.equal(a.trail.state.bank, 1022 - 12 - 15);
+  assert.equal(a.xp, sword.xp + 20);
+  assert.ok(earned(a).includes('trail-crit'));
+  assert.equal(b.xp, a.xp);
+  const second = await buy('crit', a.trail.revision);
+  assert.equal(second.xp, a.xp);
+  assert.equal(second.notifications.filter(n => n.id === 'trail-crit').length, 1);
+  const start = await request(path, { action: 'start', revision: second.trail.revision });
+  assert.equal(start.trail.state.perks.crit, 2);
+  assert.deepEqual(start.trail.state.loadout, ['combo']);
+  assert.equal(start.trail.state.refund, undefined);
+  await buy('crit', start.trail.revision, 400);
+});
+
 test('trail builds validate owned techniques and award full slots once, including old camps', async () => {
   const { request, id } = await playerForProgress('trailbuild@example.org', '192.0.2.243');
   const path = '/expedition';
@@ -4605,8 +4646,8 @@ test('trail builds validate owned techniques and award full slots once, includin
   await equip(['magnet', 'magnet'], 400);
   revision = (await equip([])).trail.revision;
   revision = (await buy('gild')).trail.revision;
-  const two = await buy('ram');
-  assert.deepEqual(two.trail.state.loadout, ['gild', 'ram']);
+  const two = await buy('spark');
+  assert.deepEqual(two.trail.state.loadout, ['gild', 'spark']);
   assert.equal(two.xp, 15);
   revision = two.trail.revision;
   const [a, b] = await Promise.all([buy('combo'), buy('combo')]);
@@ -4617,10 +4658,10 @@ test('trail builds validate owned techniques and award full slots once, includin
   await equip([], 409);
   revision = a.trail.revision;
   const another = await buy('sweep');
-  assert.deepEqual(another.trail.state.loadout, ['gild', 'ram', 'combo']);
+  assert.deepEqual(another.trail.state.loadout, ['gild', 'spark', 'combo']);
   revision = another.trail.revision;
-  await equip(['gild', 'ram', 'combo', 'magnet'], 400);
-  await request(path, { action: 'start', loadout: ['ram'], revision }, 400);
+  await equip(['gild', 'spark', 'combo', 'magnet'], 400);
+  await request(path, { action: 'start', loadout: ['spark'], revision }, 400);
   await request(path, { action: 'finish', loadout: [], frames: [1, 0], revision }, 400);
   assert.deepEqual(await open(), another.trail);
   const empty = await equip([]);

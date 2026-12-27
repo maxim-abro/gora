@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronsRight, Flag, Heart, Maximize, Minimize,
   Mountain, Pause, Play, RotateCcw, Shield, Sword, TentTree, Trophy, Volume2, VolumeX, Trees, X } from '@lucide/vue'
-import { controls, zones, keepers, isTechnique, type Perk } from '@gora/shared/expedition.mjs'
+import { controls, zones, keepers, critChance, critDamage, isTechnique, type Perk } from '@gora/shared/expedition.mjs'
 import { talents } from './talents'
 import TalentTree from './TalentTree.vue'
 import { useSession } from '~/account'
@@ -62,13 +62,16 @@ const tip = computed(()=>{
   if (status.value) return status.value
   if (notice.value) return notice.value
   if (!started.value) return s.zone ? 'Победи стража и доберись до флага' : 'Собирай золото для прокачки после гибели'
+  if (s.floor?.jump==='dash') return 'Двойной прыжок, затем рывок на вершине дуги'
   if (s.floor?.kind === 'ice') return 'Скользко! Тормози заранее'
   if (s.floor?.kind === 'lift') return 'Подвижный уступ'
-  if (s.floor?.kind === 'ridge' && s.loot.some(v=>!v.taken && v.kind==='flower' && v.p.room===s.floor?.room)) return 'Вверху слева растёт целебный эдельвейс'
+  if (s.floor?.refuge && s.loot.some(v=>!v.taken && v.kind==='flower' && v.p.kind==='nook')) return 'Вверху слева растёт целебный эдельвейс'
   if (s.floor?.kind === 'fork') return 'Сверху — узкие уступы, снизу — сундук'
   if (s.floor?.kind === 'crack') return 'Уступ осыпается!'
+  if (s.floor?.jump==='climb') return 'Прыгни второй раз в верхней точке'
+  if (s.floor?.jump==='span') return 'Разбегись до края и прыгни дважды'
   if (s.floor?.kind === 'arena') return s.mobs.at(-1)?.hp ? keepers[s.zone]+' · Уклоняйся рывком' : 'Путь к флагу открыт'
-  if (!s.active.pick && s.loot.some(v=>!v.taken && v.kind==='chest' && v.p===s.floor)) return 'Победи охранника сундука'
+  if (!s.active.bomb && s.loot.some(v=>!v.taken && v.kind==='chest' && v.p===s.floor)) return 'Победи охранника сундука'
   if (s.floor?.kind === 'camp') return 'Иди к флагу'
   if (!s.zone && s.height<8) return 'Прыгни ещё раз в воздухе'
   return ''
@@ -162,7 +165,7 @@ onMounted(() => dialog.value?.showModal())
               <span v-for="id in run.loadout" :key="id" :style="{color:talents[id].color}"><component :is="talents[id].icon" :size="16" />{{ talents[id].name }}</span>
             </div>
             <div v-if="picked.length" class="picked">
-              <span v-for="id in picked" :key="id" :style="{color:talents[id].color}">{{ talents[id].name }} · {{ run.perks[id] }}</span>
+              <span v-for="id in picked" :key="id" :style="{color:talents[id].color}">{{ talents[id].name }} · {{ talents[id].value(run.perks[id]) }}</span>
             </div>
             <div class="actions">
               <button class="primary" @click="resume"><Play /> Продолжить</button>
@@ -172,7 +175,7 @@ onMounted(() => dialog.value?.showModal())
             <p v-if="status" role="alert">{{ status }}</p>
             <button v-if="status" class="classic" @click="reload">Загрузить сохранение</button>
             <p class="xp">При перезапуске золото текущего похода пропадёт. Улучшения и запас в лагере останутся.</p>
-            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. За три разных дня получишь 30 XP. Первая покупка даёт 15 XP, «До конца ветки» — 25 XP. Впервые займи все три места в наборе и получи «Три козыря» и 30 XP. Войди до старта.</p>
+            <p class="xp">Первый лагерь за день даёт 25 XP, впервые ещё 20 XP. За три разных дня получишь 30 XP. Первая покупка даёт 15 XP, «До конца ветки» — 25 XP. Впервые займи все три места в наборе и получи «Три козыря» и 30 XP. Первый ранг шанса крита даёт «Точный удар» и 20 XP. Войди до старта.</p>
             <button v-if="paused" class="classic" @click="$emit('classic')">Классический режим с прицелом <ArrowRight :size="15" /></button>
           </section>
           <section v-else class="workshop" aria-labelledby="talents-title">
@@ -187,14 +190,15 @@ onMounted(() => dialog.value?.showModal())
                 <small v-if="!preview && !pending">+{{ run.gold }} за поход</small>
               </div>
             </div>
-            <p class="lesson" v-if="preview">Выбери ветку. После гибели или победы можно изучать таланты и бесплатно менять приёмы.</p>
+            <p class="lesson" v-if="preview">После гибели или победы можно изучать таланты и бесплатно менять приёмы.</p>
             <p class="lesson" v-else-if="!summit">{{ run.reason }}. {{ lessons[run.reason] || 'Улучшения останутся навсегда.' }}</p>
             <p class="lesson" v-else>Пять склонов пройдены. Впереди новый маршрут с твоими улучшениями.</p>
+            <p v-if="save.refund" class="lesson">За изменения в дереве вернули {{ save.refund }} золота. Проверь набор приёмов перед стартом.</p>
             <TalentTree :save="save" :pending="pending" :preview="preview" @buy="select" @equip="changeBuild" />
             <p v-if="storageWarning" role="alert">Браузер блокирует сохранение. Прогресс доступен только в этой вкладке.</p>
             <GameReward :reward="reward" />
             <div class="actions">
-              <span>{{ 3+save.perks.heart }} ♥ · Урон {{ 1+save.perks.sword }} · Смертей {{ save.deaths }}</span>
+              <span>{{ 3+save.perks.heart }} ♥ · Урон {{ 1+save.perks.sword }} · Крит {{ critChance(save.perks.crit) }}%<template v-if="save.perks.crit"> (+{{ critDamage(save.perks.precision) }})</template> · Смертей {{ save.deaths }}</span>
               <button v-if="preview" class="primary" @click="showTree(false)"><ArrowLeft /> К привалу</button>
               <button v-else class="primary" :disabled="pending" @click="reset"><RotateCcw /> {{ pending?'Сохраняю…':'Новый поход' }}</button>
             </div>

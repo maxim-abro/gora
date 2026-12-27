@@ -1,4 +1,4 @@
-import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js'
+import { Application, Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js'
 import { blastRadius, type Run } from '@gora/shared/expedition.mjs'
 import { explorer, guardian, marker, tent, travelPoses } from './art'
 import { trailMotion, trailCamera } from './trailMotion'
@@ -42,6 +42,19 @@ export async function expeditionScene(host: HTMLElement) {
   const hero = world.addChild(new Sprite(gear.idle))
   hero.anchor.set(0.5, 1)
   const fx = world.addChild(new Graphics())
+  const crit = world.addChild(
+    new Text({
+      text: '',
+      style: {
+        fontFamily: 'sans-serif',
+        fontWeight: '900',
+        fontSize: 20,
+        fill: 0xffe26b,
+        stroke: { color: 0x301c32, width: 5, join: 'round' },
+      },
+    }),
+  )
+  crit.anchor.set(0.5, 1)
   const platforms: Sprite[] = [],
     items: Sprite[] = [],
     enemies: Sprite[] = []
@@ -54,12 +67,16 @@ export async function expeditionScene(host: HTMLElement) {
     bump = 0
   let last: Run | undefined, previous: Run['rocks'] | undefined
 
+  function zoom(zone: number) {
+    // A long leap needs both banks in view, even on a portrait screen.
+    scale = Math.min(w / (zone >= 3 ? 755 : 516), h / 410, Math.max(w / 904, h / 575))
+    world.scale.set(scale)
+  }
   function resize() {
     w = Math.max(1, host.clientWidth)
     h = Math.max(1, host.clientHeight)
     app.renderer.resize(w, h)
-    scale = Math.min(w / 516, h / 410, Math.max(w / 904, h / 575))
-    world.scale.set(scale)
+    zoom(last?.zone ?? 0)
     veil.clear().rect(0, 0, w, h).fill({ color: 0x10102b, alpha: 0.16 })
     if (last) draw(last, 0, lastAlpha)
   }
@@ -82,6 +99,7 @@ export async function expeditionScene(host: HTMLElement) {
   }
   function build(s: Run) {
     clear()
+    zoom(s.zone)
     previous = s.rocks
     sky.texture = skies[s.zone]
     camera.reset(s.x, s.y)
@@ -165,6 +183,22 @@ export async function expeditionScene(host: HTMLElement) {
         p.x - p.w / 2 <= left + view &&
         p.y > top - 430 &&
         p.y < top + depth + 44
+      if (tile.visible && p.jump === 'dash') {
+        // Double chevron at the takeoff edge.
+        for (const dx of [-11, 0]) {
+          const edge = p.x + p.w / 2 - 13 + dx
+          ink
+            .moveTo(edge, p.y - 22)
+            .lineTo(edge + 7, p.y - 16)
+            .lineTo(edge, p.y - 10)
+            .stroke({ color: 0x17203c, width: 7 })
+          ink
+            .moveTo(edge, p.y - 22)
+            .lineTo(edge + 7, p.y - 16)
+            .lineTo(edge, p.y - 10)
+            .stroke({ color: 0xffde6d, width: 4 })
+        }
+      }
       if (p.kind === 'lift') {
         tile.x = xOf(p)
         ink.rect(p.home - p.w / 2 - 36, p.y + 5, p.w + 72, 3).fill({ color: 0x8defff, alpha: 0.4 })
@@ -232,7 +266,7 @@ export async function expeditionScene(host: HTMLElement) {
       } else if (v.kind === 'flower') {
         ink.circle(v.x, v.y - 20, 32 + Math.sin(clock * 4) * 3).fill({ color: 0xffe778, alpha: 0.25 })
       } else {
-        const locked = !s.active.pick && s.mobs.some(m => m.p === v.p && m.hp)
+        const locked = !s.active.bomb && s.mobs.some(m => m.p === v.p && m.hp)
         obj.alpha = locked ? 0.65 : 1
         if (!locked) ink.circle(v.x, v.y - 14, 27).fill({ color: 0xffd645, alpha: 0.15 })
       }
@@ -305,7 +339,15 @@ export async function expeditionScene(host: HTMLElement) {
       if (!reduced) ink.circle(blast.x, blast.y, radius).fill({ color, alpha: 0.22 * (1 - t) })
     }
     if (active.combo) meter(3, s.hits % 3, 0xff8777, y - 53)
-    if (active.mint && s.gems < 5) meter(5, s.gems, 0xffdd52, y - (active.combo ? 61 : 53))
+    const hit = s.critical
+    crit.visible = !!hit && s.tick - hit.tick < 38
+    if (hit && crit.visible) {
+      const t = (s.tick - hit.tick + frame.t) / 38
+      crit.text = 'КРИТ ' + hit.power
+      crit.scale.set(Math.max(1, 0.78 / scale))
+      crit.position.set(hit.x, hit.y - (reduced ? 0 : t * 32))
+      crit.alpha = Math.min(1, (1 - t) * 3)
+    }
     function meter(size: number, pips: number, color: number, top: number) {
       for (let i = 0; i < size; i++) {
         fx.circle(x + (i - (size - 1) / 2) * 7, top, 2.6)
@@ -324,13 +366,6 @@ export async function expeditionScene(host: HTMLElement) {
         .lineTo(x - 13, y - 22)
         .lineTo(x - 20, y - 9)
         .stroke({ color: 0x9fffff, width: 3 })
-    if (active.revenge && s.hurt > 33)
-      fx.arc(x, y - 20, 33, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * (s.hurt - 33)) / 30).stroke({
-        color: 0xff9f74,
-        width: 3,
-      })
-    if (active.fury && s.hp <= 2) ink.circle(x, y - 20, 25).fill({ color: 0xff4a2d, alpha: 0.35 })
-
     const stride = s.floor && Math.abs(s.vx) > 1
     const step = frame.step / 7
     if (s.dash) hero.texture = gear.air
@@ -357,7 +392,7 @@ export async function expeditionScene(host: HTMLElement) {
       const blade = (r: number) => [x + Math.cos(a) * r, y - 17 + Math.sin(a) * r]
       const [x0, y0] = blade(10),
         [x1, y1] = blade(range + 3)
-      const color = s.gilded ? 0xffcd39 : active.fury && s.hp <= 2 ? 0xff7058 : 0x70efff
+      const color = s.gilded ? 0xffcd39 : 0x70efff
       fx.arc(x, y - 17, range, angle(-1.35), a, facing < 0).stroke({ width: 9, color, alpha: 0.62 })
       if (active.sweep)
         fx.arc(x, y - 17, range, angle(-1.35) + Math.PI, a + Math.PI, facing < 0).stroke({

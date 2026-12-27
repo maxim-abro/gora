@@ -1,20 +1,14 @@
 import {
-  Anvil,
-  ArrowUpFromLine,
   Bomb,
-  ChevronsRight,
+  Crosshair,
+  Swords,
+  Focus,
   Coins,
   Droplet,
-  Flame,
   Gem,
-  HeartPlus,
-  KeyRound,
   Magnet,
   Orbit,
   Repeat2,
-  ShieldAlert,
-  ShieldPlus,
-  Skull,
   Sparkles,
   Waves,
   Wind,
@@ -27,7 +21,7 @@ import {
   Sword,
   Zap,
 } from '@lucide/vue'
-import type { Perk, Technique } from '@gora/shared/expedition.mjs'
+import { critChance, critDamage, type Perk, type Technique } from '@gora/shared/expedition.mjs'
 
 type Talent = {
   name: string
@@ -40,7 +34,7 @@ type Talent = {
 const combat = '#ffa492',
   support = '#ffdb78',
   mobility = '#80dfff'
-// Node positions follow the shared prerequisites. Order determines siblings from left to right.
+
 export const branches = { sword: 'Бой', purse: 'Добыча', boots: 'Ловкость' }
 export type Branch = keyof typeof branches
 function technique(color: string, icon: typeof Sword, name: string, effect: string): Talent {
@@ -55,10 +49,32 @@ export const talents: Record<Perk, Talent> = {
     value: n => 3 + n + ' ♥',
   },
   sword: {
-    name: 'Закалка стали',
+    name: 'Урон меча',
     icon: Sword,
     color: combat,
     effect: 'Каждый ранг добавляет единицу урона при ударе мечом.',
+    value: n => String(1 + n),
+  },
+  crit: {
+    name: 'Шанс крита',
+    icon: Crosshair,
+    color: combat,
+    effect:
+      'Крит срабатывает при попадании мечом. Первый ранг даёт шанс 5%, пятый — 25%. Силу крита можно улучшать отдельно.',
+    value: n => critChance(n) + '%',
+  },
+  precision: {
+    name: 'Сила крита',
+    icon: Focus,
+    color: combat,
+    effect: 'Увеличь дополнительный урон критического удара мечом. Бонус складывается с уроном от приёмов.',
+    value: n => '+' + critDamage(n),
+  },
+  impact: {
+    name: 'Натиск',
+    icon: Swords,
+    color: mobility,
+    effect: 'Рывок и прыжок на врага наносят больше урона. Можно одновременно ударить мечом.',
     value: n => String(1 + n),
   },
   purse: {
@@ -87,12 +103,6 @@ export const talents: Record<Perk, Talent> = {
     'Магнит',
     'Подбирай монеты в радиусе 108 пикселей. Можно пролететь над уступом и забрать золото.',
   ),
-  ram: technique(
-    mobility,
-    ChevronsRight,
-    'Таран',
-    'Попадание рывком наносит на 2 урона больше. Во время рывка можно одновременно бить мечом.',
-  ),
   reach: {
     name: 'Длинный клинок',
     icon: MoveHorizontal,
@@ -114,47 +124,17 @@ export const talents: Record<Perk, Talent> = {
     effect: 'Совершай второй рывок в воздухе до следующего приземления.',
     value: n => (n ? '2 рывка' : '1 рывок'),
   },
-  fury: technique(
-    combat,
-    Flame,
-    'Ярость',
-    'Пока осталось одно или два сердца, каждое попадание мечом наносит на 1 урон больше.',
-  ),
-  pick: technique(
-    support,
-    KeyRound,
-    'Отмычка',
-    'Открывай сундуки под охраной. Пройди рывком сквозь стража и забери добычу.',
-  ),
-  stomp: technique(
-    mobility,
-    Anvil,
-    'Топот',
-    'Прыжок на голову врага наносит на 2 урона больше. Бонус складывается с ударом меча.',
-  ),
   sweep: technique(
     combat,
     Orbit,
     'Вихрь',
     'Взмах меча задевает врагов и за спиной. Дальность с обеих сторон зависит от «Длинного клинка».',
   ),
-  execute: technique(
-    combat,
-    Skull,
-    'Казнь',
-    'Если у цели осталась треть здоровья или меньше, меч наносит на 2 урона больше. Работает и на боссах.',
-  ),
   gild: technique(
     support,
     Gem,
     'Златосталь',
     'Монета заряжает меч. Следующее попадание наносит на 2 урона больше. Запас — один заряд.',
-  ),
-  mint: technique(
-    support,
-    ShieldPlus,
-    'Чеканка',
-    'Пятая монета на каждом склоне даёт один заряд щита. Максимум — два заряда.',
   ),
   spark: technique(
     mobility,
@@ -173,7 +153,7 @@ export const talents: Record<Perk, Talent> = {
     icon: HeartPulse,
     color: combat,
     effect: 'Восстанавливай одно сердце за серию побед над врагами.',
-    value: n => ['Нет', 'За 5 врагов', 'За 2 врагов'][n],
+    value: n => ['Нет', 'За 5 побед', 'За 3 победы'][n],
   },
   feather: {
     name: 'Перо орла',
@@ -182,43 +162,40 @@ export const talents: Record<Perk, Talent> = {
     effect: 'Прыгни ещё раз в воздухе, чтобы дотянуться до уступа или спастись от падения.',
     value: n => (n ? '3 прыжка' : '2 прыжка'),
   },
-  revenge: technique(
-    combat,
-    ShieldAlert,
-    'Отплата',
-    'В первые полсекунды после получения урона меч наносит на 2 урона больше. Работает и при потере щита.',
-  ),
   leech: technique(
     combat,
     Droplet,
     'Жатва',
-    'Победи врага с последним сердцем и восстанови одно сердце. Срабатывает раз за склон.',
-  ),
-  cache: technique(
-    support,
-    HeartPlus,
-    'Провиант',
-    'Каждый открытый сундук восстанавливает до двух сердец. Можно взять вместе с «Отмычкой».',
+    'Когда у тебя одно сердце, победа над врагом вернёт ещё одно. Срабатывает раз за склон.',
   ),
   bomb: technique(
     support,
     Bomb,
     'Порох',
-    'При открытии сундука взрыв наносит 4 урона врагам в радиусе 160 пикселей. Герой не пострадает.',
-  ),
-  spring: technique(
-    mobility,
-    ArrowUpFromLine,
-    'Пружина',
-    'Отскакивай от головы врага выше обычного, чтобы достать до верхнего уступа.',
+    'Открывай сундуки даже под охраной. Взрыв наносит 4 урона всем врагам в радиусе 160 пикселей.',
   ),
   quake: technique(
     mobility,
     Waves,
     'Обвал',
-    'Прыжок на голову врага наносит 2 урона остальным врагам в радиусе 160 пикселей.',
+    'Отскакивай от врага выше обычного. Ударная волна наносит 2 урона остальным врагам в радиусе 160 пикселей.',
   ),
 }
+
+export const upgrades = [
+  'heart',
+  'sword',
+  'purse',
+  'boots',
+  'crit',
+  'precision',
+  'reach',
+  'impact',
+  'sun',
+  'dash',
+  'blood',
+  'feather',
+] as const satisfies readonly Perk[]
 
 export const presets: { name: string; moves: [Technique, Technique, Technique]; play: string }[] = [
   {
@@ -228,37 +205,27 @@ export const presets: { name: string; moves: [Technique, Technique, Technique]; 
   },
   {
     name: 'Подрывник',
-    moves: ['pick', 'bomb', 'cache'],
-    play: 'Влетай рывком в охраняемый сундук. Ты получишь золото и лечение, а охрану накроет взрывом.',
-  },
-  {
-    name: 'Берсерк',
-    moves: ['fury', 'revenge', 'leech'],
-    play: 'На последнем сердце контратакуй за полсекунды. Удар получит +3 к урону, а первое добивание вернёт сердце.',
-  },
-  {
-    name: 'Лавина',
-    moves: ['stomp', 'quake', 'spring'],
-    play: 'Прыгай в самую гущу врагов. Удар по голове заденет соседей, а высокий отскок позволит выбрать следующую цель.',
+    moves: ['magnet', 'bomb', 'leech'],
+    play: 'Врывайся в охраняемый тайник. Если взрыв добьёт врага, когда у тебя одно сердце, «Жатва» вернёт ещё одно.',
   },
   {
     name: 'Дуэлянт',
-    moves: ['combo', 'sweep', 'execute'],
-    play: 'Бей по обе стороны от себя. Разгоняй серию на мелких врагах и прибереги третье попадание для раненого стража.',
+    moves: ['combo', 'sweep', 'spark'],
+    play: 'Набери два попадания, проскочи за спину врага и сразу ударь. «Вихрь» достанет цель, а «Серия» и «Молния» добавят 4 урона.',
   },
   {
     name: 'Сокол',
-    moves: ['ram', 'vault', 'spark'],
-    play: 'Потрать второй прыжок и врежься во врага в воздухе. Используй вернувшийся прыжок и ударь мечом за 1,5 секунды.',
+    moves: ['spark', 'vault', 'quake'],
+    play: 'Потрать второй прыжок и врежься во врага рывком. Используй вернувшийся прыжок и приземлись на голову следующего.',
   },
   {
-    name: 'Золотая броня',
-    moves: ['magnet', 'mint', 'revenge'],
-    play: 'Подбери пять монет над уступами. Когда противник собьёт заряд щита, сразу ответь усиленным ударом.',
+    name: 'Охотник',
+    moves: ['combo', 'sweep', 'leech'],
+    play: 'Собирай врагов вокруг себя и бей сразу в обе стороны. Каждая задетая цель приближает усиленный удар, а «Жатва» страхует на последнем сердце.',
   },
   {
     name: 'Первая вылазка',
-    moves: ['combo', 'magnet', 'ram'],
+    moves: ['combo', 'magnet', 'spark'],
     play: 'Три начальных приёма из разных веток. Собирай золото на ходу, пробивайся рывком и добивай врагов серией ударов.',
   },
 ]

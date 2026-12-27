@@ -1,24 +1,20 @@
-export type Technique =
-  | 'combo'
-  | 'sweep'
-  | 'execute'
-  | 'fury'
-  | 'revenge'
-  | 'leech'
-  | 'magnet'
-  | 'gild'
-  | 'mint'
-  | 'pick'
-  | 'cache'
-  | 'bomb'
-  | 'ram'
-  | 'spark'
-  | 'vault'
-  | 'stomp'
-  | 'spring'
-  | 'quake'
+export type Technique = 'combo' | 'sweep' | 'leech' | 'magnet' | 'gild' | 'bomb' | 'spark' | 'vault' | 'quake'
+export function critChance(rank: number): number
+export function critDamage(rank: number): number
 export type Perk =
-  Technique | 'feather' | 'sword' | 'heart' | 'boots' | 'sun' | 'dash' | 'blood' | 'reach' | 'purse'
+  | Technique
+  | 'crit'
+  | 'precision'
+  | 'impact'
+  | 'feather'
+  | 'sword'
+  | 'heart'
+  | 'boots'
+  | 'sun'
+  | 'dash'
+  | 'blood'
+  | 'reach'
+  | 'purse'
 export type Enemy = 'guard' | 'mage' | 'boar' | 'slime' | 'turret' | 'bat' | 'boss'
 export type Save = {
   seed: number
@@ -26,6 +22,7 @@ export type Save = {
   fullBuild: boolean
   perks: Record<Perk, number>
   bank: number
+  refund?: number
   deaths: number
   best: number
   wins: number
@@ -48,6 +45,8 @@ export type Rock = {
   home: number
   mark: number
   room: number
+  refuge?: boolean
+  jump?: 'climb' | 'span' | 'dash'
   kind:
     | 'start'
     | 'camp'
@@ -67,7 +66,7 @@ export type Run = Omit<Save, 'phase'> & {
   tick: number
   active: Partial<Record<Technique, true>>
   hits: number
-  gems: number
+  critical: { x: number; y: number; tick: number; power: number } | null
   gilded: boolean
   savedByLeech: boolean
   lightning: number
