@@ -3,6 +3,10 @@ on:
   push:
     branches: [master]
     paths:
+      - '.github/workflows/quality.yml'
+      - 'scripts/await-quality.sh'
+      - 'scripts/browser.sh'
+      - 'scripts/browser.test.cjs'
       - 'apps/admin/**'
       - 'packages/shared/**'
       - 'packages/web/**'
@@ -77,7 +81,7 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --depth=1 origin refs/heads/master
-          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- apps/admin packages/shared packages/web package*.json .nvmrc .github/workflows/admin.yml; then
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- .github/workflows/quality.yml scripts/await-quality.sh scripts/browser.sh scripts/browser.test.cjs apps/admin packages/shared packages/web package*.json .nvmrc .github/workflows/admin.yml; then
             echo "A newer admin revision is pending"
             exit 0
           fi

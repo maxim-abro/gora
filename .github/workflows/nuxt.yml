@@ -3,6 +3,10 @@ on:
   push:
     branches: [master]
     paths:
+      - '.github/workflows/quality.yml'
+      - 'scripts/await-quality.sh'
+      - 'scripts/browser.sh'
+      - 'scripts/browser.test.cjs'
       - 'apps/frontend/**'
       - 'packages/shared/**'
       - 'packages/web/**'
@@ -87,7 +91,7 @@ jobs:
           set -euo pipefail
           git fetch --depth=1 origin refs/heads/master
           # An API-only commit may have landed while this web build ran.
-          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- apps/frontend packages/shared packages/web package*.json .nvmrc .github/deploy .github/workflows/nuxt.yml ':(exclude).github/deploy/check-api-install.sh'; then
+          if ! git diff --quiet "$GITHUB_SHA" FETCH_HEAD -- .github/workflows/quality.yml scripts/await-quality.sh scripts/browser.sh scripts/browser.test.cjs apps/frontend packages/shared packages/web package*.json .nvmrc .github/deploy .github/workflows/nuxt.yml ':(exclude).github/deploy/check-api-install.sh'; then
             echo "A newer frontend revision is pending"
             exit 0
           fi

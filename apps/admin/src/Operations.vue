@@ -460,4 +460,28 @@ summary {
 [role='alert'] {
   color: var(--el-color-danger);
 }
+nav {
+  flex-direction: row;
+  min-height: 0;
+  gap: 6px;
+}
+nav button {
+  flex: 1 1 auto;
+  font-size: 13px;
+}
+@media (max-width: 700px) {
+  nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  nav button:not(.el-button) {
+    padding: 9px 3px;
+    font-size: 12px;
+  }
+  .features label {
+    display: grid;
+    gap: 6px;
+    grid-template-columns: 1fr;
+  }
+}
 </style>
