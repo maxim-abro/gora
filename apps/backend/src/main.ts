@@ -1,6 +1,9 @@
 import { createApp } from './app';
+import { Db } from './database/db';
+import { rebuildSummaries } from './leaderboard/summary';
 async function start() {
   const app = await createApp();
+  await rebuildSummaries(app.get(Db), false);
   app.enableShutdownHooks();
   await app.listen(Number(process.env.PORT || 3100), '127.0.0.1');
   process.send?.('ready');

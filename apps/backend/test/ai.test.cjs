@@ -1,8 +1,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { AiService } = require('../dist/ai.service');
-const { hintTask, parseHints } = require('../dist/interface-hints');
-const { choiceTask, choiceTopics, parseChoice } = require('../dist/choice-generation');
+const { AiService } = require('../dist/ai/ai.service');
+const { hintTask, parseHints } = require('../dist/games/interface/interface-hints');
+const { choiceTask, choiceTopics, parseChoice } = require('../dist/games/choices/choice-generation');
 
 const model = 'GigaChat/GigaChat-4-708B-A41';
 const game = {

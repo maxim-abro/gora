@@ -16,6 +16,10 @@ const game = computed(() => categories.find(item => item.id === route.query.game
 const { data, error, status, refresh } = await useFetch<XpBoard>('/progress/leaderboard', {
   baseURL: useRuntimeConfig().public.apiOrigin,
   credentials: 'omit', retry: 0, timeout: 6000,
+  immediate: game.value === 'xp',
+})
+watch(game, tab => {
+  if (tab === 'xp') void refresh()
 })
 const {state:legal}=useLegal()
 const mine = computed(() => legal.value?.visibility.profile?account.value?.publicId:undefined)

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
-import { Db } from './db';
-import { generatePassword, hashPassword } from './security';
+import { Db } from './database/db';
+import { generatePassword, hashPassword } from './auth/security';
 import { isEmail } from 'class-validator';
 
 async function provision() {

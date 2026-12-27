@@ -1,6 +1,7 @@
 import type { ExpeditionCompletion, TrailCheckpoint } from '@gora/shared'
 import {
   advance,
+  rulesVersion,
   baseCamp,
   controls,
   expedition,
@@ -15,7 +16,7 @@ import {
   type Save,
 } from '@gora/shared/expedition.mjs'
 import type { Reward } from '~/progress'
-import { useSession } from '~/account'
+import { ApiError, useSession } from '~/account'
 import type { expeditionScene } from './expeditionScene'
 
 const bindings: Record<string, number> = {
@@ -227,6 +228,9 @@ export function useExpedition(muted: Ref<boolean>) {
           action,
           ...(action !== 'open' && { revision: checkpoint.value.revision }),
           ...(action === 'finish' && { frames: frames.slice() }),
+          // The previous API rejects unknown fields. Only send a version
+          // when the server has negotiated one for this checkpoint.
+          ...(action === 'finish' && checkpoint.value.rulesVersion && { rulesVersion }),
           ...(perk && { perk }),
           ...(loadout && { loadout }),
         })
@@ -252,10 +256,18 @@ export function useExpedition(muted: Ref<boolean>) {
           /* Local best is optional. */
         }
       } else best.value = Math.max(best.value, next.state.best)
+      if (next.rulesVersion !== undefined && next.rulesVersion !== rulesVersion) {
+        issue.value = 'Правила игры обновились. Обнови страницу, чтобы продолжить с сохранённого места.'
+        return
+      }
       if (action === 'open' || action === 'start' || action === 'reset') embark()
       else if (action === 'buy') sound(320, 840)
       else if (action === 'equip') sound(440, 620)
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'RULES_CHANGED') {
+        issue.value = 'Правила игры обновились. Обнови страницу, чтобы продолжить с последнего сохранения.'
+        return
+      }
       issue.value = account.value
         ? 'Не удалось синхронизировать лагерь. Проверь связь. Если играл в другой вкладке, загрузи её сохранение.'
         : 'Не удалось записать прогресс. Проверь доступ к хранилищу браузера или загрузи сохранение из другой вкладки.'

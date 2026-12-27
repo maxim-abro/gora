@@ -2,8 +2,8 @@ import { createReadStream } from 'node:fs';
 import { resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { PoolClient } from 'pg';
-import { indexGames } from './game-terms';
-import { Db } from './db';
+import { indexGames } from './catalog/game-terms';
+import { Db } from './database/db';
 
 type Seed = [string, string, string | null, number | null, number, string[]?];
 

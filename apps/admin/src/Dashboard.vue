@@ -9,6 +9,7 @@ import type { Dashboard, DashboardPeriod } from '@gora/shared'
 import { errorText } from '@gora/web/client'
 import { api, dashboardRevision, site } from './session'
 import { count, describe, distribution, ranking, series, shortDate, stamp, total, type Metric } from './dashboard'
+import ServiceHealth from './ServiceHealth.vue'
 import DailyChart from './DailyChart.vue'
 
 const ranges = [
@@ -204,6 +205,7 @@ onUnmounted(() => {
         Данные о странах предоставлены <a href="https://www.nro.net/" rel="noopener noreferrer" target="_blank">NRO</a>
         по лицензии <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
     </template>
+    <ServiceHealth />
   </div>
 </template>
 

@@ -60,8 +60,10 @@ function closeDialog() {
         <div class="flex flex-wrap gap-3"><button class="btn primary" @click="adultConfirmed=true">Мне есть 18 лет</button>
         <button class="btn secondary" @click="closeDialog">Вернуться</button></div>
       </section>
-      <LazyAscentModes v-else-if="project.id === 'ascent'" :key="account?.publicId ?? 'guest'"
-        :mode="String(route.query.mode ?? '')" @select="selectTrail" @close="closeDialog" />
+      <template v-else-if="project.id === 'ascent'">
+        <LazyAscentModes v-if="ready" :key="account?.publicId ?? 'guest'"
+          :mode="String(route.query.mode ?? '')" @select="selectTrail" @close="closeDialog" />
+      </template>
       <template v-else-if="project.id === 'choices'">
         <LazyChoicesGame v-if="ready" :key="account?.publicId ?? 'guest'" @close="closeDialog" />
       </template>

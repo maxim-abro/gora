@@ -150,10 +150,14 @@ export function restart(save, seed) {
     hp: 3 + save.perks.heart,
   }
 }
-export function expedition(save) {
+// v1 (0.50) used different keeper HP and no armour. Keep its input tapes
+// playable across the transition, without changing route randomness.
+export const rulesVersion = 2
+export function expedition(save, version = rulesVersion) {
+  if (version !== 1 && version !== rulesVersion) throw new RangeError('Unsupported rules')
   return {
     ...save,
-    ...mountain(save.seed, save.zone),
+    ...mountain(save.seed, save.zone, version === 1),
     tick: 0,
     active: Object.fromEntries(save.loadout.map(k => [k, true])),
     hits: 0,
@@ -556,7 +560,7 @@ export function advance(s, mask) {
 }
 
 // Reproduce one slope from its server-owned checkpoint and reject input past its end.
-export function replay(save, frames) {
+export function replay(save, frames, version = rulesVersion) {
   if (
     save.phase !== 'play' ||
     !Array.isArray(frames) ||
@@ -565,7 +569,7 @@ export function replay(save, frames) {
     frames.length % 2
   )
     return null
-  const s = expedition(save)
+  const s = expedition(save, version)
   for (let i = 0; i < frames.length; i += 2) {
     const n = frames[i],
       mask = frames[i + 1]

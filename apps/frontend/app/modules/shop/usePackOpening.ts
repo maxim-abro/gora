@@ -1,0 +1,75 @@
+import type { CosmeticItem, Inventory, OpenPack, PackTheme, Rarity, ShopCatalog } from '@gora/shared'
+import { useSession } from '~/account'
+
+export function usePackOpening(
+  catalog: ShallowRef<ShopCatalog | undefined>,
+  inventory: ShallowRef<Inventory | undefined>,
+  items: ComputedRef<CosmeticItem[]>,
+) {
+  const { api } = useSession()
+  const active = ref<PackTheme>()
+  const revealing = ref(false)
+  const tier = ref<Rarity>('rare')
+  const waitSeconds = ref(0)
+  let waitTimer: number | undefined
+
+  function waitForPack(seconds: number) {
+    const until = Date.now() + seconds * 1000
+    waitSeconds.value = seconds
+    waitTimer = window.setInterval(() => {
+      waitSeconds.value = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+      if (!waitSeconds.value) window.clearInterval(waitTimer)
+    }, 1000)
+  }
+
+  const order = ref<OpenPack>()
+  const received = ref<string[]>([])
+  // The inventory has its own sorting. Preserve receipt order to display each pack together.
+  const drops = computed(() => {
+    if (!received.value.length) return []
+    const byId = new Map(items.value.map(item => [item.id, item]))
+    return received.value.map(id => byId.get(id)).filter((item): item is CosmeticItem => !!item)
+  })
+  const bundles = computed(() =>
+    Array.from({ length: Math.ceil(drops.value.length / 3) }, (_, i) => drops.value.slice(i * 3, i * 3 + 3)),
+  )
+  const stock = computed(() => catalog.value?.editions.filter(e => e.theme === active.value) ?? [])
+
+  onBeforeUnmount(() => window.clearInterval(waitTimer))
+  async function openPack(count: 1 | 5) {
+    if (
+      !catalog.value ||
+      !inventory.value ||
+      catalog.value.pack !== 'mixed' ||
+      (count === 5 && catalog.value.bulkSize !== 5)
+    )
+      return
+    order.value ??= {
+      price: catalog.value.price * count,
+      ...(count === 5 && { count }),
+      opened: inventory.value.opened,
+      order: crypto.randomUUID(),
+    }
+    const result = await api<Inventory>('/progress/shop/open', order.value)
+    return () => {
+      inventory.value = result
+      received.value = result.received ?? []
+      revealing.value =
+        drops.value.length === 3 * count && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      order.value = undefined
+    }
+  }
+  return {
+    active,
+    tier,
+    revealing,
+    waitSeconds,
+    waitForPack,
+    order,
+    received,
+    drops,
+    bundles,
+    stock,
+    openPack,
+  }
+}

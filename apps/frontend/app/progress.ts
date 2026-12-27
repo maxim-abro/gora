@@ -1,29 +1,9 @@
-import type { TrailCheckpoint, AscentCompletion, DuelCompletion, ExpeditionCompletion, Wallet } from '@gora/shared'
+import type { TrailCheckpoint, AscentCompletion, DuelCompletion, ExpeditionCompletion, Progress, Wallet } from '@gora/shared'
 import { computed, shallowRef, ref, watch, type Ref } from 'vue'
 import type { Profile } from './account'
 import { describeNotice, type InboxItem, type Notice } from './notifications'
 
-export interface Achievement {
-  id: string
-  title: string
-  description: string
-  project: string
-  value: number
-  target: number
-  bonus: number
-  unlocked: boolean
-}
-
-export interface Progress {
-  level: number
-  xp: number
-  floor: number
-  next: number
-  bonus: number
-  colorLimit: number
-  sources: { label: string; count: number; xp: number }[]
-  achievements: Achievement[]
-}
+export type { Achievement, Progress } from '@gora/shared'
 
 type PrivateProgress = Progress & { trail?: TrailCheckpoint; notifications: Notice[]; wallet?: Wallet }
 
@@ -78,10 +58,23 @@ export function createProgress(
   let queue = Promise.resolve()
   let generation = 0
   let refreshTimer: number | undefined
+  let firstRead: number | undefined
+
+  function cancelFirstRead() {
+    if (firstRead === undefined) return
+    window.clearTimeout(firstRead)
+    firstRead = undefined
+  }
 
   // A shop response and its WebSocket update usually arrive together.
   // Keep these reads separate from the synchronous reward calculations in games.
-  function scheduleProgressRefresh() {
+  function scheduleProgressRefresh(streamReady = false) {
+    // Subscribe before the first read. Still refresh on reconnect or a late
+    // handshake, since a notification could have fallen in the gap.
+    if (firstRead !== undefined) {
+      if (streamReady) void syncProgress()
+      return
+    }
     if (refreshTimer !== undefined || !account.value) return
     refreshTimer = window.setTimeout(() => {
       refreshTimer = undefined
@@ -91,6 +84,7 @@ export function createProgress(
 
   // Serialize snapshots so a slower refresh cannot overwrite a more recent award.
   function syncProgress(input?: Completion | { type: 'avatar/regenerate'; seed: string }) {
+    cancelFirstRead()
     const current = generation
     const task = queue.then(async () => {
       if (current !== generation || !account.value) return
@@ -120,7 +114,7 @@ export function createProgress(
           daily: type === 'expedition' || type === 'ascent' || type === 'hero' || type === 'color' || type === 'quiz',
         }
       } catch (error) {
-        if (input?.type === 'avatar/regenerate') throw error
+        if (input?.type === 'avatar/regenerate' || input?.type === 'expedition') throw error
         if (current === generation) progressFailed.value = true
       }
     })
@@ -146,6 +140,7 @@ export function createProgress(
   watch(account, (user, previous) => {
     if (user?.id !== previous?.id) {
       generation++
+      cancelFirstRead()
       if (refreshTimer !== undefined) window.clearTimeout(refreshTimer)
       refreshTimer = undefined
       queue = Promise.resolve()
@@ -153,7 +148,13 @@ export function createProgress(
       progress.value = undefined
       progressFailed.value = false
     }
-    if (user) void syncProgress()
+    if (!user || user.mustChangePassword) return
+    if (user.id === previous?.id && !previous?.mustChangePassword) {
+      scheduleProgressRefresh()
+    } else {
+      // A blocked WebSocket must never prevent loading the account.
+      firstRead = window.setTimeout(() => void syncProgress(), 350)
+    }
   }, { flush: 'sync' })
   return { progress, progressFailed, syncProgress, scheduleProgressRefresh, inbox, markRead, toastHost, questionHost, notificationsOpen }
 }

@@ -1,4 +1,4 @@
-import { Application, Assets, Container, Graphics, Sprite, Text, type Texture } from 'pixi.js'
+import { Application, Assets, Container, Graphics, Sprite, Text, Texture } from 'pixi.js'
 import { blastRadius, exposedTicks, protectedByArmour, type Run } from '@gora/shared/expedition.mjs'
 import { explorer, guardian, marker, tent, travelPoses } from './art'
 import { trailMotion, trailCamera } from './trailMotion'
@@ -8,7 +8,6 @@ const backgrounds = ['ascent-forest', 'ascent-mine', 'ascent', 'ascent-lava', 'a
 
 export async function expeditionScene(host: HTMLElement) {
   const app = new Application()
-  const skies = await Promise.all(backgrounds.map(name => Assets.load<Texture>('/art/' + name + '.webp')))
   await app.init({
     preference: ['webgl', 'canvas'],
     eventMode: 'none',
@@ -20,8 +19,29 @@ export async function expeditionScene(host: HTMLElement) {
   app.canvas.setAttribute('aria-hidden', 'true')
   host.append(app.canvas)
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  const sky = app.stage.addChild(new Sprite(skies[0]))
+  const sky = app.stage.addChild(new Sprite(Texture.WHITE))
   sky.anchor.set(0.5)
+  let currentZone = -1
+  const skies = new Map<number, Promise<Texture | undefined>>()
+  function loadSky(zone: number) {
+    if (!skies.has(zone)) {
+      skies.set(zone, Assets.load<Texture>('/art/' + backgrounds[zone] + '.webp').catch(() => undefined))
+    }
+    return skies.get(zone)!
+  }
+  async function showSky(zone: number) {
+    currentZone = zone
+    sky.texture = Texture.WHITE
+    sky.tint = [0x204448, 0x33244d, 0x274168, 0x522536, 0x142649][zone]!
+    const texture = await loadSky(zone)
+    if (currentZone !== zone) return
+    if (texture) {
+      sky.texture = texture
+      sky.tint = 0xffffff
+      if (last) draw(last, 0, lastAlpha)
+    }
+    if (zone + 1 < backgrounds.length) void loadSky(zone + 1)
+  }
   const veil = app.stage.addChild(new Graphics())
   const world = app.stage.addChild(new Container())
   const land = world.addChild(new Container())
@@ -101,7 +121,7 @@ export async function expeditionScene(host: HTMLElement) {
     clear()
     zoom(s.zone)
     previous = s.rocks
-    sky.texture = skies[s.zone]
+    void showSky(s.zone)
     camera.reset(s.x, s.y)
     bump = 0
     for (const p of s.rocks) {
@@ -456,6 +476,7 @@ export async function expeditionScene(host: HTMLElement) {
     draw,
     event,
     destroy() {
+      currentZone = -1
       observer.disconnect()
       clear()
       app.destroy({ removeView: true }, { children: true })

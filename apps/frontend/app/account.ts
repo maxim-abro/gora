@@ -59,9 +59,9 @@ export function createSession(base: string) {
     watch(() => account.value?.mustChangePassword ? undefined : account.value?.id, (id, _, cleanup) => {
       if (!id) return
       let active = true
-      function refresh() {
+      function refresh(event: 'ready' | 'changed') {
         void Promise.allSettled(scoreRequests).then(() => {
-          if (active) progress.scheduleProgressRefresh()
+          if (active) progress.scheduleProgressRefresh(event === 'ready')
         })
       }
       const close = openNotificationStream(base, refresh, restore)

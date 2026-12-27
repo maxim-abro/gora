@@ -3,12 +3,12 @@ import { useSession } from '~/account'
 import { computed, onMounted, ref } from 'vue'
 import { ChevronLeft, Clapperboard, Palette, X } from '@lucide/vue'
 import type { Project } from '#shared/projects'
-import Quiz from './Quiz.vue'
-import Reaction from './Reaction.vue'
-import ColorMix from './ColorMix.vue'
-import Memory from './Memory.vue'
-import HeroRgb from './hero-rgb/HeroRgb.vue'
-import CategoryPicker from './hero-rgb/CategoryPicker.vue'
+const Quiz = defineAsyncComponent(() => import('./Quiz.vue'))
+const Reaction = defineAsyncComponent(() => import('./Reaction.vue'))
+const ColorMix = defineAsyncComponent(() => import('./ColorMix.vue'))
+const Memory = defineAsyncComponent(() => import('./Memory.vue'))
+const HeroRgb = defineAsyncComponent(() => import('./hero-rgb/HeroRgb.vue'))
+const CategoryPicker = defineAsyncComponent(() => import('./hero-rgb/CategoryPicker.vue'))
 import type { Category } from './hero-rgb/heroes'
 import SiteVersion from './SiteVersion.vue'
 

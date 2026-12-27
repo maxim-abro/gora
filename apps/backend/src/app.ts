@@ -10,37 +10,27 @@ import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { Request, Response, NextFunction } from 'express';
+import { Metrics } from './monitoring/metrics';
+import { MonitoringController } from './monitoring/monitoring.controller';
 import helmet from 'helmet';
-import { AuthController } from './auth.controller';
-import {
-  QuestionsService,
-  QuestionsController,
-  AdminQuestionsController,
-} from './questions.controller';
-import { NotificationSocket } from './notification-socket';
-import { ShopController } from './shop.controller';
-import { ProgressController } from './progress.controller';
-import { MemoryController } from './memory.controller';
-import { TasksController } from './tasks.controller';
-import { InterfaceController } from './interface.controller';
-import { AdminInterfaceController } from './admin-interface.controller';
-import { AiService } from './ai.service';
-import { MemoryService } from './memory.service';
-import { ReactionService } from './reaction.service';
-import { ReactionController } from './reaction.controller';
-import { ChoicesService } from './choices.service';
-import { ChoicesController } from './choices.controller';
-import { AnalyticsController } from './analytics.controller';
-import { AdminController } from './admin.controller';
-import { LegalController } from './legal.controller';
-import { AdminLegalController } from './admin-legal.controller';
-import { PagesController } from './pages.controller';
-import { AuthService } from './auth.service';
-import { AccessLevel, AccessGuard } from './access';
-import { Db } from './db';
-import { GameCatalogController, GameSearchController } from './game-catalog.controller';
-import { Mailer } from './mail';
-import { webOrigins } from './browser';
+import { NotificationSocket } from './notifications/notification-socket';
+import { DatabaseModule } from './database/database.module';
+import { AuthModule } from './auth/auth.module';
+import { AdminModule } from './admin/admin.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+import { LegalModule } from './legal/legal.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { ProgressModule } from './progress/progress.module';
+import { LeaderboardModule } from './leaderboard/leaderboard.module';
+import { ShopModule } from './shop/shop.module';
+import { ChoicesModule } from './games/choices/choices.module';
+import { ReactionModule } from './games/reaction/reaction.module';
+import { MemoryModule } from './games/memory/memory.module';
+import { InterfaceModule } from './games/interface/interface.module';
+import { AccessLevel, AccessGuard } from './auth/access';
+import { Db } from './database/db';
+import { webOrigins } from './auth/browser';
 
 @Controller()
 @AccessLevel('public')
@@ -62,38 +52,26 @@ class HealthController {
 }
 
 @Module({
-  imports: [ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }])],
-  controllers: [
-    AuthController,
-    LegalController,
-    AdminLegalController,
-    ChoicesController,
-    ReactionController,
-    MemoryController,
-    TasksController,
-    AdminInterfaceController,
-    InterfaceController,
-    ProgressController,
-    ShopController,
-    QuestionsController,
-    AdminQuestionsController,
-    AdminController,
-    GameCatalogController,
-    GameSearchController,
-    AnalyticsController,
-    HealthController,
-    PagesController,
+  imports: [
+    ThrottlerModule.forRoot([{ ttl: 60000, limit: 100 }]),
+    DatabaseModule,
+    AuthModule,
+    AdminModule,
+    AnalyticsModule,
+    LegalModule,
+    CatalogModule,
+    NotificationsModule,
+    ProgressModule,
+    LeaderboardModule,
+    ShopModule,
+    ChoicesModule,
+    ReactionModule,
+    MemoryModule,
+    InterfaceModule,
   ],
+  controllers: [HealthController, MonitoringController],
   providers: [
-    Db,
-    AiService,
-    NotificationSocket,
-    AuthService,
-    ChoicesService,
-    ReactionService,
-    MemoryService,
-    QuestionsService,
-    Mailer,
+    Metrics,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
@@ -104,6 +82,21 @@ export async function createApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
     logger: ['error', 'warn', 'log'],
+  });
+  const metrics = app.get(Metrics);
+  metrics.observe(app.get(Db).pool);
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const start = performance.now();
+    res.once('finish', () => {
+      // Express route patterns contain placeholders, never actual account IDs.
+      const pattern = req.route?.path;
+      metrics.http.add(
+        typeof pattern === 'string' ? pattern : 'other',
+        performance.now() - start,
+        res.statusCode >= 500,
+      );
+    });
+    next();
   });
   app.set('trust proxy', 'loopback');
   app.use(

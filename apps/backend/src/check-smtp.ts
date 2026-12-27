@@ -1,4 +1,4 @@
-import { transport } from './mail';
+import { transport } from './auth/mail';
 transport()
   .verify()
   .then(() => console.log('SMTP authentication OK'))

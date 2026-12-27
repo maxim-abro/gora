@@ -1,14 +1,14 @@
 import 'reflect-metadata';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { seedEarnings } from './earnings';
-import { separateParticipants, keyCheck } from './vote-privacy';
-import { seedLegal } from './legal';
-import { Db } from './db';
+import { seedEarnings } from './progress/earnings';
+import { separateParticipants, keyCheck } from './games/choices/vote-privacy';
+import { seedLegal } from './legal/legal';
+import { Db } from './database/db';
 import { importGames } from './game-import';
-import { seedScreenshots } from './interface-screenshots';
-import { seedInterface } from './interface-seed';
-import { seedReadAchievements, seedLevels } from './notifications';
+import { seedScreenshots } from './games/interface/interface-screenshots';
+import { seedInterface } from './games/interface/interface-seed';
+import { seedReadAchievements, seedLevels } from './progress/milestones';
 export async function migrate(db: Db) {
   const folder = resolve(__dirname, '../migrations');
   await db.tx(async (c) => {

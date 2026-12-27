@@ -165,8 +165,9 @@ export type Inventory = {
   sold?: number
 }
 
-export type TrailCheckpoint = { revision: string; state: import('./expedition.mjs').Save }
+export type TrailCheckpoint = { rulesVersion?: number; revision: string; state: import('./expedition.mjs').Save }
 export type ExpeditionCompletion = {
+  rulesVersion?: number
   action: 'open' | 'start' | 'reset' | 'buy' | 'finish' | 'equip'
   loadout?: import('./expedition.mjs').Technique[]
   revision?: string
@@ -324,4 +325,87 @@ export type InterfaceResult = InterfaceScore & {
   outcome: 'correct' | 'wrong' | 'skipped'
   note: string
   credited: boolean
+}
+
+export type ClientFault = {
+  kind: 'vue' | 'runtime' | 'promise'
+  area: 'games' | 'inventory' | 'site'
+}
+export interface ServiceMetrics {
+  uptime: number
+  cpu: number
+  rssMiB: number
+  hostMemoryPercent: number
+  hostCpu: number
+  lagMs: number
+  pool: { active: number; limit: number; waiting: number; peakWaiting: number }
+  http: TimingSummary
+  sql: TimingSummary
+  browser: Record<ClientFault['area'], Record<ClientFault['kind'], number>>
+}
+export interface TimingSummary {
+  samples: number
+  p95: number
+  errors: number
+  slow: number
+  slowest: { label: string; ms: number } | null
+}
+
+export interface Achievement {
+  id: string
+  title: string
+  description: string
+  project: string
+  value: number
+  target: number
+  bonus: number
+  unlocked: boolean
+}
+
+export interface Progress {
+  level: number
+  xp: number
+  floor: number
+  next: number
+  bonus: number
+  colorLimit: number
+  sources: { label: string; count: number; xp: number }[]
+  achievements: Achievement[]
+}
+
+export interface PublicPlayer {
+  publicId: string
+  avatarSeed?: string
+  outfit?: Outfit
+  nickname: string | null
+}
+
+export interface XpBoard {
+  players: number
+  top: (Omit<PublicPlayer,'publicId'> & {publicId:string|null; rank: number; xp: number; level: number; unlocked: number|null })[]
+}
+
+export interface PlayerProfile extends PublicPlayer {
+  progress: Progress
+  stats: null | {
+    interfacePlayed?: number
+    interfaceWins?: number
+    votes: number
+    published: number
+    starts: number
+    bestStart: number | null
+    bestStartAverage?: number | null
+    wins: number
+    bestMoves: number | null
+    bestTime: number | null
+    quizzes: number
+    tests: number
+    duels: number
+    largestDuel: number
+    portraits: number
+    heroes: number
+    heroAccuracy: number | null
+    colors: number
+    colorAccuracy: number | null
+  }
 }

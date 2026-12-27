@@ -11,23 +11,12 @@ import {
   TrendingUp,
   GitFork,
 } from '@lucide/vue'
-import {
-  isTechnique,
-  parents,
-  prerequisite,
-  price,
-  prices,
-  slots,
-  type Technique,
-  type Perk,
-  type Save,
-} from '@gora/shared/expedition.mjs'
-import { branches, talents, presets, upgrades, type Branch } from './talents'
+import { isTechnique, slots, type Technique, type Perk, type Save } from '@gora/shared/expedition.mjs'
+import { branches, talents, presets } from './talents'
+import { useTalentTree } from '~/modules/ascent/useTalentTree'
 
 const props = defineProps<{ save: Save; pending: boolean; preview: boolean }>()
 const emit = defineEmits<{ buy: [perk: Perk]; equip: [loadout: Technique[]] }>()
-const keys = Object.keys(talents) as Perk[]
-const roots = Object.keys(branches) as Branch[]
 const selected = ref<Perk>('heart')
 const pages = [
   { title: 'Усиления', icon: TrendingUp },
@@ -53,48 +42,8 @@ const build = computed(() => Array.from({ length: slots }, (_, i) => props.save.
 const full = computed(() => props.save.loadout.length === slots)
 const buttons = new Map<Perk, HTMLButtonElement>()
 
-const descendants = (id: Perk) => keys.filter(k => parents[k] === id)
-const children = computed(() => descendants(selected.value).map(k => talents[k].name))
-const columns = roots.map(root => {
-  const first = descendants(root).find(isTechnique)!
-  return { root, moves: [first, ...descendants(first).filter(isTechnique)] }
-})
-function describe(id: Perk) {
-  const rank = props.save.perks[id]
-  const cost = price(props.save, id)
-  const missing = prerequisite(props.save, id)
-  const technique = isTechnique(id)
-  const equipped = technique && props.save.loadout.includes(id)
-  const max = prices[id].length
-  const label = [
-    talents[id].name,
-    equipped ? 'в наборе' : '',
-    technique ? talents[id].value(rank) : 'ранг ' + rank + ' из ' + max,
-    missing ? 'нужен талант ' + talents[missing].name : cost === null ? '' : 'цена ' + cost,
-  ]
-    .filter(Boolean)
-    .join(', ')
-  return {
-    ...talents[id],
-    id,
-    rank,
-    cost,
-    missing,
-    technique,
-    equipped,
-    label,
-    max,
-    canBuy: !missing && cost !== null && props.save.bank >= cost,
-  }
-}
-const stats = computed(() => upgrades.map(describe))
-const tree = computed(() =>
-  columns.map(group => ({
-    root: group.root,
-    nodes: group.moves.map(describe),
-  })),
-)
-const current = computed(() => describe(selected.value))
+const { columns, children, stats, tree, current } = useTalentTree(toRef(props, 'save'), selected)
+
 function pick(id: Perk) {
   if (isTechnique(id)) {
     lastMove.value = id

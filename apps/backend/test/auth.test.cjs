@@ -2,10 +2,10 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomBytes, randomUUID } = require('node:crypto');
 const { createApp } = require('../dist/app');
-const { Db } = require('../dist/db');
-const { Mailer } = require('../dist/mail');
+const { Db } = require('../dist/database/db');
+const { Mailer } = require('../dist/auth/mail');
 const { migrate } = require('../dist/migrate');
-const { hashPassword } = require('../dist/security');
+const { hashPassword } = require('../dist/auth/security');
 
 const schema = 'test_' + randomBytes(10).toString('hex');
 const password = 'Тестов1!',
@@ -614,8 +614,8 @@ test('admin CRUD keeps totals, blocks stale edits and stale votes, and removes a
 });
 
 test('reaction starts are one-use, browser-bound and ranked by personal best', async () => {
-  const { ReactionService } = require('../dist/reaction.service');
-  const { digest } = require('../dist/security');
+  const { ReactionService } = require('../dist/games/reaction/reaction.service');
+  const { digest } = require('../dist/auth/security');
   const game = app.get(ReactionService);
   const first = randomUUID();
   const stats = (browserId, token) => api('/reaction/stats', { browserId }, 200, token);
@@ -764,7 +764,7 @@ test('reaction starts are one-use, browser-bound and ranked by personal best', a
 });
 
 test('average standings keep the best consecutive five, ties and personal rank beyond the top ten', async () => {
-  const { digest } = require('../dist/security');
+  const { digest } = require('../dist/auth/security');
   const browsers = Array.from({ length: 11 }, () => randomUUID());
   // The runner at index 0 sets the same time later than index 1. Both share first place.
   for (const [i, browser] of browsers.entries()) {
@@ -927,7 +927,7 @@ test('memory reveals one card at a time and only records a solved board once', a
 });
 
 test('memory ranks by moves then time and keeps guest wins separate on login and play', async () => {
-  const { digest } = require('../dist/security');
+  const { digest } = require('../dist/auth/security');
   const add = async (browser, id = null) => {
     const { rows } = await db.pool.query(
       'INSERT INTO memory_players(browser_hash,user_id) VALUES($1,$2) RETURNING id',
@@ -1032,7 +1032,7 @@ test('memory ranks by moves then time and keeps guest wins separate on login and
 });
 
 test('level boundaries keep excess XP and have no level cap', () => {
-  const { levelAt } = require('../dist/progress');
+  const { levelAt } = require('../dist/progress/progress');
   let floor = 0;
   for (let level = 1; level <= 100; level++) {
     const next = floor + 50 * (level + 1);
@@ -1272,6 +1272,9 @@ test('XP ranking has ten stable places, shared ranks, verified active players an
       [player.id, 100 + (i === 10 ? 11 : i)],
     );
   }
+  // This fixture bypasses normal finish transactions, like an offline import.
+  const { rebuildSummaries } = require('../dist/leaderboard/summary');
+  await rebuildSummaries(db);
   const getTop = () => api('/progress/leaderboard', null, 200);
   const { top, players } = await getTop();
   assert.ok(players >= 12);
@@ -1375,7 +1378,7 @@ test('migration keeps old awards read and a newly observed score arrives unread'
     `INSERT INTO activity_results(user_id,activity,item,best) VALUES ($1,'cinema','cinema',1)`,
     [player.id],
   );
-  await db.tx(require('../dist/notifications').seedReadAchievements);
+  await db.tx(require('../dist/progress/milestones').seedReadAchievements);
   const existing = await player.request();
   assert.deepEqual(existing.notifications, [{ id: 'first', createdAt: null, read: true }]);
   await db.pool.query(
@@ -1403,7 +1406,7 @@ test('a level jump is recorded once per level, with a silent migration baseline'
       [player.id, from, to],
     );
   await add(1, 5);
-  await db.tx(require('../dist/notifications').seedLevels);
+  await db.tx(require('../dist/progress/milestones').seedLevels);
   const levels = (result) => result.notifications.filter((n) => n.kind === 'level');
   const [old] = levels(await player.request());
   assert.equal(old.level, 2);
@@ -1615,7 +1618,7 @@ test('approval commits the author award and level together before the first vote
 });
 
 test('racer stays at 9/10 on a false start, an invalid finish and a superseded signal', async (t) => {
-  const { ReactionService } = require('../dist/reaction.service');
+  const { ReactionService } = require('../dist/games/reaction/reaction.service');
   const game = app.get(ReactionService);
   const player = await playerForProgress('nine-starts@example.org', '192.0.2.207');
   const identity = { browser: randomBytes(32), userId: player.id };
@@ -1651,7 +1654,7 @@ test('racer stays at 9/10 on a false start, an invalid finish and a superseded s
 });
 
 test('average start badges require five verified finishes on the account and pay once', async () => {
-  const { ReactionService } = require('../dist/reaction.service');
+  const { ReactionService } = require('../dist/games/reaction/reaction.service');
   const game = app.get(ReactionService);
   const player = await playerForProgress('five-starts@example.org', '198.51.100.220');
   const { user } = await api('/auth/session', null, 200, player.accessToken);
@@ -1806,9 +1809,9 @@ test('crystals follow credited activity only, with one atomic charge per confirm
   assert.deepEqual(funded.wallet.avatarOptions, avatarOptions);
 
   // A failure after updating the portrait must roll back both the image and the debit.
-  const { accountWallet } = require('../dist/wallet');
-  const { recordMilestones } = require('../dist/notifications');
-  const { digest } = require('../dist/security');
+  const { accountWallet } = require('../dist/progress/wallet');
+  const { recordMilestones } = require('../dist/progress/milestones');
+  const { digest } = require('../dist/auth/security');
   const rollback = new Error('test rollback');
   await assert.rejects(
     db.tx(async (client) => {
@@ -2308,8 +2311,8 @@ test('duplicate buyback keeps each design and equipped copy, pays once and rejec
     [frame, otherFrame, rare, sun, numbered]]) {
     await request(path, { ...sale, keep: invalid }, 409);
   }
-  const { inventory } = require('../dist/shop');
-  const { AuthService } = require('../dist/auth.service');
+  const { inventory } = require('../dist/shop/shop');
+  const { AuthService } = require('../dist/auth/auth.service');
   const session = await app.get(AuthService).session('Bearer ' + accessToken);
   await assert.rejects(db.tx(async (c) => {
     assert.equal((await inventory(c, session, sale)).sold, 3);
@@ -2317,7 +2320,7 @@ test('duplicate buyback keeps each design and equipped copy, pays once and rejec
   }), /abort sale/);
   assert.deepEqual(await current(), before);
   const progressBefore = await request();
-  const daily = async () => (await db.tx((c) => require('../dist/dashboard').dashboard(c, 1))).daily.at(-1);
+  const daily = async () => (await db.tx((c) => require('../dist/analytics/dashboard').dashboard(c, 1))).daily.at(-1);
   const firstDay = await daily();
   const results = await Promise.all([request(path, sale), request(path, sale)]);
   assert.deepEqual(results.map((r) => r.sold).sort(), [0, 3]);
@@ -2401,7 +2404,7 @@ test('a card sale keeps the worn or selected copy and only pays for that design 
 });
 
 test('rarity weights, rollback and concurrent last legendary issue', async () => {
-  const { draw, rarityFor } = require('../dist/shop');
+  const { draw, rarityFor } = require('../dist/shop/shop');
   const { chances } = await api('/progress/shop', null, 200);
   const draws = Array.from({ length: 100 }, (_, i) => rarityFor(i));
   for (const [rarity, count] of Object.entries(chances))
@@ -2620,8 +2623,8 @@ test('dashboard is private, de-duplicates presence and launches, and measures re
 });
 
 test('analytics baseline includes blocked accounts, never books old gems or a rolled back change', async () => {
-  const { seedEarnings } = require('../dist/earnings');
-  const { recordMilestones } = require('../dist/notifications');
+  const { seedEarnings } = require('../dist/progress/earnings');
+  const { recordMilestones } = require('../dist/progress/milestones');
   const player = await playerForProgress('baseline@example.org', '192.0.2.153');
   await db.tx(async (c) => {
     await c.query(
@@ -2962,7 +2965,7 @@ test('019 migrates historical account and guest votes without changing side tota
   const { readFileSync, readdirSync } = require('node:fs');
   const { join } = require('node:path');
   const folder = join(__dirname, '../migrations');
-  const { separateParticipants, participant, browserTag } = require('../dist/vote-privacy');
+  const { separateParticipants, participant, browserTag } = require('../dist/games/choices/vote-privacy');
   const isolated = schema + '_before019';
   await db.tx(async (c) => {
     await c.query('CREATE SCHEMA ' + isolated);
@@ -3448,7 +3451,7 @@ test('an empty hint falls back to release year and never includes the title', as
 });
 
 test('only admins can generate a choice and publication requires a separate explicit request', async (t) => {
-  const { AiService } = require('../dist/ai.service');
+  const { AiService } = require('../dist/ai/ai.service');
   const admin = await hudAdmin('choice-admin', '192.0.2.165');
   const user = await playerForProgress('choice-player@example.org', '192.0.2.166');
   const path = '/admin/choices/generate';
@@ -3501,7 +3504,7 @@ test('only admins can generate a choice and publication requires a separate expl
 });
 
 test('only admins generate interface hints for a visible catalog game, without changing the round', async (t) => {
-  const { AiService } = require('../dist/ai.service');
+  const { AiService } = require('../dist/ai/ai.service');
   const admin = await hudAdmin('hint-admin', '192.0.2.162');
   const user = await playerForProgress('hint-player@example.org', '192.0.2.163');
   const path = '/admin/interface/hints';
@@ -3615,7 +3618,7 @@ test('admins can reset their own inventory without selling items, losing XP or r
   const snapshot = await request();
   assert.equal(snapshot.items.length, 4);
   const reset = { revision: snapshot.revision };
-  const { adminInventory } = require('../dist/admin-inventory');
+  const { adminInventory } = require('../dist/admin/admin-inventory');
   await assert.rejects(
     db.tx(async (c) => {
       await adminInventory(c, self.id, self.id, { action: 'clear', data: reset });
@@ -3725,7 +3728,7 @@ test('inventory edits isolate owners and return the last legendary serial exactl
     ).returned,
     1,
   );
-  const { draw: roll } = require('../dist/shop');
+  const { draw: roll } = require('../dist/shop/shop');
   const last = (c) => roll(c, grant.theme, grant.slot, 99);
   await assert.rejects(
     db.tx(async (c) => {
@@ -3878,8 +3881,8 @@ test('a legendary pack unlocks the badge atomically and never combines unrelated
     [id],
   );
   const order = { order: randomUUID(), price: 15, opened: 0 };
-  const { AuthService } = require('../dist/auth.service');
-  const { inventory } = require('../dist/shop');
+  const { AuthService } = require('../dist/auth/auth.service');
+  const { inventory } = require('../dist/shop/shop');
   const session = await app.get(AuthService).session('Bearer ' + accessToken);
   const before = await request();
   const draws = [1, 99, 1, 55, 2, 55, 1, 99, 1, 55, 2, 55];
@@ -3922,9 +3925,9 @@ test('opening five packs is one atomic order and a retry cannot reissue anything
   const five = { count: 5, price: 75, opened: 0, order: randomUUID() };
   const route = '/shop/open';
   const session = await app
-    .get(require('../dist/auth.service').AuthService)
+    .get(require('../dist/auth/auth.service').AuthService)
     .session('Bearer ' + accessToken);
-  const { inventory } = require('../dist/shop');
+  const { inventory } = require('../dist/shop/shop');
   t.mock.method(require('node:crypto'), 'randomInt', (max) => (max === 10 ? 3 : 0));
   await assert.rejects(
     db.tx(async (c) => {
@@ -4060,7 +4063,7 @@ test('full reset is confirmed, audited and atomic, with a fresh start for just o
   const fresh = await call('/reset');
   assert.equal(fresh.items, 16);
   const body = { confirm, revision: fresh.revision };
-  const { resetProgress } = require('../dist/admin-reset');
+  const { resetProgress } = require('../dist/admin/admin-reset');
   await assert.rejects(
     db.tx(async (c) => {
       await resetProgress(c, admin.id, id, confirm, body);
@@ -4186,7 +4189,7 @@ test('admin removal, clear and reset recycle exact serials while both kinds of s
   assert.equal(await stock(), 0);
   assert.equal(view.legendaryReturns, 2);
   const clear = { revision: view.revision };
-  const { adminInventory } = require('../dist/admin-inventory');
+  const { adminInventory } = require('../dist/admin/admin-inventory');
   await assert.rejects(
     db.tx(async (c) => {
       await adminInventory(c, id, id, { action: 'clear', data: clear });
@@ -4408,8 +4411,8 @@ test('crafting rejects forged, stale, worn, foreign, mixed, epic and numbered it
   const ids = (rarity) => original.items.filter((item) => item.rarity === rarity).map((item) => item.id);
   const ingredients = ids('common');
   const body = { ingredients, revision: original.craftRevision };
-  const session = await app.get(require('../dist/auth.service').AuthService).session('Bearer ' + accessToken);
-  const { inventory } = require('../dist/shop');
+  const session = await app.get(require('../dist/auth/auth.service').AuthService).session('Bearer ' + accessToken);
+  const { inventory } = require('../dist/shop/shop');
   await assert.rejects(db.tx(async (c) => {
     const result = await inventory(c, session, body);
     assert.ok(result.crafted);
@@ -4558,7 +4561,7 @@ test('talent dependencies are checked before spending, terminal talent XP cannot
   await buy('boots', revision, 400);
   await buy('sun', revision, 400);
   await buy('feather', revision, 400);
-  assert.deepEqual(await open(), { state, revision });
+  assert.deepEqual(await open(), { state, revision, rulesVersion: 2 });
   const first = await buy('heart', revision);
   await buy('dash', first.trail.revision, 400);
   const second = await buy('boots', first.trail.revision);
@@ -4795,6 +4798,166 @@ test('035 verifies a populated recovery copy, retains old writes and cascades de
     for (const t of ['ascent_trials', 'ascent_trials_before_035', 'ascent_camps']) {
       assert.deepEqual(await all(t), []);
     }
+  } finally {
+    await c.query('ROLLBACK');
+    c.release();
+  }
+});
+
+test('only admins see bounded metrics, client faults require consent and accept no raw details', async () => {
+  const player = await playerForProgress('metrics-member@example.org', '192.0.2.229');
+  const admin = await playerForProgress('metrics-staff@example.org', '192.0.2.230');
+  await db.pool.query("UPDATE users SET role='admin' WHERE id=$1", [admin.id]);
+  await api('/admin/metrics', null, 401);
+  await api('/admin/metrics', null, 403, player.accessToken);
+  const post = (path, body, cookie = '') =>
+    fetch(base + path, {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost:5173',
+        'X-Gora-Client': 'web',
+        'content-type': 'application/json',
+        cookie,
+      },
+      body: JSON.stringify(body),
+    });
+  const fault = { area: 'inventory', kind: 'vue' };
+  assert.equal((await post('/analytics/fault', fault)).status, 403);
+  const consent = await post('/legal/cookies', { granted: true, version: 1 });
+  const cookie = consent.headers.get('set-cookie').split(';')[0];
+  assert.equal(
+    (await post('/analytics/fault', { ...fault, message: 'ignore me' }, cookie)).status,
+    400,
+  );
+  assert.equal((await post('/analytics/fault', fault, cookie)).status, 204);
+  const report = await api('/admin/metrics', null, 200, admin.accessToken);
+  assert.equal(report.browser.inventory.vue, 1);
+  assert.ok(report.http.samples > 0 && report.http.samples <= 1024);
+  assert.ok(report.sql.samples > 0 && report.sql.samples <= 1024);
+  assert.ok(!JSON.stringify(report).includes(player.id));
+});
+
+test('summaries track a live score, privacy, reset and five consecutive starts, including an out-of-order import', async () => {
+  const { id, request } = await playerForProgress('summary-test@example.org', '192.0.2.231');
+  await db.pool.query(
+    `INSERT INTO legal_receipts(user_id,key,version,granted,options)
+    SELECT $1,key,version,true,'{"ranking":true,"profile":true,"stats":true,"badges":true}' FROM legal_current
+    WHERE key IN ('terms','publication')`,
+    [id],
+  );
+  const before = await request('/quiz', { mode: 'cinema', answers: [0, 1, 1] });
+  const read = async () =>
+    (
+      await db.pool.query(
+        'SELECT xmin::text AS write,xp::float8 AS xp FROM player_summary WHERE user_id=$1',
+        [id],
+      )
+    ).rows[0];
+  const snapshot = await read();
+  assert.equal(snapshot.xp, before.xp);
+  await request();
+  assert.deepEqual(await read(), snapshot);
+  const total = async () => (await api('/progress/leaderboard', null, 200)).players;
+  const count = await total();
+  assert.ok(count > 0);
+  await db.pool.query(
+    "INSERT INTO legal_receipts(user_id,key,version,granted,options) VALUES ($1,'publication',2,false,'{}')",
+    [id],
+  );
+  assert.equal(await total(), count - 1);
+  const pilot = (
+    await db.pool.query('INSERT INTO reaction_players(user_id) VALUES($1) RETURNING id', [id])
+  ).rows[0].id;
+  const compare = async () => {
+    const row = async (table) =>
+      (await db.pool.query('SELECT * FROM ' + table + ' WHERE player_id=$1', [pilot])).rows;
+    assert.deepEqual(await row('reaction_summary'), await row('reaction_history_summary'));
+  };
+  for (const n of [1, 2, 4, 5, 6, 3, 7, 8]) {
+    await db.pool.query(
+      "INSERT INTO reaction_results VALUES(gen_random_uuid(),$1,$2,'2026-01-01'::timestamptz + interval '1 second' * $3)",
+      [pilot, 300 - n, n],
+    );
+    await compare();
+  }
+  await db.pool.query('UPDATE reaction_results SET ms=100 WHERE player_id=$1 AND ms<295', [pilot]);
+  await compare();
+  await db.pool.query('DELETE FROM reaction_results WHERE player_id=$1 AND ms=100', [pilot]);
+  await compare();
+  await db.pool.query('DELETE FROM users WHERE id=$1', [id]);
+  assert.equal(await read(), undefined);
+  await compare();
+});
+
+test('a pinned pre-update slope finishes once, a client cannot select older rules', async () => {
+  const { rulesVersion, replay } = require('@gora/shared/expedition.mjs');
+  const { request, id } = await playerForProgress('rules@example.org', '192.0.2.232');
+  const { trail } = await request('/expedition', { action: 'open' });
+  assert.equal(trail.rulesVersion, rulesVersion);
+  let state, frames;
+  for (let seed = 0; seed < 100; seed++) {
+    state = baseCamp(seed);
+    frames = play(expedition(state, 1));
+    if (!replay(state, frames)) break;
+  }
+  assert.ok(replay(state, frames, 1));
+  assert.equal(replay(state, frames), null);
+  const finish = { action: 'finish', revision: trail.revision, frames, rulesVersion: 1 };
+  assert.equal((await request('/expedition', finish, 409)).message, 'RULES_CHANGED');
+  await db.pool.query('UPDATE ascent_camps SET state=$2,rules_version=1 WHERE user_id=$1', [
+    id,
+    state,
+  ]);
+  const result = await request('/expedition', finish);
+  assert.deepEqual(result.trail.state, replay(state, frames, 1));
+  assert.equal(result.trail.rulesVersion, rulesVersion);
+  assert.deepEqual((await request('/expedition', finish)).trail, result.trail);
+  await db.pool.query('UPDATE ascent_camps SET state=$2,rules_version=NULL WHERE user_id=$1', [
+    id,
+    state,
+  ]);
+  const fallback = await request('/expedition', {
+    action: 'finish',
+    revision: result.trail.revision,
+    frames,
+  });
+  assert.deepEqual(fallback.trail.state, result.trail.state);
+});
+
+test('036 preserves existing users, camps and historical starts and accepts old writers', async () => {
+  const c = await db.pool.connect();
+  const sql = (name) =>
+    require('node:fs').readFileSync(require.resolve('../migrations/' + name), 'utf8');
+  try {
+    await c.query('BEGIN');
+    await c.query('CREATE SCHEMA ' + schema + '_upgrade36');
+    await c.query('SET LOCAL search_path TO ' + schema + '_upgrade36');
+    await c.query('CREATE TABLE users (id uuid PRIMARY KEY)');
+    for (const file of ['005_reaction.sql', '034_ascent_modes.sql', '035_ascent_camps.sql'])
+      await c.query(sql(file));
+    const id = randomUUID();
+    await c.query('INSERT INTO users VALUES ($1)', [id]);
+    await c.query('INSERT INTO ascent_camps(user_id,state) VALUES($1,$2)', [id, baseCamp(77)]);
+    await c.query('INSERT INTO reaction_players(user_id) VALUES($1)', [id]);
+    await c.query(`INSERT INTO reaction_results SELECT gen_random_uuid(),1,ms,now()+ms*interval '1 second'
+       FROM generate_series(200,204) ms`);
+    const data = async () =>
+      (await c.query('SELECT user_id,state,revision FROM ascent_camps')).rows;
+    const original = await data();
+    await c.query(sql('036_leaderboards.sql'));
+    assert.deepEqual(await data(), original);
+    assert.equal(
+      (await c.query('SELECT five_total FROM reaction_summary')).rows[0].five_total,
+      1010,
+    );
+    await c.query(
+      "INSERT INTO reaction_results VALUES(gen_random_uuid(),1,190,now()+interval '1 hour')",
+    );
+    const saved = (await c.query('SELECT * FROM reaction_summary')).rows;
+    assert.equal(saved[0].five_total, 1000);
+    assert.deepEqual(saved, (await c.query('SELECT * FROM reaction_history_summary')).rows);
+    await c.query('DELETE FROM users WHERE id=$1', [id]);
+    assert.equal((await c.query('SELECT * FROM reaction_summary')).rowCount, 0);
   } finally {
     await c.query('ROLLBACK');
     c.release();

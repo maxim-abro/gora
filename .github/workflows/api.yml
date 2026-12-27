@@ -58,6 +58,15 @@ jobs:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
         run: bash .github/deploy/check-api-install.sh
 
+      - name: Restore a fresh test backup in an isolated PostgreSQL cluster
+        env:
+          PG_SERVICE: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp apps/backend/ops/check-backup.sh "$PG_SERVICE:/tmp/check-backup.sh"
+          docker exec --user postgres "$PG_SERVICE" pg_dump -Fc -f /tmp/gora-test.dump gora_test
+          docker exec --user postgres "$PG_SERVICE" bash /tmp/check-backup.sh /tmp/gora-test.dump
+
   publish:
     if: github.ref == 'refs/heads/master'
     needs: test

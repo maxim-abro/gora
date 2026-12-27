@@ -140,7 +140,8 @@ export function baseCamp(seed: number): Save
 export function price(save: Save, key: Perk): number | null
 export function upgrade(save: Save, key: Perk): Save | null
 export function restart(save: Save, seed: number): Save
-export function expedition(save: Save): Run
+export const rulesVersion: number
+export function expedition(save: Save, version?: number): Run
 export function settle(save: Save, s: Run): Save | null
-export function replay(save: Save, frames: number[]): Save | null
+export function replay(save: Save, frames: number[], version?: number): Save | null
 export function advance(run: Run, mask: number): void
