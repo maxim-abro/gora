@@ -1,0 +1,54 @@
+name: GORA uptime
+on:
+  schedule:
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ['scripts/uptime.mjs', '.github/workflows/uptime.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: gora-production-uptime
+  cancel-in-progress: false
+jobs:
+  availability:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Read last confirmed state
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          state=$(for name in gora-health-up gora-health-down; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=10" --jq '.artifacts[] | select(.expired==false and .workflow_run.head_branch=="master")'
+          done | jq -sr 'max_by(.id) | .name // "unknown"')
+          echo "state=${state#gora-health-}" >> "$GITHUB_OUTPUT"
+      - name: Check services and notify on state change
+        id: check
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.state }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/uptime.mjs
+      - if: steps.previous.outputs.state != steps.check.outputs.state
+        run: echo "${{ steps.check.outputs.state }}" > state.txt
+      - if: steps.previous.outputs.state != steps.check.outputs.state
+        uses: actions/upload-artifact@v7
+        with:
+          name: gora-health-${{ steps.check.outputs.state }}
+          path: state.txt
+          retention-days: 30
+      - name: Mark confirmed outage
+        if: steps.check.outputs.state == 'down'
+        run: exit 1
