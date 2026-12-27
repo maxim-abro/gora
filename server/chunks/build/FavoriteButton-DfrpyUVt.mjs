@@ -1,6 +1,6 @@
 import { Heart } from '@lucide/vue';
 import { k as useFavorites } from '../virtual/entry.mjs';
-import { q as defineComponent, v as ssrRenderAttrs, w as mergeProps, g as ssrRenderComponent, u as unref, I as computed, Z as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, w as ssrRenderAttrs, v as mergeProps, g as ssrRenderComponent, u as unref, D as computed, V as useSSRContext } from '../_/vue.mjs';
 
 // app/components/FavoriteButton.vue?vue&type=script&setup=true&lang.ts
 var FavoriteButton_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
