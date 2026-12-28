@@ -151,8 +151,10 @@ test('navigation and scoped admin metrics', async () => {
     await p.locator('#current').fill(password)
     await submit()
     await p.waitForURL('**/account')
-    const { id } = (
-      await db.pool.query('SELECT id FROM users WHERE email=$1 AND verified_at IS NOT NULL', [email])
+    const { id, public_id } = (
+      await db.pool.query('SELECT id, public_id FROM users WHERE email=$1 AND verified_at IS NOT NULL', [
+        email,
+      ])
     ).rows[0]
     await db.pool.query(
       "INSERT INTO progress_changes(user_id,xp_adjustment,crystal_adjustment,granted,revoked,xp_before,xp_after,balance_before,balance_after,unlocked_before,unlocked_after) VALUES($1,0,5000,'{}','{}',0,0,0,5000,'{}','{}')",
@@ -206,6 +208,31 @@ test('navigation and scoped admin metrics', async () => {
       assert.ok(content.trim().length > 20, path + ':' + content)
       console.log('FLOW', path, content.length)
     }
+    // Earn one colour badge and leave the other at 1/10 before hiding the game.
+    const colour = await ctx.request.post(base + '/progress/color', {
+      headers: { Origin: web, 'X-Gora-Client': 'web' },
+      data: { goal: [20, 40, 60], mix: [20, 40, 60] },
+    })
+    assert.equal(colour.status(), 200)
+    const snapshot = await colour.json()
+    const earned = snapshot.achievements.filter(a => a.unlocked).length
+    const total = snapshot.achievements.length
+    const privateBadges = snapshot.achievements.filter(a => a.project === 'ascent' && !a.unlocked).length
+    async function checkHiddenGame(page, expected) {
+      const badges = page.locator('section[aria-labelledby="badges-title"]')
+      await badges.locator('div.badge.unlocked').filter({ hasText: 'Глаз-алмаз' }).waitFor()
+      assert.equal(await badges.locator('a[href="/games/color"]').count(), 0)
+      assert.equal(await badges.getByText('Алхимик').count(), 0)
+      assert.equal(await badges.locator('.badge').count(), expected)
+      assert.equal(await badges.locator('#badges-title span').innerText(), earned + ' / ' + expected)
+      assert.equal(
+        await page.locator('.level-panel [role="progressbar"]').getAttribute('aria-valuenow'),
+        String(snapshot.xp),
+      )
+      await badges.getByRole('button', { name: 'Закрытые' }).click()
+      assert.equal(await badges.locator('.badge').count(), expected - earned)
+      assert.equal(await badges.getByText('Алхимик').count(), 0)
+    }
     await p.goto(admin)
     await p.waitForTimeout(1200)
     assert.equal(await p.locator('.health').count(), 0)
@@ -234,6 +261,8 @@ test('navigation and scoped admin metrics', async () => {
     await p.getByText('День 30').waitFor()
     await p.getByRole('button', { name: 'Доступ', exact: true }).click()
     await p.locator('select').first().selectOption('admin')
+    const colourAccess = p.locator('.features label').filter({ hasText: 'Колба RGB' }).locator('select')
+    await colourAccess.selectOption('off')
     await p.getByRole('button', { name: 'Сохранить', exact: true }).click()
     await p.getByRole('button', { name: 'Применить', exact: true }).click()
     await p.getByText('Настройки сохранены').waitFor()
@@ -251,7 +280,15 @@ test('navigation and scoped admin metrics', async () => {
     await filtered.getByText('Раздел временно недоступен').waitFor()
     await filtered.goto(web + '/games')
     assert.equal(await filtered.locator('#project-ascent').count(), 0)
+    await filtered.goto(web + '/players/' + public_id)
+    await checkHiddenGame(filtered, total - 1 - privateBadges)
     await filtered.close()
+    const owner = await ctx.newPage()
+    await owner.goto(web + '/account?achievement=color')
+    await owner.locator('[data-selected] .badge:focus').waitFor()
+    await checkHiddenGame(owner, total - 1)
+    await owner.close()
+    await colourAccess.selectOption('everyone')
     planned = true
     await p.locator('.maintenance input').check()
     await p.getByRole('button', { name: 'Сохранить', exact: true }).click()
@@ -265,6 +302,12 @@ test('navigation and scoped admin metrics', async () => {
     await guest.getByRole('heading', { name: 'Технические работы' }).waitFor()
     assert.equal(await guest.getByRole('link', { name: 'Войти' }).getAttribute('href'), '/login')
     await guest.close()
+    await go('/account')
+    const restored = p.locator('a.badge[href="/games/color"]').filter({ hasText: 'Алхимик' })
+    await restored.waitFor()
+    assert.match(await restored.innerText(), /1 \/ 10/)
+    assert.equal(await p.locator('#badges-title span').innerText(), earned + ' / ' + total)
+    console.log('FLOW hidden games, achievement counts and restored progress OK')
     await go('/games/ascent')
     await p.locator('dialog[open] canvas').waitFor()
     console.log('FLOW settings, maintenance, administrator access OK')
