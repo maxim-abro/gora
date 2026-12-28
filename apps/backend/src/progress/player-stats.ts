@@ -74,7 +74,8 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        FROM memory_players p JOIN eligible u ON u.id=p.user_id JOIN memory_results r ON r.player_id=p.id
        ORDER BY user_id, moves, ms
      ), interfaces AS (
-       SELECT user_id,count(*)::int AS played,count(*) FILTER (WHERE correct)::int AS wins
+       SELECT user_id,count(*)::int AS played,count(*) FILTER (WHERE correct)::int AS wins,
+         count(*) FILTER (WHERE correct AND hint_used)::int AS assisted
        FROM interface_answers a JOIN eligible u ON u.id=a.user_id GROUP BY user_id
      ), designs AS (
        SELECT user_id,theme,rarity,
@@ -134,6 +135,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
        coalesce(r.starts,0) AS starts, coalesce(r.best<=250,false)::int AS fast, r.best AS "bestStart",
        r.best_five_total AS "bestFiveTotal",
        coalesce(i.played,0) AS "interfacePlayed",coalesce(i.wins,0) AS "interfaceWins",
+       coalesce(i.assisted,0) AS "interfaceHintWins",
        coalesce(m.wins,0) AS wins, coalesce(m.moves<=14,false)::int AS efficient,
        m.moves AS "bestMoves", m.ms::float8 AS "bestTime",
        (SELECT count(*)::int FROM ascent_summits WHERE user_id=u.id) AS ascents,

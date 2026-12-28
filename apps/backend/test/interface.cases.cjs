@@ -41,19 +41,26 @@ test('interface game keeps answers private, rejects stale submissions and awards
   assert.equal(q.state, 'play');
   assert.match(q.image, /^data:image\/webp;base64,/);
   assert.ok(!('credit' in q));
-  assert.ok(q.hint.length > 20);
+  assert.equal(q.hintUsed, false);
+  assert.ok(!('hint' in q));
+  const hint = (attemptId, status) =>
+    api('/interface/hint', { ...player, attemptId }, status, accessToken, ip);
+  await hint(guest.attemptId, 409);
   assert.ok(!('gameId' in q || 'note' in q || 'correctAnswer' in q));
   assert.deepEqual(await next(true), q);
   await answer(guest, 1, 409);
   const first = await solution();
   await db.pool.query('UPDATE interface_rounds SET revision=revision+1 WHERE id=$1', [first.id]);
   await answer(q, first.game_id, 409);
+  await hint(q.attemptId, 409);
   const fresh = await next();
   assert.notEqual(fresh.attemptId, q.attemptId);
   await answer(fresh, 2147483647, 400);
   const results = await Promise.all([answer(fresh, first.game_id), answer(fresh, first.game_id)]);
   assert.deepEqual(results[0], results[1]);
   assert.equal(results[0].credited, true);
+  assert.equal(results[0].answerXp, 10);
+  await hint(fresh.attemptId, 409);
   assert.ok(results[0].credit.source.startsWith('https://commons.wikimedia.org/wiki/File:'));
   const progress = await request();
   assert.equal(progress.xp, 40);
@@ -65,15 +72,19 @@ test('interface game keeps answers private, rejects stale submissions and awards
     assert.ok(!seen.has(solutionRow.id));
     seen.add(solutionRow.id);
     const wrong = n === 1;
+    if (n === 1 || n === 2) await hint(current.attemptId, 200);
     const result = await answer(current, wrong ? first.game_id : null);
+    assert.equal(result.answerXp, 0);
     assert.equal(result.outcome, wrong ? 'wrong' : 'skipped');
     assert.equal(result.correctAnswer.id, solutionRow.game_id);
   }
   assert.deepEqual(await next(), { state: 'finished', played: 10, correct: 1 });
   const repeat = await next(true);
   assert.equal(repeat.replay, true);
+  await hint(repeat.attemptId, 200);
   const replay = await answer(repeat, (await solution()).game_id);
   assert.equal(replay.credited, false);
+  assert.equal(replay.answerXp, 0);
   assert.equal((await request()).xp, 40);
   assert.equal(
     (await db.pool.query('SELECT 1 FROM interface_answers WHERE user_id=$1', [id])).rowCount,
@@ -88,6 +99,48 @@ test('interface game keeps answers private, rejects stale submissions and awards
     ).rowCount,
     1,
   );
+});
+
+test('opening a hint persists for the active attempt and pays five XP exactly once', async () => {
+  const ip = '192.0.2.236';
+  const { id, accessToken, request } = await playerForProgress('hint-xp@example.org', ip);
+  const browserId = randomUUID();
+  const next = () => api('/interface/next', { browserId }, 200, accessToken, ip);
+  const current = await next();
+  const { attemptId } = current;
+  const solution = async () =>
+    (
+      await db.pool.query(
+        'SELECT r.game_id FROM interface_players p JOIN interface_rounds r ON r.id=p.current_id WHERE p.user_id=$1',
+        [id],
+      )
+    ).rows[0].game_id;
+  const hint = () => api('/interface/hint', { browserId, attemptId }, 200, accessToken, ip);
+  const answer = (data, status = 200) =>
+    api('/interface/answer', { browserId, ...data }, status, accessToken, ip);
+  const [one, two] = await Promise.all([hint(), hint()]);
+  assert.deepEqual(one, two);
+  assert.ok(one.hint.length > 20);
+  assert.deepEqual(await next(), { ...current, hintUsed: true });
+  const data = { attemptId, gameId: await solution() };
+  await answer({ ...data, hintUsed: false }, 400);
+  const [first, retry] = await Promise.all([answer(data), answer(data)]);
+  assert.deepEqual(first, retry);
+  assert.equal(first.answerXp, 5);
+  assert.equal(first.correct, 1);
+  const earnedFirst = await request();
+  assert.equal(earnedFirst.xp, 35);
+  assert.equal(earnedFirst.wallet.earned, 1);
+  assert.ok(earned(earnedFirst).includes('interface'));
+  const second = await next();
+  assert.equal(second.hintUsed, false);
+  const solo = await answer({ attemptId: second.attemptId, gameId: await solution() });
+  assert.equal(solo.answerXp, 10);
+  assert.equal(solo.correct, 2);
+  const after = await request();
+  assert.equal(after.xp, 45);
+  assert.equal(after.wallet.earned, 3);
+  assert.equal(after.notifications.filter((n) => n.id === 'interface').length, 1);
 });
 
 test('unpublishing a screenshot removes it from play immediately, keeps author credit and blocks stale attempts', async () => {
@@ -139,16 +192,24 @@ test('an empty hint falls back to release year and never includes the title', as
   const {
     rows: [row],
   } = await db.pool.query(
-    'SELECT r.id,g.release_year FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id WHERE r.image=$1',
+    'SELECT r.id,r.hint,g.release_year FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id WHERE r.image=$1',
     [Buffer.from(first.image.split(',')[1], 'base64')],
   );
   await db.pool.query("UPDATE interface_rounds SET hint='' WHERE id=$1", [row.id]);
   try {
+    const hint = await api(
+      '/interface/hint',
+      { ...player, attemptId: first.attemptId },
+      200,
+      null,
+      ip,
+    );
     const again = await api(path, player, 200, null, ip);
-    assert.equal(again.hint, 'Год выхода игры — ' + row.release_year + '.');
+    assert.equal(hint.hint, 'Год выхода игры — ' + row.release_year + '.');
+    assert.equal(again.hintUsed, true);
     assert.equal(again.attemptId, first.attemptId);
   } finally {
-    await db.pool.query('UPDATE interface_rounds SET hint=$2 WHERE id=$1', [row.id, first.hint]);
+    await db.pool.query('UPDATE interface_rounds SET hint=$2 WHERE id=$1', [row.id, row.hint]);
   }
 });
 

@@ -342,7 +342,7 @@ export interface InterfaceList {
 export type InterfaceScore = { played: number; correct: number }
 export type InterfaceQuestion = InterfaceScore &
   (
-    | { state: 'play'; attemptId: string; image: string; replay: boolean; hint?: string }
+    | { state: 'play'; attemptId: string; image: string; replay: boolean; hintUsed?: boolean; hint?: string }
     | { state: 'empty' | 'finished' }
   )
 export interface InterfaceCredit {
@@ -354,6 +354,7 @@ export interface InterfaceCredit {
 export type InterfaceResult = InterfaceScore & {
   credit?: InterfaceCredit
   correctAnswer: GameSuggestion
+  answerXp?: 0 | 5 | 10
   outcome: 'correct' | 'wrong' | 'skipped'
   note: string
   credited: boolean

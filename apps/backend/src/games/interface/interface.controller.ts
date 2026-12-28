@@ -16,6 +16,7 @@ import { AccessLevel } from '../../auth/access';
 import { AuthService } from '../../auth/auth.service';
 import { gamePlayer, resolvePlayer } from '../game-player';
 import { Db } from '../../database/db';
+import { interfaceXp } from '../../progress/progress';
 import { recordMilestones } from '../../progress/milestones';
 
 class PlayerDto {
@@ -24,8 +25,10 @@ class PlayerDto {
 class NextDto extends PlayerDto {
   @IsBoolean() restart = false;
 }
-class AnswerDto extends PlayerDto {
+class AttemptDto extends PlayerDto {
   @IsUUID('4') attemptId!: string;
+}
+class AnswerDto extends AttemptDto {
   @ValidateIf((_, v) => v !== null) @IsInt() @Min(1) @Max(2147483647) gameId!: number | null;
 }
 
@@ -63,9 +66,6 @@ export class InterfaceController {
         (
           await c.query(
             `SELECT r.id,r.revision,r.vector,r.image,
-         coalesce(nullif(r.hint,''),CASE WHEN g.release_year IS NOT NULL
-           THEN 'Год выхода игры — ' || g.release_year || '.'
-           ELSE 'Символов в названии с пробелами — ' || char_length(g.title) || '.' END) AS hint,
          EXISTS(SELECT 1 FROM interface_answers a WHERE a.user_id=$3 AND a.round_id=r.id) AS replay
          ${active} AND NOT(r.id=ANY($1::uuid[]))
          ORDER BY (r.id=$2) DESC NULLS LAST,random() LIMIT 1`,
@@ -95,11 +95,38 @@ export class InterfaceController {
         state: 'play',
         attemptId,
         image: picture(row),
-        hint: row.hint,
+        hintUsed: p.hinted_attempt === attemptId,
         replay: row.replay,
         played: p.seen.length,
         correct: p.correct,
       };
+    });
+  }
+
+  @Post('hint')
+  @HttpCode(200)
+  async hint(
+    @Body() dto: AttemptDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ hint: string }> {
+    const player = await gamePlayer(this.auth, req, res, dto.browserId);
+    return this.db.tx(async (c) => {
+      // The same player lock serializes hint reveals, answers and changes of round.
+      const id = await resolvePlayer(c, 'interface', player);
+      const {
+        rows: [row],
+      } = await c.query<{ hint: string }>(
+        `UPDATE interface_players p SET hinted_attempt=p.attempt_id
+         ${active} AND p.id=$1 AND p.attempt_id=$2
+         AND r.id=p.current_id AND r.revision=p.current_revision
+         RETURNING coalesce(nullif(r.hint,''),CASE WHEN g.release_year IS NOT NULL
+           THEN 'Год выхода игры — ' || g.release_year || '.'
+           ELSE 'Символов в названии с пробелами — ' || char_length(g.title) || '.' END) AS hint`,
+        [id, dto.attemptId],
+      );
+      if (!row) throw new ConflictException('STALE_ROUND');
+      return row;
     });
   }
 
@@ -133,12 +160,13 @@ export class InterfaceController {
       )
         throw new BadRequestException('UNKNOWN_GAME');
       const correct = dto.gameId === row.id;
+      const hintUsed = p.hinted_attempt === dto.attemptId;
       let credited = false;
       if (player.userId) {
         const insert = await c.query(
-          `INSERT INTO interface_answers(user_id,round_id,correct)
-          VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`,
-          [player.userId, p.current_id, correct],
+          `INSERT INTO interface_answers(user_id,round_id,correct,hint_used)
+          VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+          [player.userId, p.current_id, correct, hintUsed],
         );
         if (insert.rowCount) {
           credited = correct;
@@ -156,12 +184,13 @@ export class InterfaceController {
         ...(row.credit && { credit: row.credit }),
         outcome: correct ? 'correct' : dto.gameId === null ? 'skipped' : 'wrong',
         credited,
+        answerXp: credited ? (hintUsed ? interfaceXp.assisted : interfaceXp.solo) : 0,
         correct: p.correct + Number(correct),
         played: p.seen.length + 1,
       };
       await c.query(
         `UPDATE interface_players SET seen=array_append(seen,current_id),correct=$2,
-        last_attempt=attempt_id,last_result=$3,current_id=NULL,current_revision=NULL,attempt_id=NULL WHERE id=$1`,
+        last_attempt=attempt_id,last_result=$3,current_id=NULL,current_revision=NULL,attempt_id=NULL,hinted_attempt=NULL WHERE id=$1`,
         [id, result.correct, result],
       );
       return result;

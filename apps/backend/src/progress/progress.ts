@@ -29,6 +29,7 @@ export type Stats = {
   eruptions?: number;
   climbs?: number;
   interfaceWins?: number;
+  interfaceHintWins?: number;
   interfacePlayed?: number;
   xpAdjustment?: number;
   granted?: string[];
@@ -106,11 +107,23 @@ function series(id: string, name: string, stages: Achievement[]): Achievement[] 
   }));
 }
 
+export const interfaceXp = { solo: 10, assisted: 5 } as const;
+
 export function progress(s: Stats) {
+  const withHint = s.interfaceHintWins ?? 0;
   const sources = [
     { label: 'Ответ на новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
     { label: 'Персонаж в игре «Угадай цвет»', count: s.portraits, xp: 10 },
-    { label: 'Угаданный с первой попытки интерфейс', count: s.interfaceWins ?? 0, xp: 10 },
+    {
+      label: 'Верный ответ в «Угадай игру по интерфейсу» без подсказки',
+      count: (s.interfaceWins ?? 0) - withHint,
+      xp: interfaceXp.solo,
+    },
+    {
+      label: 'Верный ответ в «Угадай игру по интерфейсу» с подсказкой',
+      count: withHint,
+      xp: interfaceXp.assisted,
+    },
     { label: 'Пройденный тест', count: s.quizzes, xp: 25 },
     { label: 'Оттенок в «Колбе RGB»', count: s.colors, xp: 5 },
     { label: 'Успешный старт Ф1', count: s.starts, xp: 5 },
