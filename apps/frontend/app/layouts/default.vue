@@ -121,6 +121,7 @@ watch(
             <span v-if="account" class="account-portrait">
               <StyledAvatar
                 :frame="wallet?.outfit?.frame"
+                :level-frame="wallet?.outfit?.levelFrame"
                 :id="wallet?.avatarSeed ?? account.avatarSeed ?? account.publicId"
                 class="size-full"
               />

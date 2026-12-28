@@ -1,5 +1,17 @@
 <script setup lang="ts">
-import { Backpack, Check, ChevronRight, Hammer, Layers, ShoppingBag, Sparkles, Trophy, X } from '@lucide/vue'
+import {
+  Backpack,
+  Check,
+  ChevronRight,
+  Gift,
+  Hammer,
+  Layers,
+  ShoppingBag,
+  Sparkles,
+  Trophy,
+  X,
+} from '@lucide/vue'
+import { useSession } from '~/account'
 import { useInventory } from '~/modules/inventory/useInventory'
 import { themes, rarities, tiers, slots, slotKeys, nickAttrs, itemName } from '~/cosmetics'
 
@@ -33,6 +45,8 @@ const {
   bundles,
   stock,
   short,
+  priceFor,
+  freePacks,
   login,
   load,
   inspect,
@@ -52,7 +66,15 @@ const {
   equipped,
   outfit,
 } = useInventory(wardrobe)
-const total = computed(() => inventory.value?.totalItems ?? items.value.length)
+const total = computed(
+  () => (inventory.value?.totalItems ?? items.value.length) + (inventory.value?.levelFrames?.length ?? 0),
+)
+const { progress } = useSession()
+const earnedFrames = computed(() =>
+  (progress.value?.achievements ?? []).filter(
+    a => a.frameLevel && inventory.value?.levelFrames?.includes(a.frameLevel),
+  ),
+)
 function count(key: string, copies: unknown[]) {
   return inventory.value?.stackSizes?.[key] ?? copies.length
 }
@@ -65,13 +87,19 @@ function count(key: string, copies: unknown[]) {
         <Backpack v-if="wardrobe" /><ShoppingBag v-else />{{ wardrobe ? 'Инвентарь' : 'Магазин' }}
       </h1>
       <div class="flex flex-wrap items-center gap-4">
+        <NuxtLink v-if="wardrobe && freePacks && allowed('shop')" to="/shop" class="gifts"
+          ><Gift :size="18" />Бесплатных паков · {{ freePacks }}</NuxtLink
+        >
+        <span v-else-if="!wardrobe && freePacks" class="gifts"
+          ><Gift :size="18" />Бесплатных паков · {{ freePacks }}</span
+        >
         <span v-if="balance !== undefined" class="funds" title="Баланс кристаллов"
           ><CrystalIcon class="size-6" />{{ balance.toLocaleString('ru-RU') }}</span
         >
         <NuxtLink class="btn secondary" :to="wardrobe ? '/shop' : '/inventory'">
           <ShoppingBag v-if="wardrobe" :size="18" /><Backpack v-else :size="18" />
           {{ wardrobe ? 'Магазин' : 'Инвентарь'
-          }}<span v-if="!wardrobe && items.length" class="text-muted">{{ total }}</span>
+          }}<span v-if="!wardrobe && total" class="text-muted">{{ total }}</span>
         </NuxtLink>
       </div>
     </header>
@@ -92,7 +120,8 @@ function count(key: string, copies: unknown[]) {
           </p>
           <button class="btn primary" @click="inspect">
             Посмотреть пак
-            <span v-if="catalog" class="cost"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
+            <span v-if="freePacks" class="cost">Бесплатно</span>
+            <span v-else-if="catalog" class="cost"><CrystalIcon class="size-5" />{{ catalog.price }}</span>
             <ChevronRight :size="18" />
           </button>
         </div>
@@ -111,6 +140,11 @@ function count(key: string, copies: unknown[]) {
         </p>
       </section>
       <div class="notes">
+        <p>
+          <Gift :size="19" class="text-accent" />За каждый новый уровень со второго получаешь бесплатный пак,
+          за каждый пятый — сразу три. Сначала расходуются бесплатные паки. Если их меньше пяти, при открытии
+          пяти ты платишь только за недостающие.
+        </p>
         <p>
           <CrystalIcon class="size-5" /><span
             >За каждые 5 XP в играх и тестах ты получаешь 1 кристалл.
@@ -177,7 +211,12 @@ function count(key: string, copies: unknown[]) {
       <template v-else>
         <div class="fitting">
           <ShopScene v-if="outfit.background" class="scenery" :art="outfit.background" />
-          <StyledAvatar :id="seed" :frame="outfit.frame" class="size-20" />
+          <StyledAvatar
+            :id="seed"
+            :level-frame="inventory.equippedLevelFrame"
+            :frame="outfit.frame"
+            class="size-20"
+          />
           <div class="min-w-0">
             <small>Твой профиль</small>
             <strong class="break-anywhere block text-2xl" v-bind="nickAttrs(outfit.nickname)">{{
@@ -188,9 +227,18 @@ function count(key: string, copies: unknown[]) {
             >
           </div>
         </div>
+        <LevelFrameWardrobe
+          v-if="earnedFrames.length"
+          :frames="earnedFrames"
+          :seed="seed"
+          :equipped="inventory.equippedLevelFrame"
+          :disabled="busy || !!loadError"
+          @select="level => change({ frameLevel: level })"
+        />
         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
           <p role="status" class="text-muted">
-            Надето {{ equipped.length }} из 3 · Вещей {{ total }} · Дизайнов {{ stacks.length }}
+            Надето {{ equipped.length + Number(!!inventory.equippedLevelFrame) }} из 3 · Вещей {{ total }} ·
+            Дизайнов {{ stacks.length + earnedFrames.length }}
           </p>
           <NuxtLink
             v-if="badges.length"
@@ -203,7 +251,7 @@ function count(key: string, copies: unknown[]) {
           </NuxtLink>
         </div>
         <p v-if="!items.length" class="empty">
-          Здесь появятся вещи после открытия первого пака. <NuxtLink to="/shop">В магазин →</NuxtLink>
+          Здесь появятся вещи из паков. <NuxtLink to="/shop">В магазин →</NuxtLink>
         </p>
         <template v-else>
           <div v-if="sale" class="sale">
@@ -378,6 +426,7 @@ function count(key: string, copies: unknown[]) {
         <p v-else-if="!loadError">Загружаем коллекцию…</p>
         <div v-if="!revealing && catalog?.pack === 'mixed' && inventory" class="actions">
           <div class="funds-row">
+            <span v-if="freePacks" class="gifts"><Gift :size="18" />Бесплатных паков · {{ freePacks }}</span>
             <span class="funds" title="Баланс кристаллов"><CrystalIcon class="size-5" />{{ balance }}</span>
             <NuxtLink v-if="short && !order" class="text-accent" to="/games"
               >Не хватает {{ short }} · К играм →</NuxtLink
@@ -389,21 +438,24 @@ function count(key: string, copies: unknown[]) {
           <button v-if="waitSeconds" class="btn primary" disabled>Повторить через {{ waitSeconds }} с</button>
           <button v-else-if="order" class="btn primary" :disabled="busy" @click="change(order.count ?? 1)">
             <template v-if="busy">Открываем…</template>
+            <template v-else-if="!order.price">Повторить бесплатное открытие</template>
             <template v-else>Повторить запрос · {{ order.price }} <CrystalIcon class="size-5" /></template>
           </button>
           <template v-else>
             <button class="btn primary" :disabled="busy || !!loadError || !!short" @click="change(1)">
-              {{ drops.length ? 'Открыть ещё' : 'Купить и открыть' }}
-              <span class="cost">{{ catalog.price }} <CrystalIcon class="size-4" /></span>
+              {{ drops.length ? 'Открыть ещё' : freePacks ? 'Открыть' : 'Купить и открыть' }}
+              <span v-if="freePacks" class="cost">Бесплатно</span>
+              <span v-else class="cost">{{ priceFor(1) }} <CrystalIcon class="size-4" /></span>
             </button>
             <button
               v-if="catalog.bulkSize === 5"
               class="btn secondary"
-              :disabled="busy || !!loadError || inventory.balance < catalog.price * 5"
+              :disabled="busy || !!loadError || inventory.balance < priceFor(5)"
               @click="change(5)"
             >
               Открыть 5 шт.
-              <span class="cost">{{ catalog.price * 5 }} <CrystalIcon class="size-4" /></span>
+              <span v-if="!priceFor(5)" class="cost">Бесплатно</span>
+              <span v-else class="cost">{{ priceFor(5) }} <CrystalIcon class="size-4" /></span>
             </button>
           </template>
           <p v-if="error || loadError" role="alert" class="issue">
@@ -450,6 +502,14 @@ function count(key: string, copies: unknown[]) {
 .price {
   color: #9deeff;
   font-weight: 750;
+}
+.gifts {
+  display: inline-flex;
+  gap: 0.45rem;
+  align-items: center;
+  color: var(--color-accent);
+  font-weight: 650;
+  font-size: 0.9rem;
 }
 .funds {
   font-size: 1.1rem;
@@ -986,6 +1046,10 @@ select,
   }
 }
 @media (max-width: 540px) {
+  .copy .btn {
+    font-size: 0.88rem;
+    gap: 0.45rem;
+  }
   .chance-row li:last-child {
     grid-column: 1 / -1;
   }

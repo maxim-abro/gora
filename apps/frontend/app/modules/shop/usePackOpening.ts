@@ -23,6 +23,10 @@ export function usePackOpening(
   }
 
   const order = ref<OpenPack>()
+  const freePacks = computed(() => inventory.value?.freePacks ?? 0)
+  function priceFor(count: 1 | 5) {
+    return Math.max(0, count - freePacks.value) * (catalog.value?.price ?? 0)
+  }
   const received = ref<string[]>([])
   // The inventory has its own sorting. Preserve receipt order to display each pack together.
   const drops = computed(() => {
@@ -45,7 +49,8 @@ export function usePackOpening(
     )
       return
     order.value ??= {
-      price: catalog.value.price * count,
+      price: priceFor(count),
+      ...(inventory.value.freePacks !== undefined && { free: Math.min(freePacks.value, count) }),
       ...(count === 5 && { count }),
       opened: inventory.value.opened,
       order: crypto.randomUUID(),
@@ -70,6 +75,8 @@ export function usePackOpening(
     drops,
     bundles,
     stock,
+    freePacks,
+    priceFor,
     openPack,
   }
 }

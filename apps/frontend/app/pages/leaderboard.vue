@@ -90,6 +90,7 @@ const mine = computed(() => (legal.value?.visibility.profile ? account.value?.pu
               <StyledAvatar
                 v-if="entry.publicId"
                 :frame="entry.outfit?.frame"
+                :level-frame="entry.outfit?.levelFrame"
                 class="portrait"
                 :id="entry.avatarSeed ?? entry.publicId"
               />

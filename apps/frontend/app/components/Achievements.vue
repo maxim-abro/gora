@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { NuxtLink } from '#components'
-import { ArrowUpRight, Check, LockKeyhole } from '@lucide/vue'
+import { ArrowUpRight, Check, LockKeyhole, ShieldCheck } from '@lucide/vue'
 import { achievementIcon } from '~/achievementIcons'
 import { isCollectionAchievement } from '~/cosmetics'
 import { projects, projectPath } from '#shared/projects'
 import type { Achievement, Progress } from '~/progress'
 
-const { progress } = defineProps<{ progress: Progress }>()
+const { progress, seed } = defineProps<{ progress: Progress; seed?: string }>()
 const { allowed } = useAvailability()
 const filters = { all: 'Все', unlocked: 'Открытые', locked: 'Закрытые', collections: 'Коллекции' }
 const filter = ref<keyof typeof filters>('all')
@@ -16,7 +16,9 @@ const group = computed(() => {
     filter.value === 'collections'
       ? progress.achievements.filter(isCollectionAchievement)
       : progress.achievements
-  return items.map(item => ({ item, to: target(item) })).filter(({ item, to }) => item.unlocked || to)
+  return items
+    .map(item => ({ item, to: target(item) }))
+    .filter(({ item, to }) => item.frameLevel || item.unlocked || to)
 })
 const unlocked = computed(() => group.value.filter(({ item }) => item.unlocked).length)
 const visible = computed(() =>
@@ -26,6 +28,31 @@ const visible = computed(() =>
     )
     .sort((a, b) => Number(b.item.unlocked) - Number(a.item.unlocked)),
 )
+
+// Each step still has its own ID, notification and counter entry. A series
+// stays together even when its unlocked steps sort ahead of the others.
+const rows = computed(() => {
+  const groups = new Map<string, typeof visible.value>()
+  for (const card of visible.value) {
+    const key = card.item.tier?.series ?? card.item.id
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key)!.push(card)
+  }
+  return Array.from(groups, ([id, cards]) => {
+    const first = cards[0].item
+    const tier = first.tier
+    if (tier) cards.sort((a, b) => a.item.tier!.step - b.item.tier!.step)
+    const series = tier ? group.value.filter(({ item }) => item.tier?.series === id) : []
+    return {
+      id,
+      cards,
+      tier,
+      frames: !!first.frameLevel,
+      completed: series.filter(c => c.item.unlocked).length,
+      total: series.length,
+    }
+  }).sort((a, b) => Number(b.frames) - Number(a.frames))
+})
 
 const route = useRoute()
 const selected = computed(() => (route.name === 'account' ? route.query.achievement : undefined))
@@ -52,6 +79,10 @@ onMounted(reveal)
 watch([selected, fromInventory], reveal, { flush: 'post' })
 
 function target(item: Achievement) {
+  if (item.frameLevel)
+    return item.unlocked && route.name === 'account'
+      ? { path: '/inventory', query: { frame: String(item.frameLevel) } }
+      : undefined
   if (item.id === 'craft') return '/inventory?tab=craft'
   if (item.id.startsWith('series-'))
     return { path: '/inventory', query: { tab: 'collections', theme: item.id.slice(7) } }
@@ -94,38 +125,80 @@ function target(item: Achievement) {
       Дизайн определяют серия, тип и редкость вещи. Копии с разными номерами тоже считаются за одну находку.
     </p>
     <ul ref="shelf" class="shelf">
-      <li v-for="{ item, to } in visible" :key="item.id" :data-selected="selected === item.id || undefined">
-        <component
-          :is="to ? NuxtLink : 'div'"
-          :to="to"
-          :tabindex="to ? undefined : -1"
-          :class="{ unlocked: item.unlocked }"
-          class="badge"
+      <li v-for="row in rows" :key="row.id" :class="{ series: row.tier, frames: row.frames }">
+        <header v-if="row.tier">
+          <h3>
+            {{ row.tier.name }} <span>{{ row.completed }} / {{ row.total }}</span>
+          </h3>
+          <p v-if="row.frames">
+            <ShieldCheck :size="16" />Каждые 10 уровней — уникальная рамка. Продать её нельзя.
+          </p>
+        </header>
+        <div
+          v-for="{ item, to } in row.cards"
+          :key="item.id"
+          class="step"
+          :data-selected="selected === item.id || undefined"
         >
-          <div class="medallion">
-            <component :is="achievementIcon(item.id)" :size="24" />
-            <div class="state">
-              <Check v-if="item.unlocked" :size="13" :stroke-width="3.5" />
-              <LockKeyhole v-else :size="11" />
+          <component
+            v-if="item.frameLevel"
+            :is="to ? NuxtLink : 'div'"
+            :to="to"
+            :tabindex="to ? undefined : -1"
+            class="badge trophy"
+            :class="{ unlocked: item.unlocked }"
+            :aria-label="
+              item.title +
+              ' · Уровень ' +
+              item.frameLevel +
+              (item.unlocked ? (to ? ' · Примерить в инвентаре' : ' · Открыто') : ' · Не открыто')
+            "
+          >
+            <div class="milestone">
+              <span>Ур. {{ item.frameLevel }}</span
+              ><Check v-if="item.unlocked" :size="15" /><LockKeyhole v-else :size="13" />
             </div>
-          </div>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <h3>{{ item.title }}</h3>
-              <span class="xp">+{{ item.bonus }} XP</span>
+            <StyledAvatar :id="seed ?? 'gora'" :level-frame="item.frameLevel" class="size-16" />
+            <strong>{{ item.title }}</strong>
+            <span class="caption"
+              >{{ item.unlocked ? (to ? 'Примерить' : 'Открыто') : 'Рамка аватара' }}
+              <ArrowUpRight v-if="to" :size="14" aria-hidden="true" />
+            </span>
+          </component>
+          <component
+            v-else
+            :is="to ? NuxtLink : 'div'"
+            :to="to"
+            :tabindex="to ? undefined : -1"
+            :class="{ unlocked: item.unlocked }"
+            class="badge"
+          >
+            <div class="medallion">
+              <component :is="achievementIcon(item.id)" :size="24" />
+              <div class="state">
+                <Check v-if="item.unlocked" :size="13" :stroke-width="3.5" />
+                <LockKeyhole v-else :size="11" />
+              </div>
             </div>
-            <p>{{ item.description }}</p>
-          </div>
-          <div class="status">
-            <strong v-if="item.unlocked">Открыто</strong>
-            <template v-else-if="item.target > 1">
-              <span class="track"><i :style="{ width: (item.value / item.target) * 100 + '%' }"></i></span>
-              {{ item.value }} / {{ item.target }}
-            </template>
-            <template v-else>Не открыто</template>
-            <ArrowUpRight v-if="to" :size="17" class="ml-auto" />
-          </div>
-        </component>
+            <div class="min-w-0">
+              <div v-if="item.tier" class="step-label">Ступень {{ item.tier.step }}</div>
+              <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                <h3>{{ item.title }}</h3>
+                <span class="xp">+{{ item.bonus }} XP</span>
+              </div>
+              <p>{{ item.description }}</p>
+            </div>
+            <div class="status">
+              <strong v-if="item.unlocked">Открыто</strong>
+              <template v-else-if="item.target > 1">
+                <span class="track"><i :style="{ width: (item.value / item.target) * 100 + '%' }"></i></span>
+                {{ item.value }} / {{ item.target }}
+              </template>
+              <template v-else>Не открыто</template>
+              <ArrowUpRight v-if="to" :size="17" class="ml-auto" />
+            </div>
+          </component>
+        </div>
       </li>
     </ul>
     <p v-if="!visible.length" class="empty" role="status">
@@ -299,6 +372,112 @@ h3 {
 .unlocked .xp {
   color: var(--color-accent);
 }
+.step {
+  height: 100%;
+  min-width: 0;
+}
+.series {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+  border-radius: 1.25rem;
+  padding: 1.15rem;
+  background: #101520;
+  border: 1px solid #ffffff14;
+}
+.series header {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.series h3 span {
+  color: var(--color-accent);
+  font-size: 0.88rem;
+  margin-left: 0.5rem;
+  white-space: nowrap;
+}
+.series header p {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #c0c8d6;
+}
+.series header svg {
+  flex: none;
+}
+.step-label {
+  font-size: 0.76rem;
+  margin-bottom: 0.3rem;
+  color: #b0bacc;
+}
+.frames {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  background: linear-gradient(145deg, #172332, #0e111b 55%, #191629);
+}
+.trophy {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0.78rem 0.75rem;
+  background: radial-gradient(ellipse at 50% 43%, #25334b, #101620 73%);
+  text-align: center;
+}
+.milestone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 0.79rem;
+  color: #bfcbdf;
+  font-weight: 650;
+}
+.trophy strong {
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+.trophy .caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.75rem;
+  color: #aab8cf;
+  margin-top: auto;
+}
+.trophy.unlocked {
+  background: radial-gradient(ellipse at 50% 42%, #254432, #111d1d 75%);
+}
+.trophy.unlocked :is(.milestone, .caption) {
+  color: var(--color-accent);
+}
+@media (max-width: 1060px) {
+  .series:not(.frames) {
+    grid-template-columns: 1fr;
+  }
+  .frames {
+    grid-template-columns: repeat(auto-fit, minmax(9.3rem, 1fr));
+  }
+}
+@media (max-width: 660px) {
+  .series {
+    padding: 0.75rem;
+    gap: 0.55rem;
+  }
+  .frames {
+    grid-template-columns: 1fr 1fr;
+  }
+  .trophy {
+    padding: 0.75rem 0.45rem;
+  }
+  .trophy strong {
+    font-size: 0.83rem;
+  }
+}
 @media (max-width: 1190px) {
   .shelf {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -316,7 +495,7 @@ h3 {
     padding: 0.55rem 0.3rem;
     font-size: 0.8rem;
   }
-  .badge {
+  .badge:not(.trophy) {
     padding: 1rem;
     gap: 0.8rem;
   }

@@ -157,12 +157,19 @@ test('navigation and scoped admin metrics', async () => {
       ])
     ).rows[0]
     await db.pool.query(
-      "INSERT INTO progress_changes(user_id,xp_adjustment,crystal_adjustment,granted,revoked,xp_before,xp_after,balance_before,balance_after,unlocked_before,unlocked_after) VALUES($1,0,5000,'{}','{}',0,0,0,5000,'{}','{}')",
+      "INSERT INTO progress_changes(user_id,xp_adjustment,crystal_adjustment,granted,revoked,xp_before,xp_after,balance_before,balance_after,unlocked_before,unlocked_after) VALUES($1,2700,5000,'{}','{}',0,2700,0,5000,'{}','{}')",
       [id],
     )
     console.log('FLOW signup, email verification and login OK')
+    await go('/account')
+    await p.locator('a.trophy[href="/inventory?frame=10"]').click()
+    await p.locator('.trophies button[data-selected]').click()
+    await p.locator('.trophies button[aria-pressed=true]').waitFor()
+    await p.locator('.fitting .level-rim').waitFor()
     await go('/shop')
     await p.getByText('Посмотреть пак').click()
+    await p.locator('dialog[open] .gifts').filter({ hasText: 'Бесплатных паков · 13' }).waitFor()
+    assert.equal(await p.locator('dialog[open] .cost').filter({ hasText: 'Бесплатно' }).count(), 2)
     await p.locator('dialog[open]').getByText('Открыть 5 шт.').click()
     await p.getByText('Открыто 5 паков.', { exact: false }).waitFor()
     assert.equal(await p.locator('dialog[open] .reveal').count(), 15)
@@ -192,7 +199,7 @@ test('navigation and scoped admin metrics', async () => {
       if (f === 'ascent-forest.webp' || f === 'ascent-night.webp') return r.abort()
       return r.continue()
     })
-    await go('/games/ascent')
+    await Promise.all([p.waitForRequest('**/art/ascent-forest.webp'), go('/games/ascent')])
     await p.locator('dialog[open] canvas').waitFor()
     await p.waitForTimeout(500)
     assert.ok(!sky.includes('ascent-night.webp'))

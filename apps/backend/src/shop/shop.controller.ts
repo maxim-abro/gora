@@ -10,6 +10,7 @@ import {
   IsInt,
   IsUUID,
   Matches,
+  Max,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -28,7 +29,19 @@ import {
   type PackRequest,
 } from './shop';
 
+import { frameLevels } from '../progress/progress';
+
+class LevelFrameDto {
+  @IsIn(frameLevels) frameLevel!: number;
+  @IsBoolean() equipped!: boolean;
+}
+
 class OpenDto implements PackRequest {
+  @ValidateIf((_, value) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  free?: number;
   // Retired single-series packs are accepted only for retries of paid orders.
   @ValidateIf((_, value) => value !== undefined)
   @IsIn(['frost', 'neon', 'sun', 'racing'])
@@ -37,7 +50,7 @@ class OpenDto implements PackRequest {
   @IsIn([1, 5])
   count?: 1 | 5;
   @IsUUID('4') order!: string;
-  @IsInt() @Min(1) price!: number;
+  @IsInt() @Min(0) price!: number;
   @IsInt() @Min(0) opened!: number;
 }
 
@@ -100,6 +113,17 @@ export class ShopController {
   @Throttle({ default: { ttl: 60000, limit: 30 } })
   craft(@Current() session: Session, @Body() dto: CraftDto) {
     return this.db.tx((c) => inventory(c, session, dto));
+  }
+
+  @Post('inventory/level-frame')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 45 } })
+  levelFrame(
+    @Current() session: Session,
+    @Body() dto: LevelFrameDto,
+    @Query('view') view?: string,
+  ) {
+    return this.db.tx((c) => inventory(c, session, dto)).then((data) => stacked(data, view));
   }
 
   @Post('inventory/equip')

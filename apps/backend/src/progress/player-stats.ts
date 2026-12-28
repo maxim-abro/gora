@@ -115,6 +115,7 @@ export async function playerStats(db: Pool | PoolClient, filter: Filter) {
      )
      SELECT u.id AS "userId", u.public_id AS "publicId", u.avatar_seed AS "avatarSeed", u.nickname, o.outfit,
        sp.profile,sp.ranking,sp.badges,sp.stats,
+       (SELECT max(level) FROM account_events WHERE user_id=u.id AND kind='level') AS "highestLevel",
        EXISTS(SELECT 1 FROM privacy_checks pc WHERE pc.user_id=u.id)::int AS "privacyCheck",
        u.outfit_completed_at IS NOT NULL AS styled,
        col.collection,

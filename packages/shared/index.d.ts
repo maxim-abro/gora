@@ -20,6 +20,7 @@ export type Profile = {
 
 /** Only returned to the account owner. */
 export type Wallet = {
+  freePacks?: number
   balance: number
   earned: number
   xpPerCrystal: number
@@ -73,6 +74,7 @@ export type AdminProgress = {
     title: string
     description: string
     bonus: number
+    automatic?: boolean
     earned: boolean
     unlocked: boolean
   }[]
@@ -123,7 +125,7 @@ export type PackTheme =
 export type CosmeticSlot = 'frame' | 'background' | 'nickname'
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary'
 export type CosmeticStyle = { theme: PackTheme; rarity: Rarity }
-export type Outfit = Partial<Record<CosmeticSlot, CosmeticStyle>>
+export type Outfit = Partial<Record<CosmeticSlot, CosmeticStyle>> & { levelFrame?: number }
 export type CosmeticDesign = CosmeticStyle & { slot: CosmeticSlot }
 export type AdminEdition = {
   theme: PackTheme
@@ -152,6 +154,7 @@ export type ShopCatalog = {
   editions: { theme: PackTheme; slot: CosmeticSlot; remaining: number; capacity: number; returned?: number }[]
 }
 export type OpenPack = {
+  free?: number
   order: string
   price: number
   opened: number
@@ -161,6 +164,9 @@ export type SellDuplicates = { quote: string; keep: string[] }
 export type SellStack = { quote: string; keepId: string }
 export type CraftItems = { ingredients: string[]; revision: string }
 export type Inventory = {
+  freePacks?: number
+  levelFrames?: number[]
+  equippedLevelFrame?: number
   totalItems?: number
   stackSizes?: Record<string, number>
   items: CosmeticItem[]
@@ -379,6 +385,8 @@ export interface TimingSummary {
 }
 
 export interface Achievement {
+  tier?: { series: string; name: string; step: number; steps: number }
+  frameLevel?: number
   id: string
   title: string
   description: string

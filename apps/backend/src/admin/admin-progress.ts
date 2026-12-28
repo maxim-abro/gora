@@ -33,14 +33,17 @@ export async function inspectProgress(c: PoolClient, userId: string) {
     xp,
     level,
     balance,
-    achievements: summary.achievements.map(({ id, title, description, bonus, unlocked }, i) => ({
-      id,
-      title,
-      description,
-      bonus,
-      unlocked,
-      earned: earned[i]?.unlocked ?? false,
-    })),
+    achievements: summary.achievements.map(
+      ({ id, title, description, bonus, unlocked, frameLevel }, i) => ({
+        id,
+        title,
+        description,
+        ...(frameLevel && { automatic: true }),
+        bonus,
+        unlocked,
+        earned: earned[i]?.unlocked ?? false,
+      }),
+    ),
   };
   return { player, view };
 }
@@ -56,6 +59,10 @@ export async function editProgress(
   const desired = new Set(edit.unlocked);
   const selected = view.achievements.filter((a) => desired.has(a.id));
   if (selected.length !== desired.size) throw new BadRequestException('INVALID_ACHIEVEMENT');
+  if (selected.some((a) => a.automatic && !a.unlocked))
+    throw new BadRequestException('INVALID_ACHIEVEMENT');
+  for (const badge of view.achievements)
+    if (badge.automatic && badge.unlocked) desired.add(badge.id);
   const before = view.achievements.filter((a) => a.unlocked).map((a) => a.id);
   if (
     edit.xp === view.xp &&
@@ -71,6 +78,8 @@ export async function editProgress(
   const revoked = view.achievements.filter((a) => a.earned && !desired.has(a.id)).map((a) => a.id);
   const normal = progress({ ...player, granted, revoked, xpAdjustment: 0 });
   const xpAdjustment = edit.xp - normal.xp;
+  const summary = progress({ ...player, granted, revoked, xpAdjustment });
+  const after = summary.achievements.filter((a) => a.unlocked).map((a) => a.id);
   const crystalAdjustment = player.crystalAdjustment + edit.balance - view.balance;
   await c.query(
     `INSERT INTO progress_changes(user_id,actor_id,xp_adjustment,crystal_adjustment,granted,revoked,
@@ -88,14 +97,13 @@ export async function editProgress(
       view.balance,
       edit.balance,
       before,
-      edit.unlocked,
+      after,
     ],
   );
-  const summary = progress({ ...player, granted, revoked, xpAdjustment });
   await c.query(
     `UPDATE achievement_notifications SET read_at=now()
        WHERE user_id=$1 AND read_at IS NULL AND NOT (achievement_id=ANY($2::text[]))`,
-    [userId, edit.unlocked],
+    [userId, after],
   );
   await c.query(
     `UPDATE account_events SET read_at=now()

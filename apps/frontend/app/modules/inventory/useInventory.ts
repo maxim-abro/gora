@@ -44,10 +44,12 @@ export function useInventory(wardrobe: boolean) {
     drops,
     bundles,
     stock,
+    freePacks,
+    priceFor,
     openPack,
   } = usePackOpening(catalog, inventory, items)
   const owner = computed(() => (ready.value ? account.value?.id : undefined))
-  const short = computed(() => Math.max(0, (catalog.value?.price ?? 0) - (balance.value ?? 0)))
+  const short = computed(() => Math.max(0, priceFor(1) - (balance.value ?? 0)))
   const login = computed(() =>
     account.value?.mustChangePassword
       ? '/change-password'
@@ -100,6 +102,8 @@ export function useInventory(wardrobe: boolean) {
       if (
         wallet.inventoryVersion !== old.inventoryVersion ||
         wallet.balance !== inventory.value?.balance ||
+        wallet.freePacks !== inventory.value?.freePacks ||
+        wallet.outfit?.levelFrame !== inventory.value?.equippedLevelFrame ||
         slotKeys.some(slot => {
           const equipped = outfit.value[slot]
           const style = wallet.outfit?.[slot]
@@ -155,7 +159,7 @@ export function useInventory(wardrobe: boolean) {
     begin: () => ++revision,
     isCurrent: current => current === revision,
   })
-  async function change(item: CosmeticItem | 'sell' | 1 | 5, keeper?: CosmeticItem) {
+  async function change(item: CosmeticItem | { frameLevel: number } | 'sell' | 1 | 5, keeper?: CosmeticItem) {
     if (busy.value || !inventory.value || !catalog.value || !owner.value) return
     if (order.value && item !== (order.value.count ?? 1)) return
     if (typeof item === 'number' && (!active.value || waitSeconds.value)) return
@@ -175,12 +179,16 @@ export function useInventory(wardrobe: boolean) {
         dialog.value?.scrollTo(0, 0)
         refreshStock()
       } else {
+        const reward = 'frameLevel' in item
+        const url = '/progress/inventory/' + (reward ? 'level-frame' : 'equip')
         const result = await api<Inventory>(
-          wardrobe ? '/progress/inventory/equip?view=stacks' : '/progress/inventory/equip',
-          {
-            id: item.id,
-            equipped: !item.equipped,
-          },
+          url + (wardrobe ? '?view=stacks' : ''),
+          reward
+            ? {
+                frameLevel: item.frameLevel,
+                equipped: inventory.value.equippedLevelFrame !== item.frameLevel,
+              }
+            : { id: item.id, equipped: !item.equipped },
         )
         if (current !== revision) return
         inventory.value = result
@@ -236,6 +244,8 @@ export function useInventory(wardrobe: boolean) {
     bundles,
     stock,
     short,
+    freePacks,
+    priceFor,
     login,
     load,
     inspect,

@@ -21,24 +21,33 @@ export type InboxItem = Base & {
   tone: 'award' | 'level' | 'approved' | 'rejected' | 'suggested'
 }
 
-export function describeNotice(item: Notice, badges: Map<string, Achievement>, admin: boolean): InboxItem | undefined {
+export function describeNotice(
+  item: Notice,
+  badges: Map<string, Achievement>,
+  admin: boolean,
+): InboxItem | undefined {
   const { id, read, createdAt } = item
   const base = { id, read, createdAt }
   if (!item.kind) {
     const badge = badges.get(id)
     if (!badge?.unlocked) return
     return {
-      ...base, tone: 'award', icon: achievementIcon(id),
+      ...base,
+      tone: 'award',
+      icon: achievementIcon(id),
       label: read ? 'Достижение' : 'Новое достижение',
-      title: badge.title, bonus: badge.bonus,
+      title: badge.frameLevel ? 'Рамка «' + badge.title + '» · уровень ' + badge.frameLevel : badge.title,
+      bonus: badge.bonus,
       target: { path: '/account', query: { achievement: id } },
     }
   }
   if (item.kind === 'level') {
     return {
-      ...base, tone: 'level', icon: ChevronsUp,
+      ...base,
+      tone: 'level',
+      icon: ChevronsUp,
       label: read ? 'Повышение уровня' : 'Новый уровень',
-      title: 'Уровень ' + item.level,
+      title: 'Уровень ' + item.level + (item.level % 5 === 0 ? ' · 3 бесплатных пака' : ' · бесплатный пак'),
       target: { path: '/account', query: { level: String(item.level) } },
     }
   }
@@ -49,14 +58,20 @@ export function describeNotice(item: Notice, badges: Map<string, Achievement>, a
     const outcome = item.status === 'rejected' ? 'отклонён' : 'одобрен'
     const author = item.nickname ? ' · ' + item.nickname : ''
     return {
-      ...base, tone: 'suggested', icon: MessageSquarePlus, title,
+      ...base,
+      tone: 'suggested',
+      icon: MessageSquarePlus,
+      title,
       label: (pending ? 'Новый вопрос на проверку' : 'Вопрос уже ' + outcome) + author,
       target: pending ? { path: '/admin/choices', query: { review: item.questionId } } : undefined,
     }
   }
   const approved = item.kind === 'approved'
   return {
-    ...base, tone: item.kind, icon: approved ? CircleCheck : CircleX, title,
+    ...base,
+    tone: item.kind,
+    icon: approved ? CircleCheck : CircleX,
+    title,
     label: approved ? 'Твой вопрос одобрен' : 'Твой вопрос отклонён',
     target: { path: '/games/choices', query: { suggest: '1', question: item.questionId } },
   }

@@ -90,7 +90,12 @@ export async function issueSerial(client: PoolClient, theme: PackTheme, slot: Co
 // A retired theme can only identify a receipt for a retry.
 export type PackRequest = OpenPack & { theme?: 'frost' | 'neon' | 'sun' | 'racing' };
 type Action =
-  PackRequest | SellDuplicates | SellStack | CraftItems | { id: string; equipped: boolean };
+  | PackRequest
+  | SellDuplicates
+  | SellStack
+  | CraftItems
+  | { id: string; equipped: boolean }
+  | { frameLevel: number; equipped: boolean };
 
 async function craftItem(c: PoolClient, user: string, { ingredients, revision }: CraftItems) {
   const ids = ingredients.map((id) => id.toLowerCase()).sort();
@@ -238,10 +243,13 @@ async function openPacks(
   action: PackRequest,
   balance: number,
   opened: number,
+  available: number,
 ) {
   const order = action.order.toLowerCase();
   const count = action.count ?? 1;
   const batch = count === 5;
+  // Old clients submit a fully paid quote without a free count.
+  const free = action.free ?? 0;
   const pack = action.theme ?? 'mixed';
   const product = 'pack:' + pack + (batch ? ':5:' + order : '');
   const {
@@ -251,19 +259,27 @@ async function openPacks(
     [user, order],
   );
   if (previous) {
-    if (previous.archived || previous.product !== product || previous.cost * count !== action.price)
+    if (previous.archived || previous.product !== product)
       throw new ConflictException('ORDER_CHANGED');
-    const orders = batch
+    const receipts = batch
       ? (
-          await c.query<{ item: string }>(
-            'SELECT item FROM crystal_purchases WHERE user_id=$1 AND product=$2 ORDER BY item',
+          await c.query<{ item: string; cost: number }>(
+            'SELECT item,cost FROM crystal_purchases WHERE user_id=$1 AND product=$2 AND NOT archived ORDER BY item',
             [user, product],
           )
-        ).rows.map((row) => row.item)
-      : [order];
-    return { orders, charged: 0 };
+        ).rows
+      : [{ item: order, cost: previous.cost }];
+    if (
+      receipts.length !== count ||
+      receipts.reduce((sum, r) => sum + r.cost, 0) !== action.price ||
+      receipts.filter((r) => r.cost === 0).length !== free
+    )
+      throw new ConflictException('ORDER_CHANGED');
+    return { orders: receipts.map((r) => r.item), created: false };
   }
-  const total = price * count;
+  if (action.free !== undefined && free !== Math.min(count, available))
+    throw new ConflictException('ORDER_CHANGED');
+  const total = price * (count - free);
   if (action.theme !== undefined || action.price !== total || action.opened !== opened)
     throw new ConflictException('ORDER_CHANGED');
   if (balance < total) throw new ConflictException('INSUFFICIENT_CRYSTALS');
@@ -271,8 +287,9 @@ async function openPacks(
   const orders = Array.from({ length: count }, (_, i) => (i ? randomUUID() : order)).sort();
   await c.query(
     `INSERT INTO crystal_purchases(user_id,product,item,cost)
-     SELECT $1,$2,id,$3 FROM unnest($4::text[]) AS id`,
-    [user, product, price, orders],
+     SELECT $1,$2,id,CASE WHEN n <= $5 THEN 0 ELSE $3::int END
+     FROM unnest($4::text[]) WITH ORDINALITY AS packs(id,n)`,
+    [user, product, price, orders, free],
   );
   // Lock limited editions in the same slot/theme order across all buyers.
   const rolls = orders.flatMap((id) =>
@@ -302,7 +319,7 @@ async function openPacks(
     'pack',
     entries.map((e) => e.rarity),
   );
-  return { orders, charged: total };
+  return { orders, created: true };
 }
 
 // Only compress for clients which explicitly opt in. Crafting needs every ID.
@@ -343,7 +360,8 @@ export async function inventory(
   }
   const [player] = await playerStats(c, { userId: user });
   if (!player) throw new NotFoundException();
-  let { balance } = await accountWallet(c, user, progress(player));
+  let summary = progress(player);
+  let wallet = await accountWallet(c, user, summary);
   let opened = player.packs;
   let orders: string[] | undefined;
   let crafted: string | undefined;
@@ -353,13 +371,31 @@ export async function inventory(
     crafted = result.id;
     changed = result.created;
   } else if (action && 'order' in action) {
-    const result = await openPacks(c, user, action, balance, opened);
+    const result = await openPacks(c, user, action, wallet.balance, opened, wallet.freePacks ?? 0);
     orders = result.orders;
-    if (result.charged) {
+    if (result.created) {
       opened += orders.length;
-      balance -= result.charged;
       changed = true;
     }
+  } else if (action && 'frameLevel' in action) {
+    if (!summary.achievements.some((a) => a.frameLevel === action.frameLevel && a.unlocked))
+      throw new ForbiddenException('FRAME_LOCKED');
+    if (action.equipped) {
+      await c.query(
+        "UPDATE cosmetic_items SET equipped=false WHERE owner_id=$1 AND slot='frame' AND equipped",
+        [user],
+      );
+      await c.query(
+        'INSERT INTO equipped_level_frames(owner_id,level) VALUES($1,$2) ON CONFLICT(owner_id) DO UPDATE SET level=excluded.level',
+        [user, action.frameLevel],
+      );
+    } else {
+      await c.query('DELETE FROM equipped_level_frames WHERE owner_id=$1 AND level=$2', [
+        user,
+        action.frameLevel,
+      ]);
+    }
+    changed = true;
   } else if (action && 'id' in action) {
     const {
       rows: [item],
@@ -370,6 +406,8 @@ export async function inventory(
     if (!item) throw new NotFoundException();
     if (item.equipped !== action.equipped) {
       if (action.equipped) {
+        if (item.slot === 'frame')
+          await c.query('DELETE FROM equipped_level_frames WHERE owner_id=$1', [user]);
         await c.query(
           'UPDATE cosmetic_items SET equipped=false WHERE owner_id=$1 AND slot=$2 AND equipped',
           [user, item.slot],
@@ -380,12 +418,6 @@ export async function inventory(
         action.id,
         action.equipped,
       ]);
-      if (action.equipped && !player.styled)
-        await c.query(
-          `UPDATE users SET outfit_completed_at=now() WHERE id=$1 AND
-          (SELECT count(*) FROM cosmetic_items WHERE owner_id=$1 AND equipped)=3`,
-          [user],
-        );
       changed = true;
     }
   }
@@ -397,13 +429,24 @@ export async function inventory(
     items = await sellDuplicates(c, user, items, duplicateSale, action);
     sold = snapshot.items.length - items.length;
     if (sold) {
-      balance += sold;
       duplicateSale = quoteDuplicates(items);
       changed = true;
     }
   }
   if (changed) {
-    await recordMilestones(c, user);
+    if (action && 'equipped' in action && action.equipped && !player.styled) {
+      await c.query(
+        `UPDATE users SET outfit_completed_at=now() WHERE id=$1 AND
+        (SELECT count(*) FROM cosmetic_items WHERE owner_id=$1 AND equipped)
+        + (SELECT count(*) FROM equipped_level_frames WHERE owner_id=$1)=3`,
+        [user],
+      );
+    }
+    const updated = await recordMilestones(c, user);
+    if (!updated) throw new NotFoundException();
+    // Opening a pack or equipping a frame can itself unlock a new level.
+    summary = updated;
+    wallet = await accountWallet(c, user, summary);
     await c.query("SELECT pg_notify('gora_inbox_changed',$1::text)", [user]);
   }
   const { rows: collected } = await c.query<CosmeticDesign>(
@@ -413,7 +456,12 @@ export async function inventory(
   return {
     items,
     collected,
-    balance,
+    balance: wallet.balance,
+    freePacks: wallet.freePacks,
+    levelFrames: summary.achievements.flatMap((a) =>
+      a.unlocked && a.frameLevel ? [a.frameLevel] : [],
+    ),
+    equippedLevelFrame: wallet.outfit?.levelFrame,
     opened,
     duplicateSale,
     sold,

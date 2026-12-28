@@ -1,3 +1,5 @@
+import type { Achievement } from '@gora/shared';
+
 export const heroes = {
   mario: { goal: [27, 86, 214], original: '0f98a2f8a2ee9ea51d52.webp' },
   crash: { goal: [12, 107, 149], original: '0988e018cb171d49e59c.webp' },
@@ -17,6 +19,7 @@ export const colorLimit = 10;
 export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
+  highestLevel?: number | null;
   trained?: boolean;
   trailMaster?: boolean;
   trailBuild?: boolean;
@@ -77,7 +80,32 @@ export function levelAt(xp: number) {
   return { level, xp, floor, next: floor + 50 * (level + 1) };
 }
 
-// Keep previously earned XP and gems when an activity is retired.
+const frameNames = [
+  'Каменная тропа',
+  'Медный перевал',
+  'Лесной страж',
+  'Ледяной пик',
+  'Солнечный венец',
+  'Грозовой хребет',
+  'Аметистовая корона',
+  'Сердце вулкана',
+  'Полярное сияние',
+  'Владыка вершин',
+];
+export const frameLevels = frameNames.map((_, i) => (i + 1) * 10);
+
+// Level one is the starting state. Each fifth promotion milestone replaces one pack with three.
+export function packsThrough(level: number) {
+  return Math.max(0, level - 1) + 2 * Math.floor(level / 5);
+}
+
+function series(id: string, name: string, stages: Achievement[]): Achievement[] {
+  return stages.map((badge, index) => ({
+    ...badge,
+    tier: { series: id, name, step: index + 1, steps: stages.length },
+  }));
+}
+
 export function progress(s: Stats) {
   const sources = [
     { label: 'Ответ на новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
@@ -134,7 +162,7 @@ export function progress(s: Stats) {
   });
   const collection = s.collection;
   const designs = collection?.designs ?? 0;
-  const achievements = [
+  const achievements: Achievement[] = [
     badge(
       'collector',
       'Коллекционер',
@@ -196,9 +224,19 @@ export function progress(s: Stats) {
         20,
       ),
     ),
-    badge('shelf', 'Первая полка', 'Собери 10 разных вещей.', 'inventory', designs, 10, 25),
-    badge('cabinet', 'Пора покупать шкаф', 'Собери 20 разных вещей.', 'inventory', designs, 20, 50),
-    badge('museum', 'Личный музей', 'Собери 30 разных вещей.', 'inventory', designs, 30, 75),
+    ...series('designs', 'Коллекционер вещей', [
+      badge('shelf', 'Первая полка', 'Собери 10 разных вещей.', 'inventory', designs, 10, 25),
+      badge(
+        'cabinet',
+        'Пора покупать шкаф',
+        'Собери 20 разных вещей.',
+        'inventory',
+        designs,
+        20,
+        50,
+      ),
+      badge('museum', 'Личный музей', 'Собери 30 разных вещей.', 'inventory', designs, 30, 75),
+    ]),
     badge(
       'epic',
       'Фиолетовый дроп',
@@ -385,19 +423,23 @@ export function progress(s: Stats) {
       s.starts,
       5,
     ),
-    ...[
-      { ms: 300, title: 'Ровный темп', xp: 25 },
-      { ms: 200, title: 'Поул-позиция', xp: 50 },
-      { ms: 100, title: 'Быстрее света', xp: 100 },
-    ].map(({ ms, title, xp }) =>
-      badge(
-        `start-avg-${ms}`,
-        title,
-        `Покажи среднее время не больше ${ms} мс за 5 последних успешных стартов в Ф1.`,
-        'start',
-        Number(s.bestFiveTotal !== null && s.bestFiveTotal <= ms * 5),
-        1,
-        xp,
+    ...series(
+      'five-starts',
+      'Среднее за пять стартов',
+      [
+        { ms: 300, title: 'Ровный темп', xp: 25 },
+        { ms: 200, title: 'Поул-позиция', xp: 50 },
+        { ms: 100, title: 'Быстрее света', xp: 100 },
+      ].map(({ ms, title, xp }) =>
+        badge(
+          `start-avg-${ms}`,
+          title,
+          `Покажи среднее время не больше ${ms} мс за 5 последних успешных стартов в Ф1.`,
+          'start',
+          Number(s.bestFiveTotal !== null && s.bestFiveTotal <= ms * 5),
+          1,
+          xp,
+        ),
       ),
     ),
     badge(
@@ -548,8 +590,30 @@ export function progress(s: Stats) {
     if (s.revoked?.includes(badge.id)) badge.unlocked = false;
   }
   const bonus = achievements.reduce((sum, item) => sum + (item.unlocked ? item.bonus : 0), 0);
+  const level = levelAt(Math.max(0, base + bonus + (s.xpAdjustment ?? 0)));
+  const highest = Math.max(s.highestLevel ?? 1, level.level);
+  // Award after computing XP. Frames cannot generate another level, be
+  // granted as ordinary badges or be lost on a subsequent XP correction.
+  achievements.push(
+    ...series(
+      'altitude',
+      'Путь к вершине',
+      frameLevels.map((target, i) => ({
+        ...badge(
+          'altitude-' + target,
+          frameNames[i],
+          'Достигни ' + target + '-го уровня и получи уникальную рамку аватара.',
+          'levels',
+          highest,
+          target,
+          0,
+        ),
+        frameLevel: target,
+      })),
+    ),
+  );
   return {
-    ...levelAt(Math.max(0, base + bonus + (s.xpAdjustment ?? 0))),
+    ...level,
     sources,
     achievements,
     bonus,

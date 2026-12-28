@@ -64,7 +64,7 @@ test('admin progress corrections are atomic, audited, and independent from game 
   assert.equal(first.xp, 10000);
   assert.equal(first.wallet.balance, 13);
   assert.equal(first.wallet.earned, 0);
-  assert.deepEqual(earned(first).sort(), data.unlocked);
+  assert.deepEqual(earned(first).sort(), ['altitude-10', ...data.unlocked]);
   assert.equal(first.notifications.filter((n) => n.kind === 'level').length, 1);
   assert.equal(first.notifications.filter((n) => n.id === 'memory').length, 1);
   const { rows } = await db.pool.query('SELECT public_id FROM users WHERE id=$1', [player.id]);
@@ -81,7 +81,7 @@ test('admin progress corrections are atomic, audited, and independent from game 
     (p) => p.publicId === publicId,
   );
   assert.equal(ranked.xp, 10000);
-  assert.equal(ranked.unlocked, 2);
+  assert.equal(ranked.unlocked, 3);
   const stale = await inspect();
   const bought = await player.request('/avatar/regenerate', {
     seed: first.wallet.avatarOptions[0],
@@ -101,8 +101,11 @@ test('admin progress corrections are atomic, audited, and independent from game 
   const again = await player.request('/quiz', { mode: 'raid', answers: [0, 0, 0] });
   assert.equal(again.xp, 0);
   assert.equal(again.wallet.balance, 0);
-  assert.deepEqual(earned(again), []);
-  assert.equal(again.notifications.length, 0);
+  assert.deepEqual(earned(again), ['altitude-10']);
+  assert.deepEqual(
+    again.notifications.map((n) => n.id),
+    ['altitude-10'],
+  );
   assert.equal(again.achievements.find((a) => a.id === 'explorer').target, 8);
   await player.request('/avatar/regenerate', { seed: again.wallet.avatarOptions[0] }, 409);
   const next = await player.request('/hero', { hero: 'mario', mix: [255, 255, 255] });
@@ -116,7 +119,7 @@ test('admin progress corrections are atomic, audited, and independent from game 
     balance: 2,
     unlocked: ['first', 'raid'],
   });
-  assert.deepEqual(earned(reset), ['first', 'raid']);
+  assert.deepEqual(earned(reset), ['first', 'raid', 'altitude-10']);
   const audit = await db.pool.query(
     'SELECT actor_id,xp_after,balance_after FROM progress_changes WHERE user_id=$1 ORDER BY id',
     [player.id],

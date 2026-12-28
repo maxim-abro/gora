@@ -64,6 +64,7 @@ export async function resetProgress(
     await c.query('DELETE FROM ' + table + ' WHERE user_id=$1', [user]);
   await deleteParticipation(c, user);
   await c.query("DELETE FROM account_events WHERE user_id=$1 AND kind<>'suggested'", [user]);
+  await c.query('DELETE FROM equipped_level_frames WHERE owner_id=$1', [user]);
   await removeAdminItems(c, user, null, items);
   await c.query('UPDATE users SET outfit_completed_at=NULL WHERE id=$1', [user]);
   // Keep old order IDs reserved so a delayed retry cannot spend a new balance.
