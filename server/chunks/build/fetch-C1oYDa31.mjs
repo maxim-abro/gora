@@ -1,7 +1,7 @@
 import { r as reactive, aa as toValue, D as computed, ab as isPlainObject, F as getCurrentInstance, d as onServerPrefetch, O as isRef, K as ref, L as shallowRef, G as toRef, u as unref, S as nextTick, ac as queuePostFlushCb } from '../_/vue.mjs';
 import { fnv1a64Base36 } from 'fnv1a-64';
 import { identify } from 'object-identity';
-import { x as fetchDefaults, y as useRequestFetch, z as prodReporters, B as docsBase, $ as $fetch$1, h as useNuxtApp, D as asyncDataDefaults, E as isUntrustedError, c as createError } from '../virtual/entry.mjs';
+import { y as fetchDefaults, z as useRequestFetch, B as prodReporters, D as docsBase, $ as $fetch$1, h as useNuxtApp, E as asyncDataDefaults, F as isUntrustedError, c as createError } from '../virtual/entry.mjs';
 import { defineProdDiagnostics } from 'nostics';
 
 // ../../node_modules/nuxt/dist/app/utils/hash.js

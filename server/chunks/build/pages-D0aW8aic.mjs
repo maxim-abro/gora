@@ -1,5 +1,5 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs';
-import { u as useRoute, f as useRouter, F as useAvailability } from '../virtual/entry.mjs';
+import { u as useRoute, f as useRouter, j as useAvailability } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { Gamepad2, Dices, Zap, Monitor } from '@lucide/vue';
 import { a as projects, i as isAdult } from '../_/site.mjs';

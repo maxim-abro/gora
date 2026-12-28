@@ -1,4 +1,4 @@
-import { a as useSession, u as useRoute, F as useAvailability, d as useRuntimeConfig, b as useLegal } from '../virtual/entry.mjs';
+import { a as useSession, u as useRoute, j as useAvailability, d as useRuntimeConfig, b as useLegal } from '../virtual/entry.mjs';
 import { u as useFetch } from './fetch-C1oYDa31.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { N as NuxtLink, s as ssrRenderNuxtLink } from './nuxt-link-CvAhJYSe.mjs';

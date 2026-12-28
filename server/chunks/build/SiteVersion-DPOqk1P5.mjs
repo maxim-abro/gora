@@ -2,7 +2,7 @@ import { d as useRuntimeConfig } from '../virtual/entry.mjs';
 import { q as defineComponent, w as ssrRenderAttrs, v as mergeProps, x as ssrInterpolate, u as unref, V as useSSRContext } from '../_/vue.mjs';
 
 // package.json
-var version = "0.53.2";
+var version = "0.53.3";
 // app/components/SiteVersion.vue?vue&type=script&setup=true&lang.ts
 var SiteVersion_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "SiteVersion",
@@ -28,4 +28,4 @@ SiteVersion_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => 
 var SiteVersion_default = Object.assign(SiteVersion_vue_vue_type_script_setup_true_lang_default, { __name: "SiteVersion" });
 
 export { SiteVersion_default as S };
-//# sourceMappingURL=SiteVersion-D_LSNxk8.mjs.map
+//# sourceMappingURL=SiteVersion-DPOqk1P5.mjs.map

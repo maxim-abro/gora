@@ -2,7 +2,7 @@ import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs'
 import { P as ProjectGrid_default } from './ProjectGrid-B6iBwPi-.mjs';
 import { Heart } from '@lucide/vue';
 import { s as sections, a as projects } from '../_/site.mjs';
-import { k as useFavorites } from '../virtual/entry.mjs';
+import { l as useFavorites } from '../virtual/entry.mjs';
 import { q as defineComponent, w as ssrRenderAttrs, v as mergeProps, g as ssrRenderComponent, u as unref, x as ssrInterpolate, z as withCtx, X as createTextVNode, D as computed, V as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';

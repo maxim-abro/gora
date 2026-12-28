@@ -3,7 +3,7 @@ import { d as useRuntimeConfig, b as useLegal, a as useSession, A as ApiError, i
 import { N as Nickname_default, P as Panel_default } from './Nickname-La2f4c17.mjs';
 import { S as ShopScene_default } from './ShopScene-CQ24-F1h.mjs';
 import { S as StyledAvatar_default, n as nickAttrs, d as downloadAvatar, P as PlayerAvatar_default } from './StyledAvatar-DbhKWD5W.mjs';
-import { A as AccountLevel_default, a as Achievements_default } from './Achievements-Dlh96fje.mjs';
+import { A as AccountLevel_default, a as Achievements_default } from './Achievements-DRXFkrJF.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { C as CrystalIcon_default } from './CrystalIcon-o8cW9N1o.mjs';
 import { Download, BadgeCheck, Pencil, ShieldCheck, UserRound, KeyRound, Shuffle, X, Check, ArrowRight } from '@lucide/vue';
@@ -492,4 +492,4 @@ account_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 var account_default = /*#__PURE__*/ _plugin_vue_export_helper_default(account_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-930f4d77"]]);
 
 export { account_default as default };
-//# sourceMappingURL=account-D6r61PcO.mjs.map
+//# sourceMappingURL=account-ec_BJ7lK.mjs.map

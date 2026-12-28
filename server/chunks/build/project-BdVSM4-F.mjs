@@ -1,4 +1,4 @@
-import { G as defineNuxtRouteMiddleware, c as createError, o as navigateTo } from '../virtual/entry.mjs';
+import { G as defineNuxtRouteMiddleware, c as createError, q as navigateTo } from '../virtual/entry.mjs';
 import { a as projects, b as projectPath } from '../_/site.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';

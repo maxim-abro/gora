@@ -1164,7 +1164,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-DT6pkAGw.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-DoIAW9JE.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1185,7 +1185,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-D6r61PcO.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-ec_BJ7lK.mjs'))
 	},
 	{
 		name: "admin",
@@ -2376,7 +2376,7 @@ var ServerPlaceholder = defineComponent({
 	}
 });
 // \0/virtual:nuxt-component:lazy:StatusScene:3biPdz0pLA:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-BNOxkvrL.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-DuYulocn.mjs').then((c) => c.default || c));
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
 	return unref(name) ?? route?.meta.layout ?? getRouteRules({ path: route?.path ?? "/" }).appLayout ?? "default";
@@ -2384,7 +2384,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-CrP0mkZn.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-BVUq6tOB.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2709,7 +2709,7 @@ app_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 };
 var app_default = app_vue_vue_type_script_setup_true_lang_default;
 // \0/virtual:nuxt-component:lazy:StatusScene:f8J1XtIsP5:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-BNOxkvrL.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-DuYulocn.mjs').then((c) => c.default || c));
 // app/error.vue?vue&type=script&setup=true&lang.ts
 var error_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "error",
@@ -2803,5 +2803,5 @@ const entry = /*#__PURE__*/Object.freeze(/*#__PURE__*/Object.defineProperty({
 	default: entry_default
 }, Symbol.toStringTag, { value: 'Module' }));
 
-export { $fetch$1 as $, ApiError as A, docsBase as B, ClientOnly as C, asyncDataDefaults as D, isUntrustedError as E, useAvailability as F, defineNuxtRouteMiddleware as G, nuxt_layout_default as H, entry as I, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, useNuxtApp as h, errorText as i, achievementIcon as j, useFavorites as k, encodeRoutePath as l, isAbsoluteHref as m, hashMode as n, navigateTo as o, parseQuery as p, isRootedPath as q, resolveRouteObject as r, sanitizeAnchorHref as s, nuxtLinkDefaults as t, useRoute as u, tryUseNuxtApp as v, vforBound as w, fetchDefaults as x, useRequestFetch as y, prodReporters as z };
+export { $fetch$1 as $, ApiError as A, prodReporters as B, ClientOnly as C, docsBase as D, asyncDataDefaults as E, isUntrustedError as F, defineNuxtRouteMiddleware as G, nuxt_layout_default as H, entry as I, useSession as a, useLegal as b, createError as c, useRuntimeConfig as d, useSeoMeta as e, useRouter as f, details as g, useNuxtApp as h, errorText as i, useAvailability as j, achievementIcon as k, useFavorites as l, encodeRoutePath as m, isAbsoluteHref as n, hashMode as o, parseQuery as p, navigateTo as q, resolveRouteObject as r, sanitizeAnchorHref as s, isRootedPath as t, useRoute as u, nuxtLinkDefaults as v, tryUseNuxtApp as w, vforBound as x, fetchDefaults as y, useRequestFetch as z };
 //# sourceMappingURL=entry.mjs.map

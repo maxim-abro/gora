@@ -1,5 +1,5 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs';
-import { F as useAvailability, u as useRoute } from '../virtual/entry.mjs';
+import { j as useAvailability, u as useRoute } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { p as publicAssetsURL } from '../routes/renderer.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';

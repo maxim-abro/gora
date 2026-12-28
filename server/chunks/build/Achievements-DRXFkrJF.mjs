@@ -1,11 +1,11 @@
-import { u as useRoute, j as achievementIcon } from '../virtual/entry.mjs';
+import { u as useRoute, j as useAvailability, k as achievementIcon } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs';
+import { N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs';
 import { i as isCollectionAchievement } from './StyledAvatar-DbhKWD5W.mjs';
 import { Zap, ChevronDown, Check, LockKeyhole, ArrowUpRight } from '@lucide/vue';
 import { a as projects, b as projectPath } from '../_/site.mjs';
-import { q as defineComponent, W as watch, w as ssrRenderAttrs, v as mergeProps, u as unref, x as ssrInterpolate, g as ssrRenderComponent, Y as ssrRenderAttr, a5 as ssrRenderStyle, D as computed, K as ref, z as withCtx, h as renderVNode, j as createVNode, k as resolveDynamicComponent, A as openBlock, B as createBlock, a0 as toDisplayString, U as Fragment, X as createTextVNode, S as nextTick, V as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, W as watch, w as ssrRenderAttrs, v as mergeProps, u as unref, x as ssrInterpolate, g as ssrRenderComponent, Y as ssrRenderAttr, a5 as ssrRenderStyle, D as computed, K as ref, h as renderVNode, j as createVNode, z as withCtx, k as resolveDynamicComponent, A as openBlock, B as createBlock, a0 as toDisplayString, U as Fragment, X as createTextVNode, C as createCommentVNode, S as nextTick, V as useSSRContext } from '../_/vue.mjs';
 
 // app/components/AccountLevel.vue?vue&type=script&setup=true&lang.ts
 var AccountLevel_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
@@ -69,6 +69,7 @@ var Achievements_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 	__ssrInlineRender: true,
 	props: { progress: {} },
 	setup(__props) {
+		const { allowed } = useAvailability();
 		const filters = {
 			all: "Все",
 			unlocked: "Открытые",
@@ -76,9 +77,14 @@ var Achievements_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 			collections: "Коллекции"
 		};
 		const filter = ref("all");
-		const group = computed(() => filter.value === "collections" ? __props.progress.achievements.filter(isCollectionAchievement) : __props.progress.achievements);
-		const unlocked = computed(() => group.value.filter((a) => a.unlocked).length);
-		const visible = computed(() => group.value.filter((a) => filter.value === "unlocked" ? a.unlocked : filter.value === "locked" ? !a.unlocked : true).sort((a, b) => Number(b.unlocked) - Number(a.unlocked)));
+		const group = computed(() => {
+			return (filter.value === "collections" ? __props.progress.achievements.filter(isCollectionAchievement) : __props.progress.achievements).map((item) => ({
+				item,
+				to: target(item)
+			})).filter(({ item, to }) => item.unlocked || to);
+		});
+		const unlocked = computed(() => group.value.filter(({ item }) => item.unlocked).length);
+		const visible = computed(() => group.value.filter(({ item }) => filter.value === "unlocked" ? item.unlocked : filter.value === "locked" ? !item.unlocked : true).sort((a, b) => Number(b.item.unlocked) - Number(a.item.unlocked)));
 		const route = useRoute();
 		const selected = computed(() => route.name === "account" ? route.query.achievement : void 0);
 		const fromInventory = computed(() => route.name === "account" && route.query.achievements === "collections");
@@ -96,9 +102,9 @@ var Achievements_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 			if (typeof id !== "string" || !__props.progress.achievements.some((b) => b.id === id && b.unlocked)) return;
 			filter.value = "all";
 			await nextTick();
-			const link = shelf.value?.querySelector("[data-selected] a");
-			link?.focus({ preventScroll: true });
-			link?.scrollIntoView({ block: "center" });
+			const card = shelf.value?.querySelector("[data-selected] .badge");
+			card?.focus({ preventScroll: true });
+			card?.scrollIntoView({ block: "center" });
 		}
 		watch([selected, fromInventory], reveal, { flush: "post" });
 		function target(item) {
@@ -113,6 +119,7 @@ var Achievements_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 			if (item.id === "series") return "/inventory?tab=collections";
 			if (item.project === "privacy-settings" || item.project === "shop" || item.project === "inventory") return "/" + item.project;
 			const project = projects.find((p) => p.id === item.project);
+			if (project && !allowed(project.id)) return void 0;
 			return project ? {
 				path: projectPath(project),
 				query: item.id === "author" ? { suggest: "1" } : {},
@@ -120,38 +127,40 @@ var Achievements_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 			} : item.project === "tests" ? "/tests" : "/games";
 		}
 		return (_ctx, _push, _parent, _attrs) => {
-			_push(`<section${ssrRenderAttrs(mergeProps({ "aria-labelledby": "badges-title" }, _attrs))} data-v-ed89e02e><div class="toolbar" data-v-ed89e02e><h2 id="badges-title" data-v-ed89e02e> Достижения <span data-v-ed89e02e>${ssrInterpolate(unref(unlocked))} / ${ssrInterpolate(unref(group).length)}</span></h2><div class="tabs" role="group" aria-label="Фильтр достижений" data-v-ed89e02e><!--[-->`);
+			_push(`<section${ssrRenderAttrs(mergeProps({ "aria-labelledby": "badges-title" }, _attrs))} data-v-cfa45146><div class="toolbar" data-v-cfa45146><h2 id="badges-title" data-v-cfa45146> Достижения <span data-v-cfa45146>${ssrInterpolate(unref(unlocked))} / ${ssrInterpolate(unref(group).length)}</span></h2><div class="tabs" role="group" aria-label="Фильтр достижений" data-v-cfa45146><!--[-->`);
 			ssrRenderList(filters, (name, key) => {
-				_push(`<button${ssrRenderAttr("aria-pressed", unref(filter) === key)} data-v-ed89e02e>${ssrInterpolate(name)}</button>`);
+				_push(`<button${ssrRenderAttr("aria-pressed", unref(filter) === key)} data-v-cfa45146>${ssrInterpolate(name)}</button>`);
 			});
 			_push(`<!--]--></div></div>`);
-			if (unref(filter) === "collections") _push(`<p class="collection-note" data-v-ed89e02e> Дизайн определяют серия, тип и редкость вещи. Копии с разными номерами тоже считаются за одну находку. </p>`);
+			if (unref(filter) === "collections") _push(`<p class="collection-note" data-v-cfa45146> Дизайн определяют серия, тип и редкость вещи. Копии с разными номерами тоже считаются за одну находку. </p>`);
 			else _push(`<!---->`);
-			_push(`<ul class="shelf" data-v-ed89e02e><!--[-->`);
-			ssrRenderList(unref(visible), (item) => {
-				_push(`<li${ssrRenderAttr("data-selected", unref(selected) === item.id || void 0)} data-v-ed89e02e>`);
-				_push(ssrRenderNuxtLink(NuxtLink, {
-					to: target(item),
+			_push(`<ul class="shelf" data-v-cfa45146><!--[-->`);
+			ssrRenderList(unref(visible), ({ item, to }) => {
+				_push(`<li${ssrRenderAttr("data-selected", unref(selected) === item.id || void 0)} data-v-cfa45146>`);
+				renderVNode(_push, createVNode(resolveDynamicComponent(to ? unref(NuxtLink) : "div"), {
+					to,
+					tabindex: to ? void 0 : -1,
 					class: [{ unlocked: item.unlocked }, "badge"]
 				}, {
 					default: withCtx((_, _push, _parent, _scopeId) => {
 						if (_push) {
-							_push(`<div class="medallion" data-v-ed89e02e${_scopeId}>`);
+							_push(`<div class="medallion" data-v-cfa45146${_scopeId}>`);
 							renderVNode(_push, createVNode(resolveDynamicComponent(unref(achievementIcon)(item.id)), { size: 24 }, null), _parent, _scopeId);
-							_push(`<div class="state" data-v-ed89e02e${_scopeId}>`);
+							_push(`<div class="state" data-v-cfa45146${_scopeId}>`);
 							if (item.unlocked) _push(ssrRenderComponent(unref(Check), {
 								size: 13,
 								"stroke-width": 3.5
 							}, null, _parent, _scopeId));
 							else _push(ssrRenderComponent(unref(LockKeyhole), { size: 11 }, null, _parent, _scopeId));
-							_push(`</div></div><div class="min-w-0" data-v-ed89e02e${_scopeId}><div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-v-ed89e02e${_scopeId}><h3 data-v-ed89e02e${_scopeId}>${ssrInterpolate(item.title)}</h3><span class="xp" data-v-ed89e02e${_scopeId}>+${ssrInterpolate(item.bonus)} XP</span></div><p data-v-ed89e02e${_scopeId}>${ssrInterpolate(item.description)}</p></div><div class="status" data-v-ed89e02e${_scopeId}>`);
-							if (item.unlocked) _push(`<strong data-v-ed89e02e${_scopeId}>Открыто</strong>`);
-							else if (item.target > 1) _push(`<!--[--><span class="track" data-v-ed89e02e${_scopeId}><i style="${ssrRenderStyle({ width: item.value / item.target * 100 + "%" })}" data-v-ed89e02e${_scopeId}></i></span> ${ssrInterpolate(item.value)} / ${ssrInterpolate(item.target)}<!--]-->`);
+							_push(`</div></div><div class="min-w-0" data-v-cfa45146${_scopeId}><div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1" data-v-cfa45146${_scopeId}><h3 data-v-cfa45146${_scopeId}>${ssrInterpolate(item.title)}</h3><span class="xp" data-v-cfa45146${_scopeId}>+${ssrInterpolate(item.bonus)} XP</span></div><p data-v-cfa45146${_scopeId}>${ssrInterpolate(item.description)}</p></div><div class="status" data-v-cfa45146${_scopeId}>`);
+							if (item.unlocked) _push(`<strong data-v-cfa45146${_scopeId}>Открыто</strong>`);
+							else if (item.target > 1) _push(`<!--[--><span class="track" data-v-cfa45146${_scopeId}><i style="${ssrRenderStyle({ width: item.value / item.target * 100 + "%" })}" data-v-cfa45146${_scopeId}></i></span> ${ssrInterpolate(item.value)} / ${ssrInterpolate(item.target)}<!--]-->`);
 							else _push(`<!--[-->Не открыто<!--]-->`);
-							_push(ssrRenderComponent(unref(ArrowUpRight), {
+							if (to) _push(ssrRenderComponent(unref(ArrowUpRight), {
 								size: 17,
 								class: "ml-auto"
 							}, null, _parent, _scopeId));
+							else _push(`<!---->`);
 							_push(`</div>`);
 						} else return [
 							createVNode("div", { class: "medallion" }, [(openBlock(), createBlock(resolveDynamicComponent(unref(achievementIcon)(item.id)), { size: 24 })), createVNode("div", { class: "state" }, [item.unlocked ? (openBlock(), createBlock(unref(Check), {
@@ -163,18 +172,19 @@ var Achievements_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ def
 								size: 11
 							}))])]),
 							createVNode("div", { class: "min-w-0" }, [createVNode("div", { class: "flex flex-wrap items-center justify-between gap-x-2 gap-y-1" }, [createVNode("h3", null, toDisplayString(item.title), 1), createVNode("span", { class: "xp" }, "+" + toDisplayString(item.bonus) + " XP", 1)]), createVNode("p", null, toDisplayString(item.description), 1)]),
-							createVNode("div", { class: "status" }, [item.unlocked ? (openBlock(), createBlock("strong", { key: 0 }, "Открыто")) : item.target > 1 ? (openBlock(), createBlock(Fragment, { key: 1 }, [createVNode("span", { class: "track" }, [createVNode("i", { style: { width: item.value / item.target * 100 + "%" } }, null, 4)]), createTextVNode(" " + toDisplayString(item.value) + " / " + toDisplayString(item.target), 1)], 64)) : (openBlock(), createBlock(Fragment, { key: 2 }, [createTextVNode("Не открыто")], 64)), createVNode(unref(ArrowUpRight), {
+							createVNode("div", { class: "status" }, [item.unlocked ? (openBlock(), createBlock("strong", { key: 0 }, "Открыто")) : item.target > 1 ? (openBlock(), createBlock(Fragment, { key: 1 }, [createVNode("span", { class: "track" }, [createVNode("i", { style: { width: item.value / item.target * 100 + "%" } }, null, 4)]), createTextVNode(" " + toDisplayString(item.value) + " / " + toDisplayString(item.target), 1)], 64)) : (openBlock(), createBlock(Fragment, { key: 2 }, [createTextVNode("Не открыто")], 64)), to ? (openBlock(), createBlock(unref(ArrowUpRight), {
+								key: 3,
 								size: 17,
 								class: "ml-auto"
-							})])
+							})) : createCommentVNode("", true)])
 						];
 					}),
 					_: 2
-				}, _parent));
+				}), _parent);
 				_push(`</li>`);
 			});
 			_push(`<!--]--></ul>`);
-			if (!unref(visible).length) _push(`<p class="empty" role="status" data-v-ed89e02e>${ssrInterpolate(unref(unlocked) ? "Все достижения открыты!" : "Пройди тест или сыграй в мини-игру, чтобы открыть первое достижение.")}</p>`);
+			if (!unref(visible).length) _push(`<p class="empty" role="status" data-v-cfa45146>${ssrInterpolate(unref(unlocked) ? "Все достижения открыты!" : "Пройди тест или сыграй в мини-игру, чтобы открыть первое достижение.")}</p>`);
 			else _push(`<!---->`);
 			_push(`</section>`);
 		};
@@ -187,7 +197,7 @@ Achievements_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) =>
 	(ssrContext.modules || (ssrContext.modules = /* @__PURE__ */ new Set())).add("components/Achievements.vue");
 	return _sfc_setup ? _sfc_setup(props, ctx) : void 0;
 };
-var Achievements_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(Achievements_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-ed89e02e"]]), { __name: "Achievements" });
+var Achievements_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(Achievements_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-cfa45146"]]), { __name: "Achievements" });
 
 export { AccountLevel_default as A, Achievements_default as a };
-//# sourceMappingURL=Achievements-Dlh96fje.mjs.map
+//# sourceMappingURL=Achievements-DRXFkrJF.mjs.map

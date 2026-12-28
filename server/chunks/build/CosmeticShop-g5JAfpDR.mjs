@@ -1,5 +1,5 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs';
-import { u as useRoute, F as useAvailability, b as useLegal, a as useSession, i as errorText, A as ApiError } from '../virtual/entry.mjs';
+import { u as useRoute, j as useAvailability, b as useLegal, a as useSession, i as errorText, A as ApiError } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { C as CrystalIcon_default } from './CrystalIcon-o8cW9N1o.mjs';
 import { S as ShopScene_default } from './ShopScene-CQ24-F1h.mjs';

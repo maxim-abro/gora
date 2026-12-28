@@ -4,7 +4,7 @@ import { u as useFetch } from './fetch-C1oYDa31.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { S as ShopScene_default } from './ShopScene-CQ24-F1h.mjs';
 import { S as StyledAvatar_default, n as nickAttrs } from './StyledAvatar-DbhKWD5W.mjs';
-import { A as AccountLevel_default, a as Achievements_default } from './Achievements-Dlh96fje.mjs';
+import { A as AccountLevel_default, a as Achievements_default } from './Achievements-DRXFkrJF.mjs';
 import { Flag, Timer, Layers, ScanEye, MessagesSquare, Palette, FlaskConical, Film, BookOpen, ArrowLeft, Check, Copy } from '@lucide/vue';
 import { p as playerName, a as playerPath } from './players-CfRbK2_I.mjs';
 import { o as origin } from '../_/site.mjs';
@@ -204,4 +204,4 @@ _publicId__vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 var _publicId__default = /*#__PURE__*/ _plugin_vue_export_helper_default(_publicId__vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-5a65b1be"]]);
 
 export { _publicId__default as default };
-//# sourceMappingURL=_publicId_-DT6pkAGw.mjs.map
+//# sourceMappingURL=_publicId_-DoIAW9JE.mjs.map

@@ -1,7 +1,7 @@
 import { e as useSeoMeta } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { _ as _virtual_public__2Fgora_default } from './_virtual_public-Dvrca2KE.mjs';
-import { S as SiteVersion_default } from './SiteVersion-D_LSNxk8.mjs';
+import { S as SiteVersion_default } from './SiteVersion-DPOqk1P5.mjs';
 import { RefreshCw, LogIn, ArrowLeft, Gamepad2 } from '@lucide/vue';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { V as useSSRContext, q as defineComponent, w as ssrRenderAttrs, v as mergeProps, Y as ssrRenderAttr, g as ssrRenderComponent, u as unref, x as ssrInterpolate, D as computed, K as ref } from '../_/vue.mjs';
@@ -124,4 +124,4 @@ StatusScene_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => 
 var StatusScene_default = /*#__PURE__*/ Object.assign(_plugin_vue_export_helper_default(StatusScene_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-6d6e5ccd"]]), { __name: "StatusScene" });
 
 export { StatusScene_default as default };
-//# sourceMappingURL=StatusScene-BNOxkvrL.mjs.map
+//# sourceMappingURL=StatusScene-DuYulocn.mjs.map

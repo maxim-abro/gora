@@ -1,12 +1,12 @@
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs';
-import { a as useSession, k as useFavorites, u as useRoute, b as useLegal, F as useAvailability, C as ClientOnly } from '../virtual/entry.mjs';
+import { a as useSession, l as useFavorites, u as useRoute, b as useLegal, j as useAvailability, C as ClientOnly } from '../virtual/entry.mjs';
 import { s as ssrRenderList } from './render-list-NcOEXFVf.mjs';
 import { _ as _virtual_public__2Fgora_default } from './_virtual_public-Dvrca2KE.mjs';
 import { Heart, UserRound, X, Menu, SquareTerminal, BellRing, Bell, ChevronRight, CheckCheck } from '@lucide/vue';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { S as StyledAvatar_default } from './StyledAvatar-DbhKWD5W.mjs';
 import { C as CrystalIcon_default } from './CrystalIcon-o8cW9N1o.mjs';
-import { S as SiteVersion_default } from './SiteVersion-D_LSNxk8.mjs';
+import { S as SiteVersion_default } from './SiteVersion-DPOqk1P5.mjs';
 import { q as defineComponent, W as watch, w as ssrRenderAttrs, v as mergeProps, z as withCtx, Y as ssrRenderAttr, j as createVNode, Z as ssrRenderClass, u as unref, g as ssrRenderComponent, O as isRef, x as ssrInterpolate, A as openBlock, B as createBlock, a0 as toDisplayString, C as createCommentVNode, X as createTextVNode, af as ssrRenderSlot, D as computed, K as ref, ad as useModel, h as renderVNode, k as resolveDynamicComponent, $ as includeBooleanAttr, ae as mergeModels, V as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
@@ -388,4 +388,4 @@ default_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 var default_default = /*#__PURE__*/ _plugin_vue_export_helper_default(default_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-04fc22cf"]]);
 
 export { default_default as default };
-//# sourceMappingURL=default-CrP0mkZn.mjs.map
+//# sourceMappingURL=default-BVUq6tOB.mjs.map
