@@ -1,4 +1,12 @@
-import type { TrailCheckpoint, AscentCompletion, DuelCompletion, ExpeditionCompletion, Progress, Wallet } from '@gora/shared'
+import type {
+  HeroResult,
+  TrailCheckpoint,
+  AscentCompletion,
+  DuelCompletion,
+  ExpeditionCompletion,
+  Progress,
+  Wallet,
+} from '@gora/shared'
 import { computed, shallowRef, ref, watch, type Ref } from 'vue'
 import type { Profile } from './account'
 import { describeNotice, type InboxItem, type Notice } from './notifications'
@@ -34,7 +42,9 @@ function applyReset(id: string, version: string) {
       sessionStorage.removeItem('gora.choices.v3.' + id)
       sessionStorage.setItem(marker, version)
     }
-  } catch { /* Storage is optional. Server progress remains authoritative. */ }
+  } catch {
+    /* Storage is optional. Server progress remains authoritative. */
+  }
 }
 
 export function createProgress(
@@ -92,7 +102,10 @@ export function createProgress(
       const { type, ...data } = input ?? { type: '' }
       try {
         // For votes, starts and boards the game itself has already saved the result.
-        const after = await api<PrivateProgress>(type ? '/progress/' + type : '/progress', type ? data : undefined)
+        const { heroResult, ...after } = await api<PrivateProgress & { heroResult?: HeroResult }>(
+          type ? '/progress/' + type : '/progress',
+          type ? data : undefined,
+        )
         if (current !== generation) return
         if (after.wallet?.resetVersion && after.wallet.resetVersion !== before?.wallet?.resetVersion) {
           if (import.meta.client) applyReset(account.value.publicId, after.wallet.resetVersion)
@@ -100,25 +113,38 @@ export function createProgress(
         }
         // An acknowledgement can finish while a game result is still in flight.
         const read = new Set(before && progress.value?.notifications.filter(n => n.read).map(n => n.id))
-        after.notifications = (after.notifications ?? []).map(n => read.has(n.id) ? { ...n, read: true } : n)
+        after.notifications = (after.notifications ?? []).map(n =>
+          read.has(n.id) ? { ...n, read: true } : n,
+        )
         progress.value = after
         progressFailed.value = false
         const collected = new Set(before?.achievements.filter(a => a.unlocked).map(a => a.id))
         return {
           state: 'saved' as const,
+          heroResult,
           trail: after.trail,
           crystals: before?.wallet && after.wallet ? after.wallet.earned - before.wallet.earned : undefined,
           xp: before ? after.xp - before.xp : undefined,
           level: before && after.level > before.level ? after.level : undefined,
-          badges: before ? after.achievements.filter(a => a.unlocked && !collected.has(a.id)).map(a => a.title) : [],
-          daily: type === 'expedition' || type === 'ascent' || type === 'hero' || type === 'color' || type === 'quiz',
+          badges: before
+            ? after.achievements.filter(a => a.unlocked && !collected.has(a.id)).map(a => a.title)
+            : [],
+          daily:
+            type === 'expedition' ||
+            type === 'ascent' ||
+            type === 'hero' ||
+            type === 'color' ||
+            type === 'quiz',
         }
       } catch (error) {
         if (input?.type === 'avatar/regenerate' || input?.type === 'expedition') throw error
         if (current === generation) progressFailed.value = true
       }
     })
-    queue = task.then(() => {}, () => {})
+    queue = task.then(
+      () => {},
+      () => {},
+    )
     return task
   }
 
@@ -133,28 +159,42 @@ export function createProgress(
     const selected = new Set(ids)
     progress.value = {
       ...progress.value,
-      notifications: progress.value.notifications.map(n => selected.has(n.id) ? { ...n, read: true } : n),
+      notifications: progress.value.notifications.map(n => (selected.has(n.id) ? { ...n, read: true } : n)),
     }
   }
 
-  watch(account, (user, previous) => {
-    if (user?.id !== previous?.id) {
-      generation++
-      cancelFirstRead()
-      if (refreshTimer !== undefined) window.clearTimeout(refreshTimer)
-      refreshTimer = undefined
-      queue = Promise.resolve()
-      notificationsOpen.value = false
-      progress.value = undefined
-      progressFailed.value = false
-    }
-    if (!user || user.mustChangePassword) return
-    if (user.id === previous?.id && !previous?.mustChangePassword) {
-      scheduleProgressRefresh()
-    } else {
-      // A blocked WebSocket must never prevent loading the account.
-      firstRead = window.setTimeout(() => void syncProgress(), 350)
-    }
-  }, { flush: 'sync' })
-  return { progress, progressFailed, syncProgress, scheduleProgressRefresh, inbox, markRead, toastHost, questionHost, notificationsOpen }
+  watch(
+    account,
+    (user, previous) => {
+      if (user?.id !== previous?.id) {
+        generation++
+        cancelFirstRead()
+        if (refreshTimer !== undefined) window.clearTimeout(refreshTimer)
+        refreshTimer = undefined
+        queue = Promise.resolve()
+        notificationsOpen.value = false
+        progress.value = undefined
+        progressFailed.value = false
+      }
+      if (!user || user.mustChangePassword) return
+      if (user.id === previous?.id && !previous?.mustChangePassword) {
+        scheduleProgressRefresh()
+      } else {
+        // A blocked WebSocket must never prevent loading the account.
+        firstRead = window.setTimeout(() => void syncProgress(), 350)
+      }
+    },
+    { flush: 'sync' },
+  )
+  return {
+    progress,
+    progressFailed,
+    syncProgress,
+    scheduleProgressRefresh,
+    inbox,
+    markRead,
+    toastHost,
+    questionHost,
+    notificationsOpen,
+  }
 }

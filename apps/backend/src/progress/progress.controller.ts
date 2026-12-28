@@ -1,4 +1,4 @@
-import type { AscentCompletion, DuelCompletion } from '@gora/shared';
+import type { AscentCompletion, DuelCompletion, HeroResult } from '@gora/shared';
 import { checkpoint, ExpeditionDto } from '../games/ascent/expedition';
 import { dayNumber, jump, route, start } from '@gora/shared/ascent.mjs';
 import {
@@ -80,6 +80,13 @@ class MixDto {
 class HeroDto extends MixDto {
   @IsIn(Object.keys(heroes)) hero!: keyof typeof heroes;
 }
+function checkHero(dto: HeroDto) {
+  const { goal, original } = heroes[dto.hero];
+  const score = accuracy(goal, dto.mix);
+  const heroResult: HeroResult = { accuracy: score / 10, original };
+  return { score, heroResult };
+}
+
 class ColorDto extends MixDto {
   @IsArray()
   @ArrayMinSize(3)
@@ -139,8 +146,18 @@ export class ProgressController {
   @Post('hero')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 30 } })
-  hero(@Current() session: Session, @Body() dto: HeroDto) {
-    return this.save(session.user.id, 'hero', dto.hero, accuracy(heroes[dto.hero], dto.mix));
+  async hero(@Current() session: Session, @Body() dto: HeroDto) {
+    const { score, heroResult } = checkHero(dto);
+    const progress = await this.save(session.user.id, 'hero', dto.hero, score);
+    return { ...progress, heroResult };
+  }
+
+  @Post('hero/guest')
+  @AccessLevel('public')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 30 } })
+  guestHero(@Body() dto: HeroDto) {
+    return checkHero(dto).heroResult;
   }
 
   @Post('duel')

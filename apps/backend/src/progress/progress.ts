@@ -1,11 +1,11 @@
 export const heroes = {
-  mario: [27, 86, 214],
-  crash: [12, 107, 149],
-  scorpion: [125, 96, 35],
-  rayman: [69, 44, 73],
-  baron: [151, 3, 2],
-  jimmy: [34, 35, 59],
-  kratos: [121, 78, 75],
+  mario: { goal: [27, 86, 214], original: '0f98a2f8a2ee9ea51d52.webp' },
+  crash: { goal: [12, 107, 149], original: '0988e018cb171d49e59c.webp' },
+  scorpion: { goal: [125, 96, 35], original: '43aaa8796536eecce8cd.webp' },
+  rayman: { goal: [69, 44, 73], original: '0c8cc8d0f83f8e054a1b.webp' },
+  baron: { goal: [151, 3, 2], original: '011ab4904a0a843d188d.webp' },
+  jimmy: { goal: [34, 35, 59], original: '78f4d740208e76304910.webp' },
+  kratos: { goal: [121, 78, 75], original: '96e3aa1a2e8d6be85b27.webp' },
 };
 
 export function accuracy(goal: number[], mix: number[]) {

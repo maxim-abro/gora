@@ -30,6 +30,7 @@ const routes: Record<string, Feature> = {
   memory: 'memory',
   interface: 'interface',
   'progress/hero': 'hero-rgb',
+  'progress/hero/guest': 'hero-rgb',
   'progress/color': 'color',
   'progress/duel': 'duel',
   'progress/expedition': 'ascent',

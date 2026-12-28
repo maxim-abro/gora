@@ -86,6 +86,37 @@ test('navigation and scoped admin metrics', async () => {
     await p.goto(web + path, { waitUntil: 'domcontentloaded' })
     await p.waitForTimeout(600)
   }
+  async function checkPortrait(guest) {
+    await go('/games/hero-rgb')
+    const game = p.locator('dialog[open]')
+    await game.locator('.options button').first().click()
+    await game.getByRole('slider').first().fill('219')
+    const art = () =>
+      p.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map(entry => entry.name)
+          .filter(url => url.includes('/art/heroes/')),
+      )
+    const initial = await art()
+    assert.equal(initial.length, 1)
+    assert.match(initial[0], /-base\.webp$/)
+    const result = p.waitForResponse(
+      r => r.url() === base + '/progress/hero' + (guest ? '/guest' : '') && r.request().method() === 'POST',
+    )
+    await game.getByRole('button', { name: 'Проверить' }).click()
+    const response = await (await result).json()
+    const answer = guest ? response : response.heroResult
+    assert.deepEqual(Object.keys(answer).sort(), ['accuracy', 'original'])
+    await game.locator('canvas[aria-label$="оригинал"]').waitFor()
+    assert.ok((await art()).some(url => url.endsWith('/' + answer.original)))
+    assert.match(await game.locator('h3').innerText(), /%/)
+    assert.equal(await game.locator('input, output, .compare [style]').count(), 0)
+    assert.doesNotMatch(await game.locator('.compare').innerText(), /\d/)
+    await game.getByRole('button', { name: 'Твой цвет' }).click()
+    await game.locator('canvas[aria-label$="твой цвет"]').waitFor()
+    console.log('FLOW hero comparison OK', guest ? 'guest' : 'account')
+  }
   const submit = async () => p.locator('form.auth-form button[type=submit]').click()
   try {
     await go('/leaderboard?game=start')
@@ -99,6 +130,7 @@ test('navigation and scoped admin metrics', async () => {
     await go('/shop')
     await p.getByText('Посмотреть пак').click()
     await p.locator('dialog[open]').getByText('Войти', { exact: false }).first().waitFor()
+    await checkPortrait(true)
     await go('/register')
     await p.locator('#email').fill(email)
     await p.locator('#nickname').fill('GoraPilot')
@@ -166,13 +198,8 @@ test('navigation and scoped admin metrics', async () => {
     await p.keyboard.press('Space')
     await p.waitForTimeout(240)
     console.log('FLOW sky fallback OK', sky)
-    for (const path of [
-      '/games/start',
-      '/games/memory',
-      '/games/hero-rgb',
-      '/games/color',
-      '/tests/cinema',
-    ]) {
+    await checkPortrait(false)
+    for (const path of ['/games/start', '/games/memory', '/games/color', '/tests/cinema']) {
       await go(path)
       await p.locator('dialog[open]').first().waitFor()
       const content = await p.locator('dialog[open]').first().innerText()

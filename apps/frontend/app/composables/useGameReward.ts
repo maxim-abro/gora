@@ -1,8 +1,9 @@
+import type { HeroResult } from '@gora/shared'
 import { useSession } from '~/account'
 import type { Completion, Reward } from '~/progress'
 
 export function useGameReward() {
-  const { account, syncProgress } = useSession()
+  const { account, api, syncProgress } = useSession()
   const reward = shallowRef<Reward>()
   const total = shallowRef<Extract<Reward, { state: 'saved' }>>()
   let round = 0
@@ -20,6 +21,9 @@ export function useGameReward() {
   async function record(input?: Completion) {
     if (!account.value) {
       if (input) reward.value = { state: 'guest' }
+      if (input?.type === 'hero') {
+        return api<HeroResult>('/progress/hero/guest', { hero: input.hero, mix: input.mix })
+      }
       return
     }
     const session = game
@@ -38,8 +42,11 @@ export function useGameReward() {
     }
     if (current !== round) return
     reward.value = result ?? { state: 'failed', retry: () => void record(input) }
+    return result?.heroResult
   }
 
-  const summary = computed(() => reward.value?.state === 'saved' ? total.value ?? reward.value : reward.value)
+  const summary = computed(() =>
+    reward.value?.state === 'saved' ? (total.value ?? reward.value) : reward.value,
+  )
   return { reward, record, clearReward, summary }
 }

@@ -472,3 +472,9 @@ export type Economy = {
   drops: { source: string; rarity: string; amount: number }[]
   retention: { days: number; eligible: number; returned: number }[]
 }
+
+export interface HeroResult {
+  /** Match percentage for this attempt, independent of any previous best. */
+  accuracy: number
+  original: string
+}

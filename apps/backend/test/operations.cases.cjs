@@ -25,13 +25,22 @@ test('switches reject stale settings, guard games and keep administration open d
   await save({ ...original, flags: { start: 'invalid' } }, 400);
   const current = await save({
     ...original,
-    flags: { start: 'admin', duel: 'off', shop: 'admin', raid: 'off', craft: 'off' },
+    flags: {
+      start: 'admin',
+      duel: 'off',
+      'hero-rgb': 'off',
+      shop: 'admin',
+      raid: 'off',
+      craft: 'off',
+    },
   });
   await save(original, 409);
   await api('/reaction/leaderboard', null, 404);
   await api('/reaction/leaderboard', null, 404, member.accessToken);
   await api('/reaction/leaderboard', null, 200, admin);
   await api('/progress/duel', {}, 404, admin);
+  await api('/progress/hero/guest', {}, 404);
+  await member.request('/hero', {}, 404);
   await api('/progress/quiz', { mode: 'raid' }, 404, admin);
   await member.request('/shop/open', {}, 404);
   await member.request('/inventory/craft', {}, 404);

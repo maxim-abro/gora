@@ -90,10 +90,24 @@ test('XP combines across all games and quizzes and preserves a prior explorer aw
   assert.equal(history.xp, 20 + 5 + 25 + 30 + 15 + 40);
   assert.deepEqual(earned(history), ['first', 'reaction', 'memory', 'sharp']);
   const hero = { hero: 'mario', mix: [0, 0, 0] };
+  await api('/progress/hero', hero, 401);
+  await api('/progress/hero/guest', { ...hero, goal: [0, 0, 0] }, 400);
+  await api('/progress/hero/guest', { ...hero, mix: [0, -1, 0] }, 400);
+  await api('/progress/hero/guest', { ...hero, hero: 'unknown' }, 400);
+  const guest = await api('/progress/hero/guest', hero, 200);
+  assert.deepEqual(Object.keys(guest).sort(), ['accuracy', 'original']);
+  assert.equal(guest.accuracy, 57.3);
+  assert.match(guest.original, /^[a-f0-9]{20}\.webp$/);
+  assert.deepEqual(await request('/hero/guest', hero), guest);
+  assert.equal((await request()).xp, history.xp);
   const one = await request('/hero', hero);
+  assert.deepEqual(one.heroResult, guest);
   assert.equal(one.xp, history.xp + 10);
   assert.deepEqual(await request('/hero', hero), one);
-  assert.equal((await request('/hero', { ...hero, mix: [27, 86, 214] })).xp, one.xp + 25);
+  const perfect = await request('/hero', { ...hero, mix: [27, 86, 214] });
+  assert.equal(perfect.xp, one.xp + 25);
+  assert.equal(perfect.heroResult.accuracy, 100);
+  assert.deepEqual((await request('/hero', hero)).heroResult, guest);
   for (const key of ['crash', 'scorpion', 'rayman', 'baron', 'jimmy', 'kratos'])
     await request('/hero', { ...hero, hero: key });
   const full = await request();
