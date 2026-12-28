@@ -1670,7 +1670,7 @@ function createApi(base, onExpired) {
 	};
 }
 // ../../packages/web/notificationStream.ts
-function openNotificationStream(base, refresh, restore, dashboard) {
+function openNotificationStream(base, refresh, restore, dashboard, ai) {
 	const url = new URL("/progress/notifications/ws", base);
 	url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
 	let socket;
@@ -2376,7 +2376,7 @@ var ServerPlaceholder = defineComponent({
 	}
 });
 // \0/virtual:nuxt-component:lazy:StatusScene:3biPdz0pLA:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-ux8PmTNu.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-DRkS0Gqv.mjs').then((c) => c.default || c));
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
 	return unref(name) ?? route?.meta.layout ?? getRouteRules({ path: route?.path ?? "/" }).appLayout ?? "default";
@@ -2384,7 +2384,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BIdko66m.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-s4F5goJR.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2709,7 +2709,7 @@ app_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 };
 var app_default = app_vue_vue_type_script_setup_true_lang_default;
 // \0/virtual:nuxt-component:lazy:StatusScene:f8J1XtIsP5:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-ux8PmTNu.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-DRkS0Gqv.mjs').then((c) => c.default || c));
 // app/error.vue?vue&type=script&setup=true&lang.ts
 var error_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "error",
