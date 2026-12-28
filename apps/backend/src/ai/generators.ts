@@ -6,10 +6,14 @@ import { choiceTask, choiceTopics, parseChoice } from '../games/choices/choice-g
 import { hintTask, parseHints, type HintGame } from '../games/interface/interface-hints';
 import type { AiService } from './ai.service';
 
+export const maxActiveJobs = 5;
 type Reader = Pool | PoolClient;
 type Input<K extends GenerationKind> = GenerationMap[K]['input'];
 type Handler<K extends GenerationKind> = {
-  prepare(db: Reader, input: Record<string, unknown>): Promise<{ input: Input<K>; label: string }>;
+  prepare(
+    db: Reader,
+    input: Record<string, unknown>,
+  ): Promise<{ input: Input<K>; label: string }[]>;
   run(
     db: Reader,
     generate: (task: Parameters<AiService['generateJson']>[1]) => Promise<unknown>,
@@ -43,13 +47,20 @@ export async function hintGame(db: Reader, id: number) {
 
 const choice: Handler<'choice'> = {
   async prepare(_, raw) {
-    if (Object.keys(raw).some((k) => k !== 'topic')) invalid();
-    const topic =
-      raw.topic === undefined
-        ? choiceTopics[Math.floor(Math.random() * choiceTopics.length)]
-        : choiceTopics.find((t) => t.id === raw.topic);
-    if (!topic) throw new BadRequestException('INVALID_CHOICE_TOPIC');
-    return { input: { topic: topic.id }, label: topic.label };
+    if (Object.keys(raw).some((k) => k !== 'topic' && k !== 'count')) invalid();
+    const { count = 1 } = raw;
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > maxActiveJobs)
+      invalid();
+    const selected = choiceTopics.find((t) => t.id === raw.topic);
+    if (raw.topic !== undefined && !selected) throw new BadRequestException('INVALID_CHOICE_TOPIC');
+    const remaining = [...choiceTopics];
+    return Array.from({ length: count }, (_, index) => {
+      // Sample without replacement within a random batch. A retry uses only its resolved topic.
+      const topic =
+        selected ?? remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0];
+      const label = count === 1 ? topic.label : topic.label + ' · ' + (index + 1) + '/' + count;
+      return { input: { topic: topic.id }, label };
+    });
   },
   async run(db, generate, input) {
     const pair = parseChoice(await generate(choiceTask(input.topic)));
@@ -71,7 +82,7 @@ const interfaceHints: Handler<'interfaceHints'> = {
       invalid();
     const game = await hintGame(db, gameId);
     const label = [game.title, game.year].filter(Boolean).join(' · ');
-    if (roundId === undefined && revision === undefined) return { input: { gameId }, label };
+    if (roundId === undefined && revision === undefined) return [{ input: { gameId }, label }];
     if (
       typeof roundId !== 'string' ||
       !isUUID(roundId, '4') ||
@@ -86,7 +97,7 @@ const interfaceHints: Handler<'interfaceHints'> = {
       revision,
     ]);
     if (!current.rowCount) throw new ConflictException('STALE_ROUND');
-    return { input: { gameId, roundId, revision }, label };
+    return [{ input: { gameId, roundId, revision }, label }];
   },
   async run(db, generate, input) {
     const game = await hintGame(db, input.gameId);

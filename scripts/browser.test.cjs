@@ -404,6 +404,35 @@ test('admin AI queue keeps drafts across navigation and opens both editors witho
     await p.locator('.option').filter({ hasText: hint }).click()
     assert.equal(await p.locator('.hint-field textarea').inputValue(), hint)
     assert.equal(model.mock.callCount(), 2)
+
+    const batch = Promise.withResolvers()
+    let n = 0
+    model.mock.mockImplementation(async () => {
+      await batch.promise
+      return { ...pair, right: pair.right + ' ' + ++n }
+    })
+    await p.goto(admin + '/choices')
+    await p.locator('.generator .quantity .el-select__wrapper').click()
+    await p.getByRole('option', { name: '5 вопросов', exact: true }).click()
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    const enqueued = p.waitForResponse(
+      r => r.url() === base + '/admin/ai/jobs' && r.request().method() === 'POST',
+    )
+    try {
+      await p.locator('.question-actions .magic').click()
+      const response = await enqueued
+      assert.equal(response.status(), 202)
+      assert.equal(response.request().postDataJSON().input.count, 5)
+      await p.getByText('Очередь заполнена.', { exact: false }).waitFor()
+      assert.equal(await p.locator('.question-actions .magic').isDisabled(), true)
+      await p.goto(admin + '/ai')
+      await p.locator('tr .running').waitFor()
+      assert.equal(await p.locator('tr .queued').count(), 4)
+    } finally {
+      batch.resolve()
+    }
+    await p.waitForFunction(() => document.querySelectorAll('tr .succeeded').length === 6)
+    assert.equal(model.mock.callCount(), 7)
     assert.deepEqual(errors, [])
   } finally {
     task.resolve(pair)

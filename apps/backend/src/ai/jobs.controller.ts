@@ -24,7 +24,7 @@ import type {
 import { AccessLevel, Current } from '../auth/access';
 import type { Session } from '../auth/auth.service';
 import { Db } from '../database/db';
-import { generators } from './generators';
+import { generators, maxActiveJobs } from './generators';
 import { AiWorker } from './worker';
 
 const kinds = Object.keys(generators);
@@ -94,18 +94,25 @@ export class AiJobsController {
         command = { kind: prior.kind, input: prior.input, requestId };
       }
       const { kind, input } = command;
+      const jobs = await generators[kind].prepare(c, input);
       const active = await c.query(
-        "SELECT FROM ai_jobs WHERE owner_id=$1 AND status IN ('queued','running') LIMIT 5",
-        [owner],
+        "SELECT FROM ai_jobs WHERE owner_id=$1 AND status IN ('queued','running') LIMIT $2",
+        [owner, maxActiveJobs],
       );
-      if (active.rows.length >= 5) throw new HttpException('AI_QUEUE_FULL', 429);
-      const prepared = await generators[kind].prepare(c, input);
+      if (active.rows.length + jobs.length > maxActiveJobs)
+        throw new HttpException('AI_QUEUE_FULL', 429);
+      // The first row owns the client key for the whole transaction. Repeating the
+      // request returns its id above, even if some jobs already finished.
       const {
         rows: [created],
       } = await c.query<{ id: string }>(
-        `INSERT INTO ai_jobs(owner_id,request_id,kind,label,input,original_input,retry_of)
-         VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-        [owner, requestId, kind, prepared.label, prepared.input, input, retryOf],
+        `WITH added AS (INSERT INTO ai_jobs(owner_id,request_id,kind,label,input,original_input,retry_of,created_at)
+         SELECT $1,CASE WHEN n=1 THEN $2::uuid ELSE gen_random_uuid() END,$3,
+            job->>'label',job->'input',$4,$5,clock_timestamp()
+         FROM jsonb_array_elements($6::jsonb) WITH ORDINALITY AS batch(job,n)
+         ORDER BY n RETURNING id,request_id)
+         SELECT id FROM added WHERE request_id=$2::uuid`,
+        [owner, requestId, kind, input, retryOf, JSON.stringify(jobs)],
       );
       return created;
     });

@@ -65,9 +65,12 @@ export function useEnqueue() {
       pending = undefined
       if (owner !== user.value?.id) return
       aiRevision.value++
+      const count = 'kind' in command && command.kind === 'choice' ? (command.input.count ?? 1) : 1
       ElMessage.success({
         message: h('span', [
-          'Запрос в очереди · ',
+          count === 1
+            ? 'Запрос в очереди · '
+            : `В очереди ${count} ${count === 5 ? 'вопросов' : 'вопроса'} · `,
           h(
             'a',
             {
@@ -82,6 +85,7 @@ export function useEnqueue() {
       })
       return data.id
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'AI_QUEUE_FULL') aiRevision.value++
       if (e instanceof ApiError && e.status < 500) pending = undefined
       throw e
     } finally {

@@ -146,10 +146,11 @@ function close() {
   if (!busy.value) action.value = undefined
 }
 
-async function generate() {
+async function generate(count: number) {
   if (review.value || busy.value || generating.value || (action.value && !aiDraft.value)) return
   try {
-    await enqueue({ kind: 'choice', input: topic.value === 'random' ? {} : { topic: topic.value } })
+    const input = topic.value === 'random' ? {} : { topic: topic.value }
+    await enqueue({ kind: 'choice', input: count === 1 ? input : { ...input, count } })
   } catch (e) {
     ElMessage.error(generationError(e))
   }
@@ -301,7 +302,7 @@ async function submit() {
           @generate="generate"
         />
         <span class="muted" role="status"
-          >Новая пара появится в ИИ-запросах. Этот текст сохранится в форме.</span
+          >Новые вопросы появятся в ИИ-запросах. Текущий текст останется в форме.</span
         >
       </div>
       <p v-else class="muted">{{ labels[1] }}</p>
@@ -354,6 +355,7 @@ async function submit() {
   padding: 21px 0 0;
 }
 .ai-tools {
+  container-type: inline-size;
   display: grid;
   gap: 8px;
 }
@@ -372,7 +374,7 @@ async function submit() {
     display: none;
   }
 }
-@media (max-width: 880px) {
+@media (max-width: 1090px) {
   .question-actions {
     grid-template-columns: 1fr auto auto;
     row-gap: 14px;

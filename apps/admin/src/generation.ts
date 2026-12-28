@@ -6,7 +6,7 @@ export function generationError(e: unknown) {
       case 'UNKNOWN_GAME':
         return 'Игра скрыта из поиска. Выбери другую или верни её в каталог.'
       case 'AI_QUEUE_FULL':
-        return 'У тебя уже пять активных запросов. Дождись результата или отмени один из них.'
+        return 'В очереди не хватает места. Выбери меньше вопросов или дождись завершения текущих запросов.'
       case 'AI_INTERRUPTED':
         return 'Сервис перезапустился во время генерации. Результат не получен.'
       case 'AI_STATUS_CHANGED':

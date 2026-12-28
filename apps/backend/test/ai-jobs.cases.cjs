@@ -190,3 +190,84 @@ test('AI jobs offer only valid hints, respect round revision and keep manual edi
     round.hint,
   ]);
 });
+
+test('AI jobs enqueue five distinct random topics atomically, reuse the request key and retry one failure', async (t) => {
+  const { app } = active();
+  const ip = '192.0.2.208';
+  const admin = await hudAdmin('batch-random', ip);
+  const gate = Promise.withResolvers();
+  t.after(() => gate.resolve(pair));
+  let calls = 0;
+  const topics = new Set();
+  t.mock.method(app.get(AiService), 'generateJson', async (_, task) => {
+    topics.add(task.input.topic);
+    calls++;
+    if (calls === 1) return gate.promise;
+    if (calls === 2) throw new GatewayTimeoutException('AI_TIMEOUT');
+    return { ...pair, right: pair.right + ' ' + calls };
+  });
+  const batch = { ...choice(), input: { count: 5 } };
+  const add = () => api(path, batch, 202, admin, ip);
+  const [first, duplicate] = await Promise.all([add(), add()]);
+  assert.equal(first.id, duplicate.id);
+  await waitFor(admin, first.id, 'running');
+  const history = () => api(path + '?kind=choice', null, 200, admin, ip);
+  const list = await history();
+  assert.equal(list.total, 5);
+  assert.equal(list.items.at(-1).id, first.id);
+  assert.equal(list.items.filter((item) => item.status === 'queued').length, 4);
+  assert.equal(calls, 1);
+  await api(path, { ...batch, input: { count: 2 } }, 409, admin, ip);
+  gate.resolve(pair);
+  await waitFor(admin, list.items[0].id, 'succeeded');
+  const done = await history();
+  assert.equal(done.items.filter((item) => item.status === 'succeeded').length, 4);
+  assert.equal(topics.size, 5);
+  assert.equal(calls, 5);
+  const failed = done.items.find((item) => item.status === 'failed');
+  const retry = await api(
+    path + '/' + failed.id + '/retry',
+    { requestId: randomUUID() },
+    202,
+    admin,
+    ip,
+  );
+  await waitFor(admin, retry.id, 'succeeded');
+  assert.equal((await add()).id, first.id);
+  assert.equal((await history()).total, 6);
+  assert.equal(topics.size, 5);
+  assert.equal(calls, 6);
+});
+
+test('AI jobs reject invalid counts and never enqueue a partial batch when slots are taken', async (t) => {
+  const { app } = active();
+  const ip = '192.0.2.209';
+  const admin = await hudAdmin('batch-topic', ip);
+  const gate = Promise.withResolvers();
+  t.after(() => gate.resolve(pair));
+  const ai = t.mock.method(app.get(AiService), 'generateJson', async () => gate.promise);
+  const request = (count, expected = 202, addr = ip) =>
+    api(path, { ...choice(), input: { topic: 'games', count } }, expected, admin, addr);
+  for (const count of [0, 6, null, 1.5, '5', true]) await request(count, 400, '192.0.2.210');
+  await api(
+    path,
+    { ...choice(), kind: 'interfaceHints', input: { gameId: 1, count: 2 } },
+    400,
+    admin,
+    ip,
+  );
+  assert.equal(ai.mock.callCount(), 0);
+  const { id } = await request(3);
+  await waitFor(admin, id, 'running');
+  assert.equal((await request(3, 429)).message, 'AI_QUEUE_FULL');
+  assert.equal((await api(path, null, 200, admin, ip)).total, 3);
+  await request(2);
+  const { items } = await api(path, null, 200, admin, ip);
+  assert.equal(items.length, 5);
+  assert.ok(items.every((job) => job.label.startsWith('Видеоигры · ')));
+  gate.resolve(pair);
+  await waitFor(admin, items[0].id, 'succeeded');
+  assert.equal(ai.mock.callCount(), 5);
+  for (const call of ai.mock.calls)
+    assert.deepEqual(call.arguments[1].input, ai.mock.calls[0].arguments[1].input);
+});

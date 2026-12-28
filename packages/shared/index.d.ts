@@ -44,7 +44,7 @@ export type ChoiceTopic = { id: string; label: string }
 export type GenerateChoice = { topic?: string }
 
 export type GenerationMap = {
-  choice: { input: GenerateChoice; result: ChoicePair }
+  choice: { input: GenerateChoice & { count?: number }; result: ChoicePair }
   interfaceHints: {
     input: { gameId: number } & (
       { roundId: string; revision: number } | { roundId?: never; revision?: never }
