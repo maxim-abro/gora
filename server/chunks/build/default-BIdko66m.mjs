@@ -6,7 +6,7 @@ import { Heart, UserRound, X, Menu, SquareTerminal, BellRing, Bell, ChevronRight
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { S as StyledAvatar_default } from './StyledAvatar-CwQxEu-2.mjs';
 import { C as CrystalIcon_default } from './CrystalIcon-o8cW9N1o.mjs';
-import { S as SiteVersion_default } from './SiteVersion-CyGRBWJq.mjs';
+import { S as SiteVersion_default } from './SiteVersion-DC59tTxV.mjs';
 import { q as defineComponent, W as watch, w as ssrRenderAttrs, v as mergeProps, z as withCtx, Y as ssrRenderAttr, j as createVNode, Z as ssrRenderClass, u as unref, g as ssrRenderComponent, O as isRef, x as ssrInterpolate, A as openBlock, B as createBlock, a0 as toDisplayString, C as createCommentVNode, X as createTextVNode, ag as ssrRenderSlot, D as computed, K as ref, ae as useModel, h as renderVNode, k as resolveDynamicComponent, $ as includeBooleanAttr, af as mergeModels, V as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
@@ -394,4 +394,4 @@ default_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 var default_default = /*#__PURE__*/ _plugin_vue_export_helper_default(default_vue_vue_type_script_setup_true_lang_default, [["__scopeId", "data-v-c85c0ee1"]]);
 
 export { default_default as default };
-//# sourceMappingURL=default-DjlOQi3g.mjs.map
+//# sourceMappingURL=default-BIdko66m.mjs.map
