@@ -1904,7 +1904,7 @@ function createProgress(account, api) {
 			let before = progress.value;
 			const { type, ...data } = input ?? { type: "" };
 			try {
-				const after = await api(type ? "/progress/" + type : "/progress", type ? data : void 0);
+				const { heroResult, ...after } = await api(type ? "/progress/" + type : "/progress", type ? data : void 0);
 				if (current !== generation) return;
 				if (after.wallet?.resetVersion && after.wallet.resetVersion !== before?.wallet?.resetVersion) before = void 0;
 				const read = new Set(before && progress.value?.notifications.filter((n) => n.read).map((n) => n.id));
@@ -1917,6 +1917,7 @@ function createProgress(account, api) {
 				const collected = new Set(before?.achievements.filter((a) => a.unlocked).map((a) => a.id));
 				return {
 					state: "saved",
+					heroResult,
 					trail: after.trail,
 					crystals: before?.wallet && after.wallet ? after.wallet.earned - before.wallet.earned : void 0,
 					xp: before ? after.xp - before.xp : void 0,
@@ -2375,7 +2376,7 @@ var ServerPlaceholder = defineComponent({
 	}
 });
 // \0/virtual:nuxt-component:lazy:StatusScene:3biPdz0pLA:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-BHS9VONg.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-BNOxkvrL.mjs').then((c) => c.default || c));
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
 	return unref(name) ?? route?.meta.layout ?? getRouteRules({ path: route?.path ?? "/" }).appLayout ?? "default";
@@ -2383,7 +2384,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-koK5o-zT.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-CrP0mkZn.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2708,7 +2709,7 @@ app_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 };
 var app_default = app_vue_vue_type_script_setup_true_lang_default;
 // \0/virtual:nuxt-component:lazy:StatusScene:f8J1XtIsP5:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-BHS9VONg.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-BNOxkvrL.mjs').then((c) => c.default || c));
 // app/error.vue?vue&type=script&setup=true&lang.ts
 var error_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "error",
