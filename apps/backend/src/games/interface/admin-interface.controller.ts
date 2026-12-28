@@ -33,7 +33,9 @@ import type { Session } from '../../auth/auth.service';
 import { Db } from '../../database/db';
 import { picture } from './interface.controller';
 import { AiService } from '../../ai/ai.service';
-import { type HintGame, hintTask, parseHints } from './interface-hints';
+import { lockGeneration } from '../../ai/apply';
+import { hintGame } from '../../ai/generators';
+import { hintTask, parseHints } from './interface-hints';
 
 class RoundQuery {
   @IsIn(['all', 'published', 'draft']) state: 'all' | 'published' | 'draft' = 'all';
@@ -48,6 +50,7 @@ class SelectedGame {
   @IsInt() @Min(1) @Max(2147483647) gameId!: number;
 }
 class Fields extends SelectedGame {
+  @ValidateIf((_, v) => v !== undefined) @IsUUID('4') generationId?: string;
   @IsBoolean() published!: boolean;
   @IsString() @MaxLength(320) note!: string;
   @ValidateIf((_, v) => v !== undefined) @IsString() @MaxLength(220) hint?: string;
@@ -107,6 +110,10 @@ async function imageFor(c: PoolClient, owner: string, d: Fields) {
   return b;
 }
 
+const roundFields = `r.id,r.note,r.hint,r.published,r.created_at AS "createdAt",r.revision,
+      r.vector AS "needsScreenshot",g.visible AS "gameVisible",json_build_object('id',g.id,'title',g.title,'titleRu',g.title_ru,'year',g.release_year) AS game
+      FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id`;
+
 @Controller('admin/interface')
 @AccessLevel('admin')
 export class AdminInterfaceController {
@@ -123,14 +130,7 @@ export class AdminInterfaceController {
     @Body() dto: SelectedGame,
     @Query('partial') partial?: string,
   ): Promise<Partial<InterfaceHints>> {
-    const {
-      rows: [game],
-    } = await this.db.pool.query<HintGame>(
-      `SELECT title, title_ru AS "titleRu", release_year AS year, aliases
-       FROM game_catalog WHERE id=$1 AND visible`,
-      [dto.gameId],
-    );
-    if (!game) throw new BadRequestException('UNKNOWN_GAME');
+    const game = await hintGame(this.db.pool, dto.gameId);
     const result = await this.ai.generateJson(s.user.id, hintTask(game));
     return parseHints(result, game, partial === '1');
   }
@@ -146,13 +146,20 @@ export class AdminInterfaceController {
       [state],
     );
     const { rows } = await this.db.pool.query<InterfaceRound>(
-      `SELECT r.id,r.note,r.hint,r.published,r.created_at AS "createdAt",r.revision,
-      r.vector AS "needsScreenshot",g.visible AS "gameVisible",json_build_object('id',g.id,'title',g.title,'titleRu',g.title_ru,'year',g.release_year) AS game
-      FROM interface_rounds r JOIN game_catalog g ON g.id=r.game_id WHERE ($1::boolean IS NULL OR r.published=$1)
+      `SELECT ${roundFields} WHERE ($1::boolean IS NULL OR r.published=$1)
       ORDER BY r.created_at DESC,r.id LIMIT $2 OFFSET $3`,
       [state, limit, (q.page - 1) * limit],
     );
     return { ...counts, items: rows, limit };
+  }
+
+  @Get(':id/details')
+  async details(@Param('id', ParseUUIDPipe) id: string) {
+    const {
+      rows: [row],
+    } = await this.db.pool.query<InterfaceRound>(`SELECT ${roundFields} WHERE r.id=$1`, [id]);
+    if (!row) throw new NotFoundException();
+    return row;
   }
 
   @Get(':id')
@@ -191,6 +198,13 @@ export class AdminInterfaceController {
     if (d.note.includes('\0') || d.hint?.includes('\0') || Boolean(d.uploadId) !== Boolean(d.parts))
       throw new BadRequestException();
     return this.db.tx(async (c) => {
+      const apply =
+        d.generationId &&
+        (await lockGeneration(c, owner, d.generationId, 'interfaceHints', {
+          gameId: d.gameId,
+          roundId: revision ? id : undefined,
+        }));
+      if (apply && !d.hint?.trim()) throw new BadRequestException('AI_WRONG_TARGET');
       const {
         rows: [game],
       } = await c.query('SELECT visible FROM game_catalog WHERE id=$1 FOR SHARE', [d.gameId]);
@@ -203,7 +217,7 @@ export class AdminInterfaceController {
           'SELECT id FROM interface_rounds WHERE id=$1 AND game_id=$2 AND note=$3 AND published=$4',
           fields,
         );
-        if (same) return same;
+        if (same && !apply) return same;
         const image = await imageFor(c, owner, d);
         const insert = await c.query(
           `INSERT INTO interface_rounds(id,game_id,note,published,image,hint) VALUES ($1,$2,$3,$4,$5,$6)
@@ -229,6 +243,7 @@ export class AdminInterfaceController {
         );
         if (!update.rowCount) throw new ConflictException('STALE_ROUND');
       }
+      if (apply) await apply(id);
       return { id };
     });
   }

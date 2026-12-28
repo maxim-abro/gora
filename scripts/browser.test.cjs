@@ -210,7 +210,10 @@ test('navigation and scoped admin metrics', async () => {
     await checkPortrait(false)
     for (const path of ['/games/start', '/games/memory', '/games/color', '/tests/cinema']) {
       await go(path)
-      await p.locator('dialog[open]').first().waitFor()
+      // The dialog shell can render before the lazy game component.
+      await p.waitForFunction(
+        () => (document.querySelector('dialog[open]')?.innerText.trim().length ?? 0) > 20,
+      )
       const content = await p.locator('dialog[open]').first().innerText()
       assert.ok(content.trim().length > 20, path + ':' + content)
       console.log('FLOW', path, content.length)
@@ -323,6 +326,87 @@ test('navigation and scoped admin metrics', async () => {
     console.error('Browser check failed', new URL(p.url()).pathname, errs)
     throw e
   } finally {
+    await b.close()
+  }
+})
+
+test('admin AI queue keeps drafts across navigation and opens both editors without publishing', async t => {
+  const { AiService } = require(process.cwd() + '/apps/backend/dist/ai/ai.service')
+  const { hashPassword } = require(process.cwd() + '/apps/backend/dist/auth/security')
+  const owner = 'ai-browser@example.org'
+  const admin = 'http://127.0.0.1:3001'
+  await db.pool.query("INSERT INTO users(email,password_hash,role,verified_at) VALUES($1,$2,'admin',now())", [
+    owner,
+    await hashPassword(password),
+  ])
+  const b = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ['--disable-webgl', '--disable-dev-shm-usage'],
+  })
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 840 }, reducedMotion: 'reduce' })
+  const p = await ctx.newPage()
+  const errors = []
+  p.on('pageerror', e => errors.push(e.message))
+  p.setDefaultTimeout(15000)
+  const task = Promise.withResolvers()
+  const pair = { left: 'Забыть все пароли', right: 'Помнить все чужие сны' }
+  const hint = 'Управляй конвейерами и строй фабрики.'
+  const model = t.mock.method(app.get(AiService), 'generateJson', async (_, job) =>
+    job.name === 'interface_hints' ? { easy: hint } : task.promise,
+  )
+  try {
+    const login = await ctx.request.post(base + '/auth/login', {
+      headers: { Origin: admin, 'X-Gora-Client': 'web' },
+      data: { email: owner, password },
+    })
+    assert.equal(login.status(), 200)
+    await p.goto(admin + '/choices')
+    await p.getByRole('button', { name: 'Сгенерировать' }).click()
+    await p.getByText('Запрос в очереди', { exact: false }).first().waitFor()
+    await p.locator('nav a[href="/ai"]').click()
+    await p.locator('tr .running').waitFor()
+    await p.reload()
+    await p.locator('tr .running').waitFor()
+    await p.waitForFunction(() => document.querySelector('.active-count')?.textContent.includes('1 из 5'))
+    task.resolve(pair)
+    await p.locator('tr .succeeded').waitFor()
+    await p.locator('.el-notification').filter({ hasText: 'готово' }).waitFor()
+    assert.equal(
+      (await db.pool.query('SELECT id FROM choice_questions WHERE left_text=$1', [pair.left])).rowCount,
+      0,
+    )
+    await p.locator('tbody tr').first().click()
+    const dialog = p.getByRole('dialog', { name: 'Новый вопрос' })
+    await dialog.waitFor()
+    assert.equal(await dialog.locator('textarea').first().inputValue(), pair.left)
+    await p.reload()
+    await dialog.waitFor()
+    assert.equal(await dialog.locator('textarea').last().inputValue(), pair.right)
+    const edited = 'Выучить все языки за ночь'
+    await dialog.locator('textarea').last().fill(edited)
+    await dialog.getByRole('button', { name: 'Опубликовать' }).click()
+    await p.getByText(edited, { exact: true }).first().waitFor()
+    await p.goto(admin + '/ai')
+    await p.locator('tr .applied').waitFor()
+    await p.getByText('К вопросу', { exact: true }).click()
+    await p.getByRole('dialog', { name: 'Изменить вопрос' }).waitFor()
+    await p.goto(admin + '/interface')
+    await p.locator('button.round').first().click()
+    await p.locator('.hint-field textarea').fill('Свой вариант')
+    await p.getByRole('button', { name: 'Сгенерировать' }).click()
+    await p.locator('.option').filter({ hasText: hint }).waitFor()
+    assert.equal(await p.locator('.hint-field textarea').inputValue(), 'Свой вариант')
+    await p.goto(admin + '/ai')
+    await p.setViewportSize({ width: 360, height: 800 })
+    await p.locator('tr .succeeded').waitFor()
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+    await p.getByText('Открыть форму', { exact: true }).click()
+    await p.locator('.option').filter({ hasText: hint }).click()
+    assert.equal(await p.locator('.hint-field textarea').inputValue(), hint)
+    assert.equal(model.mock.callCount(), 2)
+    assert.deepEqual(errors, [])
+  } finally {
+    task.resolve(pair)
     await b.close()
   }
 })

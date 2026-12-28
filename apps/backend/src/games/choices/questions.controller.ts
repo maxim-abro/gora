@@ -12,10 +12,12 @@ import {
   HttpCode,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { IsInt, IsString, Length, Min, Max, ValidateIf } from 'class-validator';
+import { IsInt, IsUUID, IsString, Length, Min, Max, ValidateIf } from 'class-validator';
 import { Transform } from 'class-transformer';
 import type { AdminQuestions, ChoicePair, GenerateChoice } from '@gora/shared';
 import { AccessLevel, Current } from '../../auth/access';
+import { lockGeneration } from '../../ai/apply';
+import { publishedPair } from '../../ai/generators';
 import { AiService } from '../../ai/ai.service';
 import { Session } from '../../auth/auth.service';
 import { choiceTask, choiceTopics, parseChoice } from './choice-generation';
@@ -33,6 +35,9 @@ class GenerateChoiceDto implements GenerateChoice {
 class PairDto implements ChoicePair {
   @Transform(clean) @IsString() @Length(1, 120) left!: string;
   @Transform(clean) @IsString() @Length(1, 120) right!: string;
+}
+class CreateDto extends PairDto {
+  @ValidateIf((_, v) => v !== undefined) @IsUUID('4') generationId?: string;
 }
 class VersionDto {
   @IsInt() @Min(1) @Max(2147483647) version!: number;
@@ -99,24 +104,23 @@ export class QuestionsService {
     return { items: rows, topics: choiceTopics };
   }
 
-  async isPublished({ left, right }: ChoicePair) {
-    // Same order-independent comparison as the unique index at publication.
-    const result = await this.db.pool.query(
-      `SELECT 1 FROM choice_questions WHERE status='published'
-         AND least(lower(left_text),lower(right_text)) = least(lower($1),lower($2))
-         AND greatest(lower(left_text),lower(right_text)) = greatest(lower($1),lower($2))`,
-      [left, right],
-    );
-    return !!result.rowCount;
+  isPublished(pair: ChoicePair) {
+    return publishedPair(this.db.pool, pair);
   }
 
-  async create(pair: PairDto, userId: string, status: 'pending' | 'published') {
+  async create(
+    pair: PairDto,
+    userId: string,
+    status: 'pending' | 'published',
+    generationId?: string,
+  ) {
     validatePair(pair);
     return this.write(
       `INSERT INTO choice_questions (left_text,right_text,author_id,status)
        VALUES ($1,$2,$3,$4) RETURNING id,version,status`,
       [pair.left, pair.right, userId, status],
       status === 'pending' ? 'suggested' : undefined,
+      generationId ? { owner: userId, id: generationId } : undefined,
     );
   }
 
@@ -156,12 +160,20 @@ export class QuestionsService {
     );
   }
 
-  private async write(sql: string, params: unknown[], event?: QuestionEvent) {
+  private async write(
+    sql: string,
+    params: unknown[],
+    event?: QuestionEvent,
+    generation?: { owner: string; id: string },
+  ) {
     try {
       return await this.db.tx(async (client) => {
+        const apply =
+          generation && (await lockGeneration(client, generation.owner, generation.id, 'choice'));
         const result = await client.query(sql, params);
         if (!result.rowCount) throw new ConflictException('QUESTION_CHANGED');
         const question = result.rows[0];
+        if (apply) await apply(question.id);
         if (event) await notifyQuestion(client, question.id, event);
         return question;
       });
@@ -206,7 +218,10 @@ export class AdminQuestionsController {
   @Post('generate')
   @HttpCode(200)
   @Throttle({ default: { ttl: 60000, limit: 6 } })
-  async generate(@Current() session: Session, @Body() body: GenerateChoiceDto): Promise<ChoicePair> {
+  async generate(
+    @Current() session: Session,
+    @Body() body: GenerateChoiceDto,
+  ): Promise<ChoicePair> {
     const pair = parseChoice(await this.ai.generateJson(session.user.id, choiceTask(body.topic)));
     if (await this.questions.isPublished(pair)) throw new ConflictException('AI_CHOICE_DUPLICATE');
     return pair;
@@ -215,8 +230,8 @@ export class AdminQuestionsController {
   @Get() list() {
     return this.questions.dashboard();
   }
-  @Post() create(@Body() pair: PairDto, @Current() session: Session) {
-    return this.questions.create(pair, session.user.id, 'published');
+  @Post() create(@Body() pair: CreateDto, @Current() session: Session) {
+    return this.questions.create(pair, session.user.id, 'published', pair.generationId);
   }
   @Patch(':id') edit(@Param('id') id: string, @Body() pair: EditDto) {
     return this.questions.update(id, pair);

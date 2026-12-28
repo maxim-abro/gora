@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 import { ElButton, ElConfigProvider, ElDrawer, ElMessage } from 'element-plus'
 import ru from 'element-plus/es/locale/lang/ru'
 import {
+  Sparkles,
   SlidersHorizontal,
   ArrowRight,
   ArrowUpRight,
@@ -25,6 +26,9 @@ import { errorText } from '@gora/web/client'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
 import { authorized, user, pending, ready, restore, signOut, site, unavailable } from './session'
 
+import { useAiFeed, unread } from './aiJobs'
+
+useAiFeed()
 const route = useRoute()
 const mobile = ref(false)
 const leaving = ref(false)
@@ -32,6 +36,7 @@ const version = import.meta.env.ADMIN_VERSION
 const links = [
   { path: '/', name: 'dashboard', label: 'Дашборд', icon: ChartNoAxesCombined },
   { path: '/operations', name: 'operations', label: 'Управление сайтом', icon: SlidersHorizontal },
+  { path: '/ai', name: 'ai', label: 'ИИ-запросы', icon: Sparkles },
   { path: '/tasks', name: 'tasks', label: 'Мои задачи', icon: ListChecks },
   { path: '/interface', name: 'interface', label: 'Угадай игру', icon: ScanEye },
   { path: '/games', name: 'games', label: 'База игр', icon: Gamepad2 },
@@ -44,28 +49,8 @@ const links = [
 ]
 const login = computed(() => {
   const url = new URL('/login', site)
-  const next =
-    route.name === 'operations'
-      ? 'admin-operations'
-      : route.name === 'review'
-        ? 'admin-review'
-        : route.name === 'choices'
-          ? 'admin-choices'
-          : route.name === 'tasks'
-            ? 'admin-tasks'
-            : route.name === 'interface'
-              ? 'admin-interface'
-              : route.name === 'editions'
-                ? 'admin-editions'
-                : route.name === 'legal'
-                  ? 'admin-legal'
-                  : route.name === 'history'
-                    ? 'admin-history'
-                    : route.name === 'users'
-                      ? 'admin-users'
-                      : route.name === 'games'
-                        ? 'admin-games'
-                        : 'admin'
+  const section = links.find(link => link.name === route.name)
+  const next = section && section.name !== 'dashboard' ? 'admin-' + section.name : 'admin'
   url.searchParams.set('next', next)
   if (
     route.name === 'history' &&
@@ -172,6 +157,7 @@ watch(
               @click="mobile = false"
             >
               <component :is="entry.icon" :size="18" />{{ entry.label }}
+              <b v-if="entry.name === 'ai' && unread" aria-label="Новые результаты">{{ unread }}</b>
               <b v-if="entry.name === 'review' && pending.length">{{ pending.length }}</b>
             </RouterLink>
           </template>

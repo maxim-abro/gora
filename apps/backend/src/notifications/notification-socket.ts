@@ -132,6 +132,9 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
       if (!peers) return;
       if (channel === 'gora_session_changed') {
         void this.checkSessions(payload, peers);
+      } else if (channel === 'gora_ai_changed') {
+        for (const ws of peers.keys())
+          if (this.dashboards.has(ws) && ws.readyState === WebSocket.OPEN) ws.send('ai');
       } else if (channel === 'gora_inbox_changed') {
         for (const ws of peers.keys()) {
           if (ws.readyState === WebSocket.OPEN) ws.send('changed');
@@ -141,7 +144,7 @@ export class NotificationSocket implements OnModuleInit, OnModuleDestroy {
     try {
       await client.connect();
       await client.query(
-        'LISTEN gora_inbox_changed; LISTEN gora_session_changed; LISTEN gora_dashboard',
+        'LISTEN gora_inbox_changed; LISTEN gora_session_changed; LISTEN gora_dashboard; LISTEN gora_ai_changed',
       );
       if (this.listener === client) this.online = true;
     } catch {

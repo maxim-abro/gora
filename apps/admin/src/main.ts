@@ -29,6 +29,7 @@ const router = createRouter({
       component: () => import('./Editions.vue'),
       meta: { title: 'Тиражи легендарок' },
     },
+    { path: '/ai', name: 'ai', component: () => import('./AiJobs.vue'), meta: { title: 'ИИ-запросы' } },
     { path: '/tasks', name: 'tasks', component: () => import('./Tasks.vue'), meta: { title: 'Мои задачи' } },
     {
       path: '/interface',

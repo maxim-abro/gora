@@ -24,3 +24,4 @@ require('./summary.cases.cjs');
 require('./compatibility.cases.cjs');
 require('./operations.cases.cjs');
 require('./level-rewards.cases.cjs');
+require('./ai-jobs.cases.cjs');

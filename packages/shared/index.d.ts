@@ -42,6 +42,48 @@ export type ChoicePair = {
 
 export type ChoiceTopic = { id: string; label: string }
 export type GenerateChoice = { topic?: string }
+
+export type GenerationMap = {
+  choice: { input: GenerateChoice; result: ChoicePair }
+  interfaceHints: {
+    input: { gameId: number } & (
+      { roundId: string; revision: number } | { roundId?: never; revision?: never }
+    )
+    result: { game: GameSuggestion; hints: Partial<InterfaceHints> }
+  }
+}
+export type GenerationKind = keyof GenerationMap
+export type GenerationRequest = {
+  [K in GenerationKind]: { kind: K; input: GenerationMap[K]['input'] }
+}[GenerationKind]
+export type GenerationState = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'applied'
+export type GenerationRow = {
+  id: string
+  kind: GenerationKind
+  label: string
+  status: GenerationState
+  errorCode: string | null
+  createdAt: string
+  startedAt: string | null
+  finishedAt: string | null
+  entityId: string | null
+  unread: boolean
+}
+export type GenerationDetail = GenerationRow &
+  {
+    [K in GenerationKind]: {
+      kind: K
+      input: GenerationMap[K]['input']
+      result: GenerationMap[K]['result'] | null
+    }
+  }[GenerationKind]
+export type GenerationList = { items: GenerationRow[]; total: number; limit: number }
+export type GenerationEvents = {
+  items: Pick<GenerationRow, 'id' | 'status' | 'kind' | 'label'>[]
+  unread: number
+  active: number
+}
+
 export type AdminQuestions = { items: AdminQuestion[]; topics?: ChoiceTopic[] }
 
 export type Suggestion = ChoicePair & {

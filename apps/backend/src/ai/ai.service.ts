@@ -43,7 +43,7 @@ function readModelJson(payload: ChatResponse): unknown {
 export class AiService {
   private readonly pending = new Set<string>();
 
-  async generateJson(owner: string, task: JsonTask): Promise<unknown> {
+  async generateJson(owner: string, task: JsonTask, timeoutMs = 24000): Promise<unknown> {
     if (this.pending.has(owner)) throw new HttpException('AI_BUSY', HttpStatus.TOO_MANY_REQUESTS);
     // Keep Cloud.ru optional. An absent key should never block startup or manual editing.
     const model = process.env.CLOUDRU_MODEL?.trim();
@@ -56,7 +56,7 @@ export class AiService {
     if (!key || !model) throw new ServiceUnavailableException('AI_NOT_CONFIGURED');
 
     this.pending.add(owner);
-    const signal = AbortSignal.timeout(24000);
+    const signal = AbortSignal.timeout(timeoutMs);
     try {
       const response = await fetch(url, {
         method: 'POST',
