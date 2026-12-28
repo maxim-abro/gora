@@ -1164,7 +1164,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-DoIAW9JE.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-B79bW3NA.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1185,7 +1185,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-ec_BJ7lK.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-DzqfVk7d.mjs'))
 	},
 	{
 		name: "admin",
@@ -1224,12 +1224,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-C91zTYt3.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-1HVqotKr.mjs'))
 	},
 	{
 		name: "leaderboard",
 		path: "/leaderboard",
-		component: memoizeRouteComponent(() => import('../build/leaderboard-DHspiAiV.mjs'))
+		component: memoizeRouteComponent(() => import('../build/leaderboard-DOV9mEn3.mjs'))
 	},
 	{
 		name: "login",
@@ -1266,7 +1266,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-CeEGuvcT.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-6Nq794hW.mjs'))
 	},
 	{
 		name: "tests",
@@ -1809,7 +1809,7 @@ function describeNotice(item, badges, admin) {
 			tone: "award",
 			icon: achievementIcon(id),
 			label: read ? "Достижение" : "Новое достижение",
-			title: badge.title,
+			title: badge.frameLevel ? "Рамка «" + badge.title + "» · уровень " + badge.frameLevel : badge.title,
 			bonus: badge.bonus,
 			target: {
 				path: "/account",
@@ -1822,7 +1822,7 @@ function describeNotice(item, badges, admin) {
 		tone: "level",
 		icon: ChevronsUp,
 		label: read ? "Повышение уровня" : "Новый уровень",
-		title: "Уровень " + item.level,
+		title: "Уровень " + item.level + (item.level % 5 === 0 ? " · 3 бесплатных пака" : " · бесплатный пак"),
 		target: {
 			path: "/account",
 			query: { level: String(item.level) }
@@ -2376,7 +2376,7 @@ var ServerPlaceholder = defineComponent({
 	}
 });
 // \0/virtual:nuxt-component:lazy:StatusScene:3biPdz0pLA:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-DuYulocn.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-6qDh6Z_x.mjs').then((c) => c.default || c));
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
 	return unref(name) ?? route?.meta.layout ?? getRouteRules({ path: route?.path ?? "/" }).appLayout ?? "default";
@@ -2384,7 +2384,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BVUq6tOB.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-DjlOQi3g.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2709,7 +2709,7 @@ app_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 };
 var app_default = app_vue_vue_type_script_setup_true_lang_default;
 // \0/virtual:nuxt-component:lazy:StatusScene:f8J1XtIsP5:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-DuYulocn.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-6qDh6Z_x.mjs').then((c) => c.default || c));
 // app/error.vue?vue&type=script&setup=true&lang.ts
 var error_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "error",

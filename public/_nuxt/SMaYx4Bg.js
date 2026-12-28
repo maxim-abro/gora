@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{$t as e,Bt as t,F as n,Ht as r,Lt as i,Pt as a,et as o,tt as s,wn as c,yn as l,zt as u}from"#entry";import{t as d}from"./kXc_JLMA.js";var f={class:`shell catalog`,"aria-labelledby":`catalog-title`},p={class:`catalog-header`},m={class:`page-title`,id:`catalog-title`},h=r({__name:`index`,setup(r){let h=s(`games`);return(r,s)=>(e(),i(`section`,f,[a(`div`,p,[a(`h1`,m,[t(l(n)),u(c(l(o).games),1)])]),t(d,{projects:l(h),class:`lg:grid-cols-4`},null,8,[`projects`])]))}});export{h as default};

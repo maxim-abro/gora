@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{$t as e,Ft as t,gt as n,n as r}from"#entry";import{t as i}from"./DvxFd3dS.js";var a=r({},[[`render`,function(r,a){return e(),t(i,{key:(r._.provides[n]||r.$route).query.tab===`craft`?`craft`:`wardrobe`,wardrobe:``})}]]);export{a as default};

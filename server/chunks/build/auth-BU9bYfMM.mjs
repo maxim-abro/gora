@@ -1,6 +1,6 @@
 import { H as nuxt_layout_default } from '../virtual/entry.mjs';
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
-import { g as ssrRenderComponent, z as withCtx, Z as ssrRenderClass, af as ssrRenderSlot, j as createVNode, ag as renderSlot, v as mergeProps, V as useSSRContext } from '../_/vue.mjs';
+import { g as ssrRenderComponent, z as withCtx, Z as ssrRenderClass, ag as ssrRenderSlot, j as createVNode, ah as renderSlot, v as mergeProps, V as useSSRContext } from '../_/vue.mjs';
 import '../nitro/nitro.mjs';
 import 'unhead/server';
 import 'unhead/legacy';

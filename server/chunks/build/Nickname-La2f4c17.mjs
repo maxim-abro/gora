@@ -2,7 +2,7 @@ import { A as ApiError, i as errorText, a as useSession } from '../virtual/entry
 import { _ as _plugin_vue_export_helper_default } from './_plugin-vue_export-helper-DjkACiAr.mjs';
 import { s as ssrRenderNuxtLink, N as NuxtLink } from './nuxt-link-CvAhJYSe.mjs';
 import { UserRound, ArrowLeft, MailCheck, LogOut } from '@lucide/vue';
-import { q as defineComponent, ad as useModel, W as watch, w as ssrRenderAttrs, v as mergeProps, Z as ssrRenderClass, u as unref, g as ssrRenderComponent, Y as ssrRenderAttr, x as ssrInterpolate, ae as mergeModels, K as ref, D as computed, z as withCtx, j as createVNode, X as createTextVNode, a0 as toDisplayString, af as ssrRenderSlot, $ as includeBooleanAttr, V as useSSRContext } from '../_/vue.mjs';
+import { q as defineComponent, ae as useModel, W as watch, w as ssrRenderAttrs, v as mergeProps, Z as ssrRenderClass, u as unref, g as ssrRenderComponent, Y as ssrRenderAttr, x as ssrInterpolate, af as mergeModels, K as ref, D as computed, z as withCtx, j as createVNode, X as createTextVNode, a0 as toDisplayString, ag as ssrRenderSlot, $ as includeBooleanAttr, V as useSSRContext } from '../_/vue.mjs';
 
 // app/components/auth/Panel.vue?vue&type=script&setup=true&lang.ts
 var Panel_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
