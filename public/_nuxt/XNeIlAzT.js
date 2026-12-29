@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{It as e,_t as t,en as n,n as r}from"#entry";import{t as i}from"./D0gZl9bV.js";var a=r({},[[`render`,function(r,a){return n(),e(i,{key:(r._.provides[t]||r.$route).query.tab===`craft`?`craft`:`wardrobe`,wardrobe:``})}]]);export{a as default};

@@ -1,0 +1,12 @@
+import { N as NotificationCenter_vue_vue_type_style_index_0_scoped_79739cb1_inline_used_lang_default } from './default-styles-1.mjs-BPUgg3Xs.mjs';
+
+// app/layouts/default.vue?vue&type=style&index=0&scoped=eef0848e&inline&used&lang.css
+var default_vue_vue_type_style_index_0_scoped_eef0848e_inline_used_lang_default = "@media (width>=901px){.site-header .main-nav[data-v-eef0848e]{white-space:nowrap;gap:clamp(.65rem,1.9vw,1.85rem)}}@media (width>=901px) and (width<=1120px){.site-header .main-nav[data-v-eef0848e]{gap:.8rem;font-size:.8rem}.site-header .brand[data-v-eef0848e]{width:8rem}.site-header .shell[data-v-eef0848e]{width:96%}}.header-crystals[data-v-eef0848e]{color:#97ecff;font-variant-numeric:tabular-nums;align-items:center;gap:.28rem;margin-left:.35rem;display:flex}.account-portrait[data-v-eef0848e]{flex:none;width:2rem;height:2rem;position:relative}.level[data-v-eef0848e]{background:var(--color-accent);color:#102107;font-variant-numeric:tabular-nums;border:2px solid #101319;border-radius:.43rem;place-items:center;min-width:1.12rem;height:1.12rem;padding-inline:.2rem;font-size:.66rem;font-weight:820;line-height:1;display:grid;position:absolute;bottom:-.24rem;right:-.32rem}@media (width>=1241px) and (width<=1350px){.main-nav[data-v-eef0848e]{gap:1.55rem}.tools[data-v-eef0848e]{gap:.6rem}}@media (width>=901px) and (width<=1240px){.main-nav[data-v-eef0848e]{gap:clamp(.75rem,1.6vw,1.25rem)}.tools[data-v-eef0848e]{gap:.38rem}.tools .account-link[data-v-eef0848e]{width:2.5rem;padding:0}.tools .account-link .account-label[data-v-eef0848e]{display:none}}@media (width<=530px){.tools[data-v-eef0848e]{gap:.25rem}}@media (width<=380px){.tools[data-v-eef0848e]{gap:0}.tools .account-link[data-v-eef0848e],.tools .icon-btn[data-v-eef0848e]{width:2.2rem}.brand[data-v-eef0848e]{width:6.6rem}}@media (width>=360px) and (width<=474px){.site-header .brand[data-v-eef0848e]{width:clamp(6.6rem,29vw,8.5rem)}.tools[data-v-eef0848e]{gap:.1rem}.tools .account-link[data-v-eef0848e]:has(.balance-label){gap:.35rem;width:auto;padding:0 .1rem}.tools .balance-label[data-v-eef0848e]{display:inline-flex}.header-crystals[data-v-eef0848e]{gap:.15rem;margin-left:.2rem;font-size:.79rem}.header-crystals svg[data-v-eef0848e]{width:1rem}}";
+
+const defaultStyles_ZrZm_7qs = [
+  NotificationCenter_vue_vue_type_style_index_0_scoped_79739cb1_inline_used_lang_default,
+  default_vue_vue_type_style_index_0_scoped_eef0848e_inline_used_lang_default
+];
+
+export { defaultStyles_ZrZm_7qs as default };
+//# sourceMappingURL=default-styles.ZrZm_7qs.mjs.map

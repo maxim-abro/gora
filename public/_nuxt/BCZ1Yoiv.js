@@ -1,0 +1,1 @@
+import{_ as e,dt as t,ht as n,ut as r,y as i}from"#entry";var a=r(r=>{let a=i.find(e=>e.id===r.params.project);if(!a)throw n({statusCode:404});let o=e(a);if(r.name!==`favorites-project`&&r.path!==o)return t(o,{redirectCode:301,replace:!0})});export{a as default};
