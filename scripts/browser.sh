@@ -3,6 +3,7 @@ set -euo pipefail
 [[ "${TEST_PGDATABASE:-}" == *_test ]] || exit 1
 export NUXT_PUBLIC_API_ORIGIN=http://127.0.0.1:3100
 export VITE_API_ORIGIN=$NUXT_PUBLIC_API_ORIGIN
+export VITE_SITE_ORIGIN=http://127.0.0.1:3200
 export NUXT_PUBLIC_ADMIN_ORIGIN=http://127.0.0.1:3001
 PORT=3200 HOST=127.0.0.1 node apps/frontend/.output/server/index.mjs &
 web=$!

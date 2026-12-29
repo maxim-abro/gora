@@ -5,19 +5,14 @@ export const projects = [
     id: 'ascent',
     title: 'Восхождение',
     section: 'games',
-    description: 'Покори пять склонов за один поход. Пробивай броню стражей рывком и собирай золото для прокачки. После гибели маршрут меняется.',
+    description:
+      'Покори пять склонов за один поход. Пробивай броню стражей рывком и собирай золото для прокачки. После гибели маршрут меняется.',
   },
   {
     id: 'hero-rgb',
     title: 'Угадай цвет',
     section: 'games',
     description: 'Выбери категорию и вспомни цвет детали на персонаже. Одна попытка на каждый оттенок.',
-  },
-  {
-    id: 'museum',
-    title: 'Музей интернета',
-    section: 'museum',
-    description: 'Открой историю Рунета и вспомни, как мы выходили в сеть и писали в гостевых книгах.',
   },
   {
     id: 'cinema',
@@ -68,16 +63,19 @@ export const projects = [
     id: 'duel',
     title: 'Кинодуэль',
     section: 'games',
-    description: 'Фильмы и мультфильмы из топ-250 Кинопоиска. Выбирай по одному из пары, пока не останется победитель.',
+    description:
+      'Фильмы и мультфильмы из топ-250 Кинопоиска. Выбирай по одному из пары, пока не останется победитель.',
   },
 ] as const
 
-export type Project = typeof projects[number]
+export type Project = (typeof projects)[number]
 
 export function catalogProjects(section: 'games' | 'tests', topic?: unknown) {
   const filter = topic === 'games' || topic === 'cinema' ? topic : undefined
-  return projects.filter(project => project.section === section &&
-    (project.section !== 'tests' || !filter || project.topic === filter))
+  return projects.filter(
+    project =>
+      project.section === section && (project.section !== 'tests' || !filter || project.topic === filter),
+  )
 }
 
 export function isAdult(project: Project) {
@@ -85,11 +83,10 @@ export function isAdult(project: Project) {
 }
 
 export function projectPath(project: Project) {
-  return project.id === 'museum' ? '/museum' : '/' + project.section + '/' + project.id
+  return '/' + project.section + '/' + project.id
 }
 
 export function projectTarget(project: Project, from: RouteLocationNormalizedLoaded): RouteLocationRaw {
-  if (project.id === 'museum') return { path: '/museum' }
   return {
     path: from.name === 'favorites' ? '/favorites/' + project.id : projectPath(project),
     query: from.name === 'tests' ? from.query : {},

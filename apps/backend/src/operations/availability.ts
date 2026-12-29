@@ -22,9 +22,10 @@ const keys: Feature[] = [
   'raid',
   'shop',
   'craft',
-  'museum',
+  'franchises',
 ];
 const routes: Record<string, Feature> = {
+  franchises: 'franchises',
   choices: 'choices',
   reaction: 'start',
   memory: 'memory',

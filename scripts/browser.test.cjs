@@ -61,7 +61,17 @@ after(async () => {
 })
 const { chromium } = require('playwright')
 
-test('navigation and scoped admin metrics', async () => {
+test('navigation and scoped admin metrics', async t => {
+  const { Availability } = require(process.cwd() + '/apps/backend/dist/operations/availability')
+  const controls = app.get(Availability)
+  const initial = await controls.read(true)
+  t.after(async () => {
+    await db.pool.query('UPDATE site_controls SET maintenance=$1, flags=$2, revision=revision+1 WHERE id', [
+      initial.maintenance,
+      initial.flags,
+    ])
+    await controls.read(true)
+  })
   const b = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH,
     args: ['--disable-webgl', '--disable-dev-shm-usage'],
@@ -436,6 +446,126 @@ test('admin AI queue keeps drafts across navigation and opens both editors witho
     assert.deepEqual(errors, [])
   } finally {
     task.resolve(pair)
+    await b.close()
+  }
+})
+
+test('franchises render on direct visits, reopen rich drafts, publish inline images and hide articles', async () => {
+  const { hashPassword } = require(process.cwd() + '/apps/backend/dist/auth/security')
+  const web = 'http://127.0.0.1:3200',
+    admin = 'http://127.0.0.1:3001'
+  const owner = 'editor-browser@example.org'
+  await db.pool.query("INSERT INTO users(email,password_hash,role,verified_at) VALUES($1,$2,'admin',now())", [
+    owner,
+    await hashPassword(password),
+  ])
+  const b = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH,
+    args: ['--disable-webgl', '--disable-dev-shm-usage'],
+  })
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 840 }, reducedMotion: 'reduce' })
+  const p = await ctx.newPage(),
+    errors = []
+  p.setDefaultTimeout(18000)
+  p.on('pageerror', e => errors.push(e.message))
+  p.on('console', m => {
+    if (/hydration/i.test(m.text())) errors.push(m.text().slice(0, 160))
+  })
+  const button = (name, area = p) => area.getByRole('button', { name, exact: true })
+  const fit = async () =>
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  try {
+    const sitemap = await ctx.request.get(web + '/sitemap.xml')
+    assert.match(await sitemap.text(), /gora\.digital\/franchises\/gta</)
+    const response = await p.goto(web + '/franchises')
+    assert.match(await response.text(), /href="\/franchises\/gta"/)
+    await p.locator('.book img.p0').first().waitFor()
+    await fit()
+    await p.locator('a.book[href="/franchises/gta"]').click()
+    await p.locator('.chapter').first().waitFor()
+    const direct = await p.reload()
+    const html = await direct.text()
+    assert.match(html, /rel="canonical" href="https:\/\/gora.digital\/franchises\/gta"/)
+    assert.match(html, /Grand Theft Auto III/)
+    const third = p.locator('.chapter').filter({ hasText: 'Grand Theft Auto III' })
+    await third.click()
+    const reader = p.locator('dialog[open]')
+    await reader.locator('.prose').waitFor()
+    await p.reload()
+    await reader.locator('.prose').waitFor()
+    await button('Дальше', reader).click()
+    await reader.getByRole('heading', { name: 'Grand Theft Auto: Vice City' }).waitFor()
+    await p.keyboard.press('Escape')
+    await reader.waitFor({ state: 'hidden' })
+    await p.setViewportSize({ width: 360, height: 800 })
+    await fit()
+    await p.goto(web + '/franchises')
+    await p.locator('a.book').first().waitFor()
+    await fit()
+    const login = await ctx.request.post(base + '/auth/login', {
+      headers: { Origin: admin, 'X-Gora-Client': 'web' },
+      data: { email: owner, password },
+    })
+    assert.equal(login.status(), 200)
+    await p.goto(admin + '/franchises')
+    await p.locator('.identity').filter({ hasText: 'Grand Theft Auto' }).click()
+    await button('Новый этап').click()
+    const drawer = p.locator('.franchise-drawer')
+    const title = 'Тест публикации'
+    await drawer.getByLabel('Название', { exact: true }).fill(title)
+    await drawer.getByLabel('Год выхода').fill('1999')
+    const img = process.cwd() + '/apps/frontend/public/art/franchises/gta3.webp'
+    // The VPS can still use the old 16 KiB Nginx limit until its system config is reloaded.
+    const padded = Buffer.alloc(5 * 1024 * 1024)
+    const source = await require('sharp')(img).png().toBuffer()
+    source.copy(padded)
+    const chunkSizes = []
+    p.on('request', r => {
+      if (r.url().endsWith('/admin/franchises/chunks')) chunkSizes.push(r.postDataBuffer().length)
+    })
+    await drawer.locator('input[aria-label="Обложка"]').setInputFiles({
+      name: 'cover.png',
+      mimeType: 'image/png',
+      buffer: padded,
+    })
+    await drawer.locator('.pick img').waitFor()
+    assert.ok(chunkSizes.length && Math.max(...chunkSizes) <= 12 * 1024)
+    await fit()
+    await p.setViewportSize({ width: 1366, height: 840 })
+    await drawer.locator('.tiptap').click()
+    await button('Жирный', drawer).click()
+    await p.keyboard.insertText('В начале текста')
+    await p.keyboard.press('Enter')
+    await drawer.locator('input[aria-label="Картинка для статьи"]').setInputFiles(img)
+    await drawer.locator('.tiptap img').waitFor()
+    await p.keyboard.press('Control+End')
+    await p.keyboard.press('Enter')
+    await p.keyboard.insertText('После изображения')
+    await button('Сохранить черновик', drawer).click()
+    const row = p.locator('.record').filter({ hasText: title })
+    await row.getByText('Черновик', { exact: true }).waitFor()
+    const draft = await ctx.request.get(web + '/franchises/gta')
+    assert.ok(!(await draft.text()).includes(title))
+    await button('Редактировать', row).click()
+    await drawer.locator('.tiptap strong').first().waitFor()
+    await drawer.locator('.tiptap img').waitFor()
+    await button('Опубликовать', drawer).click()
+    await row.getByText('Опубликовано', { exact: true }).waitFor()
+    const timeline = await ctx.newPage()
+    await timeline.goto(web + '/franchises/gta')
+    await timeline.locator('.chapter').filter({ hasText: title }).click()
+    await timeline.locator('.prose img').waitFor()
+    await timeline.waitForFunction(() => document.querySelector('.prose img')?.naturalWidth > 0)
+    const body = await timeline.locator('.prose').innerHTML()
+    assert.match(body, /В начале текста.*<img.*После изображения/s)
+    await button('Скрыть', row).click()
+    await button('Скрыть', p.locator('.el-message-box')).click()
+    await row.getByText('Скрыто', { exact: true }).waitFor()
+    await timeline.reload()
+    await timeline.locator('.chapter').first().waitFor()
+    assert.equal(await timeline.locator('.chapter').filter({ hasText: title }).count(), 0)
+    assert.deepEqual(errors, [])
+  } finally {
     await b.close()
   }
 })

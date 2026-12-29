@@ -37,6 +37,12 @@ const router = createRouter({
       component: () => import('./InterfaceRounds.vue'),
       meta: { title: 'Угадай игру по интерфейсу' },
     },
+    {
+      path: '/franchises',
+      name: 'franchises',
+      component: () => import('./franchises/Franchises.vue'),
+      meta: { title: 'Истории франшиз' },
+    },
     { path: '/games', name: 'games', component: () => import('./Games.vue'), meta: { title: 'База игр' } },
     {
       path: '/legal',

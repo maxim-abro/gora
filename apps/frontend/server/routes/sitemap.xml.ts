@@ -5,7 +5,17 @@ export default defineEventHandler(async event => {
   setResponseHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
   setResponseHeader(event, 'Cache-Control', 'public, max-age=60')
   const { flags } = await publicControls(useRuntimeConfig(event).public.apiOrigin)
-  const urls = publicPaths
+  const paths = [...publicPaths]
+  if (!flags.franchises || flags.franchises === 'everyone') {
+    const catalog = await $fetch<{ slug: string }[]>(
+      useRuntimeConfig(event).public.apiOrigin + '/franchises',
+      { retry: 0, timeout: 2000 },
+    ).catch(() => [])
+    if (Array.isArray(catalog))
+      for (const item of catalog)
+        if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.slug)) paths.push('/franchises/' + item.slug)
+  }
+  const urls = paths
     .filter(path => {
       const f = featureFor(path)
       return !f || !flags[f] || flags[f] === 'everyone'

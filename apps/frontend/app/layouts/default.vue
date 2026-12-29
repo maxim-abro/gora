@@ -27,7 +27,7 @@ const navigation = [
   { path: '/games', title: 'Мини-игры' },
   { path: '/leaderboard', title: 'Рейтинг' },
   { path: '/shop', title: 'Магазин' },
-  { path: '/museum', title: 'Музей интернета' },
+  { path: '/franchises', title: 'Франшизы' },
 ]
 
 async function toggleMenu() {
@@ -84,11 +84,11 @@ watch(
         >
           <NuxtLink
             v-for="item in navigation.filter(item =>
-              item.path === '/museum' ? allowed('museum') : item.path !== '/shop' || allowed('shop'),
+              item.path === '/franchises' ? allowed('franchises') : item.path !== '/shop' || allowed('shop'),
             )"
             :key="item.path"
             :to="item.path"
-            :class="{ 'in-section': item.path === '/museum' && route.path.startsWith('/museum/') }"
+            :class="{ 'in-section': item.path === '/franchises' && route.path.startsWith('/franchises/') }"
             @click="menuOpen = false"
           >
             {{ item.title }}

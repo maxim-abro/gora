@@ -6,7 +6,9 @@ async function get(path, status = 200) {
   const url = new URL(path, base)
   assert.equal(url.origin, base.origin)
   const response = await fetch(url, {
-    redirect: 'manual', headers: { accept: 'text/html,*/*' }, signal: AbortSignal.timeout(12000),
+    redirect: 'manual',
+    headers: { accept: 'text/html,*/*' },
+    signal: AbortSignal.timeout(12000),
   })
   assert.equal(response.status, status, path + ' returned ' + response.status)
   return response
@@ -21,24 +23,50 @@ const xml = await sitemap.text()
 const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => {
   const { pathname } = new URL(url)
   assert.equal(url, origin + pathname)
-  assert.match(pathname, /^\/(?:(?:games|tests|museum|leaderboard|shop|legal)(?:\/[a-z0-9-]+)?)?$/)
+  assert.match(pathname, /^\/(?:(?:games|tests|franchises|leaderboard|shop|legal)(?:\/[a-z0-9-]+)?)?$/)
   return pathname
 })
 assert.equal(new Set(paths).size, paths.length)
-for (const path of ['/', '/games', '/tests', '/leaderboard', '/shop', '/legal/privacy','/legal/terms','/games/ascent', '/games/choices', '/games/duel', '/games/interface', '/tests/cinema', '/museum', '/museum/history', '/museum/1990', '/museum/2010']) {
+for (const path of [
+  '/',
+  '/games',
+  '/tests',
+  '/leaderboard',
+  '/shop',
+  '/legal/privacy',
+  '/legal/terms',
+  '/games/ascent',
+  '/games/choices',
+  '/games/duel',
+  '/games/interface',
+  '/tests/cinema',
+  '/franchises',
+]) {
   assert.ok(paths.includes(path), path + ' missing from sitemap')
 }
 
 const admin = process.env.NUXT_PUBLIC_ADMIN_ORIGIN || 'https://admin.gora.digital'
 for (const [from, to] of [
-  ['/admin', '/'], ['/admin/choices', '/choices'], ['/admin/choices?review=id-42', '/review?review=id-42'],
+  ['/admin', '/'],
+  ['/admin/choices', '/choices'],
+  ['/admin/choices?review=id-42', '/review?review=id-42'],
   ['/admin/choices?review=//example.org', '/choices'],
 ]) {
   const response = await get(from, 302)
   assert.equal(response.headers.get('location'), admin + to)
 }
-const privatePages = ['/login', '/register', '/forgot-password', '/reset-password',
-  '/verify-email', '/change-password', '/account', '/privacy-settings', '/inventory', '/favorites']
+const privatePages = [
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/change-password',
+  '/account',
+  '/privacy-settings',
+  '/inventory',
+  '/favorites',
+]
 const titles = new Set()
 const descriptions = new Set()
 const images = new Set()
@@ -59,8 +87,10 @@ function checkCatalog(html, path) {
   const cards = [...html.matchAll(/<a\b[^>]* href="([^"?]+)(?:\?[^"]*)?"[^>]* id="project-[^"]+"/g)]
   assert.ok(cards.length > 0, path + ' empty catalog')
   assert.equal(list.numberOfItems, cards.length)
-  assert.deepEqual(list.itemListElement.map(item => [item.position, item.url]),
-    cards.map(([, href], index) => [index + 1, origin + href]))
+  assert.deepEqual(
+    list.itemListElement.map(item => [item.position, item.url]),
+    cards.map(([, href], index) => [index + 1, origin + href]),
+  )
 }
 
 function checkOpenGraph(html, path) {
@@ -71,7 +101,11 @@ function checkOpenGraph(html, path) {
     return values[0][1]
   }
   assert.equal(content('title'), head.match(/<title>([^<]+)<\/title>/)?.[1], path + ' og:title')
-  assert.equal(content('description'), head.match(/<meta name="description" content="([^"]+)"/)?.[1], path + ' og:description')
+  assert.equal(
+    content('description'),
+    head.match(/<meta name="description" content="([^"]+)"/)?.[1],
+    path + ' og:description',
+  )
   assert.equal(content('url'), origin + path)
   assert.equal(content('type'), 'website')
   assert.equal(content('locale'), 'ru_RU')
@@ -112,30 +146,23 @@ for (const path of [...paths, ...privatePages]) {
   }
   assert.match(html, /<meta name="robots" content="index, follow/)
   assert.doesNotMatch(response.headers.get('x-robots-tag') || '', /noindex/)
-  if (path === '/museum/history') {
-    const years = [...html.matchAll(/<article id="year-(\d{4})"/g)].map(match => Number(match[1]))
-    for (let year = 1990; year <= 2000; year++) {
-      assert.equal(years[year - 1990], year, 'Missing chapter for ' + year)
-    }
-    for (const [, chapter] of html.matchAll(/<article id="year-\d{4}"(.*?)<\/article>/gs)) {
-      assert.ok((chapter.match(/href="https:\/\//g) || []).length >= 2, 'Chapter needs sources')
-      assert.match(chapter, /<figure[ >]/)
-      assert.match(chapter, /<button[ >]/)
-    }
-  }
-  if (['/museum', '/museum/1990', '/museum/2010'].includes(path)) {
-    assert.match(html, /href="\/museum\/history"/)
-  }
+  assert.doesNotMatch(html, /href="\/museum/)
   assert.ok(html.includes('<link rel="canonical" href="' + origin + path + '"'), path + ' canonical')
   // Check catalog covers, including multi-image artwork.
   for (const [, src] of html.matchAll(/<img\b[^>]* src="(\/art\/[^"]+)"/g)) images.add(src)
   const page = pageSchema(html, path)
   if (path === '/games' || path === '/tests') checkCatalog(html, path)
-  if (/^\/(games|tests|museum)\//.test(path)) {
+  if (/^\/(games|tests|franchises)\//.test(path)) {
     const parent = path.split('/')[1]
     assert.equal(page.breadcrumb['@type'], 'BreadcrumbList')
-    assert.deepEqual(page.breadcrumb.itemListElement.map(item => [item.position, item.item]),
-      [[1, origin + '/'], [2, origin + '/' + parent], [3, origin + path]])
+    assert.deepEqual(
+      page.breadcrumb.itemListElement.map(item => [item.position, item.item]),
+      [
+        [1, origin + '/'],
+        [2, origin + '/' + parent],
+        [3, origin + path],
+      ],
+    )
   }
   for (const [, href] of html.matchAll(/<a\b[^>]* href="(\/[^"?#]*)"/g)) links.add(href)
   for (const [, asset] of html.matchAll(/(?:src|href)="(\/_nuxt\/[^"]+\.(?:js|css))"/g)) assets.add(asset)
@@ -165,13 +192,29 @@ checkCatalog(filtered, '/tests')
 assert.match(filtered, /rel="canonical" href="https:\/\/gora\.digital\/tests"/)
 assert.match(filtered, /href="\/tests\/cinema\?topic=cinema"/)
 assert.doesNotMatch(filtered, /href="\/tests\/raid/)
-for (const path of ['/games/unknown-project', '/tests/unknown-project', '/museum/1900', '/players/invalid', '/missing-page']) {
+for (const path of [
+  '/games/unknown-project',
+  '/tests/unknown-project',
+  '/museum',
+  '/museum/1990',
+  '/museum/history',
+  '/games/museum',
+  '/players/invalid',
+  '/missing-page',
+]) {
   assert.match(await (await get(path, 404)).text(), /<meta name="robots" content="noindex/)
 }
 for (const [path, target] of [
-  ['/museum?era=1990', '/museum/1990'], ['/museum/2000', '/museum'], ['/games/museum', '/museum'],
-  ['/games/cinema', '/tests/cinema'], ['/tests/start', '/games/start'], ['/games/', '/games'], ['/index.html', '/'],
+  ['/games/cinema', '/tests/cinema'],
+  ['/tests/start', '/games/start'],
+  ['/games/', '/games'],
+  ['/index.html', '/'],
 ]) {
   assert.equal(new URL((await get(path, 301)).headers.get('location'), base).pathname, target)
 }
-console.log('SSR OK', { publicPages: paths.length, noindex: privatePages.length + projects.length, images: images.size, assets: assets.size })
+console.log('SSR OK', {
+  publicPages: paths.length,
+  noindex: privatePages.length + projects.length,
+  images: images.size,
+  assets: assets.size,
+})

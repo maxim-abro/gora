@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { seedFranchises } from './franchises/seed';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { seedEarnings } from './progress/earnings';
@@ -28,6 +29,7 @@ export async function migrate(db: Db) {
       if (file === '022_game_catalog.sql') await importGames(c);
       if (file === '023_tasks_and_interface.sql') await seedInterface(c);
       if (file === '024_interface_screenshots.sql') await seedScreenshots(c);
+      if (file === '041_franchises.sql') await seedFranchises(c);
       applied.add(file);
       await c.query('INSERT INTO schema_migrations(name) VALUES ($1)', [file]);
       console.log('Applied', file);

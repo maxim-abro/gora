@@ -15,6 +15,10 @@ export class Cleanup implements OnModuleInit, OnModuleDestroy {
     clearInterval(this.cleanup);
   }
   private async purge() {
+    await this.db.pool
+      .query(`DELETE FROM franchise_uploads WHERE created_at<now()-interval '2 hours';
+      DELETE FROM franchise_images i WHERE created_at<now()-interval '7 days'
+      AND NOT EXISTS (SELECT FROM franchise_media m WHERE m.image_id=i.id)`);
     await this.db.pool.query(`DELETE FROM health_samples WHERE sampled_at<now()-interval '31 days';
       DELETE FROM fault_counts WHERE hour<now()-interval '31 days'`);
     // Preserve anonymous cohort totals as the oldest day leaves the existing visit window.

@@ -28,7 +28,7 @@ const features: Record<Feature, string> = {
   duel: 'Дуэль',
   cinema: 'Тест по кино',
   raid: 'Тест по рейду',
-  museum: 'Музей интернета',
+  franchises: 'Истории франшиз',
   shop: 'Магазин и покупка паков',
   craft: 'Крафт',
 }

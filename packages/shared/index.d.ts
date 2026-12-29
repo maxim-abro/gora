@@ -494,7 +494,7 @@ export interface PlayerProfile extends PublicPlayer {
   }
 }
 
-export type Feature = AnalyticsProject | 'shop' | 'craft' | 'museum'
+export type Feature = AnalyticsProject | 'shop' | 'craft' | 'franchises'
 export type FeatureMode = 'everyone' | 'admin' | 'off'
 export type Controls = {
   revision: number
@@ -529,3 +529,48 @@ export interface HeroResult {
   accuracy: number
   original: string
 }
+
+export type ArticleNode = {
+  type:
+    | 'doc'
+    | 'paragraph'
+    | 'heading'
+    | 'blockquote'
+    | 'bulletList'
+    | 'orderedList'
+    | 'listItem'
+    | 'text'
+    | 'image'
+    | 'hardBreak'
+    | 'horizontalRule'
+  content?: ArticleNode[]
+  text?: string
+  attrs?: { src?: string; alt?: string; level?: number; start?: number }
+  marks?: { type: 'bold' | 'italic' | 'strike' | 'underline' | 'link'; attrs?: { href: string } }[]
+}
+export type Franchise = {
+  title: string
+  slug: string
+  category: 'games' | 'films' | 'mixed'
+  summary: string
+  cover: string
+}
+export type FranchiseCard = Franchise & {
+  total: number
+  first: number | null
+  last: number | null
+  posters: string[]
+}
+export type Chapter = { title: string; year: number; position: number; summary: string; cover: string }
+export type Timeline = Franchise & { items: (Chapter & { id: string })[] }
+export type Article = Chapter & { body: ArticleNode }
+export type FranchiseEntry = {
+  id: string
+  parentId: string | null
+  revision: number
+  visible: boolean
+  published: boolean
+  changed: boolean
+  draft: Franchise | Article
+}
+export type EditorialAction = 'draft' | 'publish' | 'hide' | 'show' | 'delete'

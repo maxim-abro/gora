@@ -19,6 +19,7 @@ export const colorLimit = 10;
 export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
+  articles?: number;
   highestLevel?: number | null;
   trained?: boolean;
   trailMaster?: boolean;
@@ -112,6 +113,7 @@ export const interfaceXp = { solo: 10, assisted: 5 } as const;
 export function progress(s: Stats) {
   const withHint = s.interfaceHintWins ?? 0;
   const sources = [
+    { label: 'Первая отметка «Прочитано» у статьи о франшизе', count: s.articles ?? 0, xp: 5 },
     { label: 'Ответ на новый вопрос в «Сложных выборах»', count: s.votes, xp: 5 },
     { label: 'Персонаж в игре «Угадай цвет»', count: s.portraits, xp: 10 },
     {
@@ -176,6 +178,15 @@ export function progress(s: Stats) {
   const collection = s.collection;
   const designs = collection?.designs ?? 0;
   const achievements: Achievement[] = [
+    badge(
+      'archivist',
+      'Летописец',
+      'Отметь три разные статьи о франшизах как прочитанные.',
+      'franchises',
+      s.articles ?? 0,
+      3,
+      15,
+    ),
     badge(
       'collector',
       'Коллекционер',

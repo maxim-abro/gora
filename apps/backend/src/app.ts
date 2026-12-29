@@ -1,3 +1,5 @@
+import { FranchiseController } from './franchises/public.controller';
+import { EditorialController } from './franchises/admin.controller';
 import { History, apiVersion } from './operations/history';
 import { Availability } from './operations/availability';
 import { Cleanup } from './operations/cleanup';
@@ -73,7 +75,13 @@ class HealthController {
     MemoryModule,
     InterfaceModule,
   ],
-  controllers: [HealthController, MonitoringController, OperationsController],
+  controllers: [
+    HealthController,
+    MonitoringController,
+    OperationsController,
+    FranchiseController,
+    EditorialController,
+  ],
   providers: [
     Metrics,
     History,
