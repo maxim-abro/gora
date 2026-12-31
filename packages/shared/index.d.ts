@@ -501,6 +501,14 @@ export type Controls = {
   maintenance: boolean
   flags: Partial<Record<Feature, FeatureMode>>
 }
+export type DatabaseTable = {
+  entity: string
+  name: string
+  purpose: string
+  bytes: number
+  estimatedRows: number | null
+}
+
 export type Operations = {
   samples: {
     time: string

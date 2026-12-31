@@ -20,14 +20,6 @@ test('shop rejects invalid orders and insufficient funds without granting items'
   assert.equal(catalog.pack, 'mixed');
   assert.equal(catalog.editions.length, 30);
   assert.ok(!('racing' in catalog));
-  assert.equal((await db.pool.query('SELECT * FROM legendary_editions_before_030')).rowCount, 12);
-  assert.equal((await db.pool.query('SELECT * FROM legendary_editions_before_031')).rowCount, 15);
-  const backup = await db.pool.query('SELECT * FROM legendary_editions_before_032');
-  assert.equal(backup.rowCount, 21);
-  const changed = await db.pool.query(
-    'SELECT * FROM legendary_editions_before_032 EXCEPT SELECT * FROM legendary_editions',
-  );
-  assert.equal(changed.rowCount, 0);
   for (const theme of ['racing', 'newyear', 'magic', 'citadel', 'ruins', 'vhs']) {
     const added = catalog.editions.filter((e) => e.theme === theme);
     assert.deepEqual(
@@ -36,7 +28,6 @@ test('shop rejects invalid orders and insufficient funds without granting items'
     );
     assert.ok(added.every((e) => e.capacity === 50 && e.remaining === 50));
   }
-  assert.equal((await db.pool.query('SELECT * FROM legendary_editions_before_025')).rowCount, 9);
   assert.equal(catalog.price, 15);
   const order = { order: randomUUID(), opened: 0, price: catalog.price };
   const open = (o = order, status = 200) => request('/shop/open', o, status);

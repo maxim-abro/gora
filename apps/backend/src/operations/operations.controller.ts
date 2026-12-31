@@ -1,6 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Post, Query, HttpCode } from '@nestjs/common';
 import { IsBoolean, IsInt, Min, IsObject } from 'class-validator';
-import type { Controls } from '@gora/shared';
+import type { Controls, DatabaseTable } from '@gora/shared';
 import { AccessLevel, Current } from '../auth/access';
 import type { Session } from '../auth/auth.service';
 import { Db } from '../database/db';
@@ -41,6 +41,15 @@ export class OperationsController {
   @Get('admin/operations')
   operations(@Query('days') days = '1') {
     return operations(this.db.pool, period(days));
+  }
+  @Get('admin/operations/tables')
+  async tables() {
+    const { rows } = await this.db.pool.query<DatabaseTable>(
+      `SELECT entity,table_name AS name,purpose,total_bytes::float8 AS bytes,
+              estimated_rows::float8 AS "estimatedRows"
+       FROM gora_table_catalog ORDER BY entity,table_name`,
+    );
+    return rows;
   }
   @Get('admin/economy')
   economy(@Query('days') days = '7') {

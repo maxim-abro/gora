@@ -26,3 +26,4 @@ require('./operations.cases.cjs');
 require('./level-rewards.cases.cjs');
 require('./ai-jobs.cases.cjs');
 require('./franchises.cases.cjs');
+require('./database.cases.cjs');

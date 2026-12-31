@@ -27,6 +27,10 @@ BEGIN
   IF NOT EXISTS (SELECT FROM schema_migrations WHERE name='035_ascent_camps.sql') THEN
     RAISE EXCEPTION 'Missing game migration';
   END IF;
+  IF EXISTS (SELECT FROM schema_migrations WHERE name='043_table_catalog.sql') THEN
+    IF NOT EXISTS (SELECT FROM gora_table_catalog WHERE table_name='users' AND total_bytes IS NOT NULL)
+    THEN RAISE EXCEPTION 'Restored table catalog cannot resolve users'; END IF;
+  END IF;
   IF to_regclass('reaction_summary') IS NOT NULL THEN
     IF EXISTS (SELECT * FROM reaction_history_summary EXCEPT SELECT * FROM reaction_summary)
     OR EXISTS (SELECT * FROM reaction_summary EXCEPT SELECT * FROM reaction_history_summary)
