@@ -290,6 +290,8 @@ test('navigation and scoped admin metrics', async t => {
     const filtered = await b.newPage()
     assert.equal((await filtered.goto(web + '/missing-page')).status(), 404)
     await filtered.getByRole('heading', { name: 'Страница не найдена' }).waitFor()
+    // The 404 markup is server-rendered, and the click handler loads in a separate chunk.
+    await filtered.waitForLoadState('networkidle')
     const goat = filtered.getByRole('button', { name: /Поговорить с козлом/ })
     const firstLine = await goat.innerText()
     await goat.press('Enter')
@@ -568,4 +570,61 @@ test('franchises render on direct visits, reopen rich drafts, publish inline ima
   } finally {
     await b.close()
   }
+})
+
+test('admin menu expands the active section and keeps shortcuts and pending counts reachable', async t => {
+  const { hashPassword } = require(process.cwd() + '/apps/backend/dist/auth/security')
+  const admin = 'http://127.0.0.1:3001'
+  const owner = 'menu@example.org'
+  await db.pool.query("INSERT INTO users(email,password_hash,role,verified_at) VALUES($1,$2,'admin',now())", [
+    owner,
+    await hashPassword(password),
+  ])
+  await db.pool.query(
+    "INSERT INTO choice_questions(left_text,right_text,status) VALUES('Пешком','На машине','pending')",
+  )
+  const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => b.close())
+  const p = await b.newPage({ viewport: { width: 1366, height: 840 }, reducedMotion: 'reduce' })
+  p.setDefaultTimeout(12000)
+  const nav = p.getByRole('navigation', { name: 'Разделы' })
+  const group = name => nav.getByRole('button', { name })
+  const link = path => nav.locator('a[href="' + path + '"]')
+  await p.goto(admin + '/review?review=queue-1')
+  const login = new URL(await p.locator('.sign-in').getAttribute('href'))
+  assert.equal(login.searchParams.get('next'), 'admin-review')
+  assert.equal(login.searchParams.get('review'), 'queue-1')
+  assert.equal(await nav.count(), 0)
+  const session = await p.request.post(base + '/auth/login', {
+    headers: { Origin: admin, 'X-Gora-Client': 'web' },
+    data: { email: owner, password },
+  })
+  assert.equal(session.status(), 200)
+  await p.goto(admin + '/games')
+  await link('/games').waitFor()
+  assert.equal(await link('/games').getAttribute('aria-current'), 'page')
+  assert.equal(await group('Игры и контент').getAttribute('aria-expanded'), 'true')
+  await group('Сложные выборы').locator('b').waitFor()
+  await group('Сложные выборы').press('Enter')
+  await link('/review').locator('b').waitFor()
+  await group('Игры и контент').click()
+  await link('/games').waitFor({ state: 'hidden' })
+  await link('/tasks').click()
+  await p.waitForURL(admin + '/tasks')
+  await p.reload()
+  await link('/review').waitFor()
+  assert.equal(await group('Игры и контент').getAttribute('aria-expanded'), 'false')
+  await p.setViewportSize({ width: 360, height: 800 })
+  await p.getByRole('button', { name: 'Открыть меню' }).click()
+  await group('Сообщество').click()
+  await link('/users').click()
+  await p.waitForURL(admin + '/users')
+  await nav.waitFor({ state: 'hidden' })
+  await p.getByRole('button', { name: 'Открыть меню' }).click()
+  await link('/users').waitFor()
+  assert.equal(await link('/users').getAttribute('aria-current'), 'page')
+  await group('Система').click()
+  await group('Игры и контент').click()
+  assert.equal(await nav.locator('a[href^="/"]').count(), 13)
+  assert.ok(await nav.evaluate(el => el.scrollWidth <= el.clientWidth))
 })

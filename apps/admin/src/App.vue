@@ -1,58 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElButton, ElConfigProvider, ElDrawer, ElMessage } from 'element-plus'
+import { ElButton, ElConfigProvider, ElMessage } from 'element-plus'
 import ru from 'element-plus/es/locale/lang/ru'
-import {
-  Sparkles,
-  SlidersHorizontal,
-  ArrowRight,
-  ArrowUpRight,
-  ChartNoAxesCombined,
-  Crown,
-  Gamepad2,
-  LibraryBig,
-  ListChecks,
-  ScanEye,
-  History,
-  Inbox,
-  LogOut,
-  Scale,
-  Menu,
-  ShieldCheck,
-  Split,
-  Users,
-} from '@lucide/vue'
+import { ArrowRight, ArrowUpRight, LogOut, Menu, ShieldCheck } from '@lucide/vue'
+import AdminNavigation from './AdminNavigation.vue'
 import { errorText } from '@gora/web/client'
 import PlayerAvatar from '@gora/web/PlayerAvatar.vue'
-import { authorized, user, pending, ready, restore, signOut, site, unavailable } from './session'
+import { authorized, user, ready, restore, signOut, site, unavailable } from './session'
 
-import { useAiFeed, unread } from './aiJobs'
+import { useAiFeed } from './aiJobs'
 
 useAiFeed()
 const route = useRoute()
 const mobile = ref(false)
 const leaving = ref(false)
-const version = import.meta.env.ADMIN_VERSION
-const links = [
-  { path: '/', name: 'dashboard', label: 'Дашборд', icon: ChartNoAxesCombined },
-  { path: '/operations', name: 'operations', label: 'Управление сайтом', icon: SlidersHorizontal },
-  { path: '/ai', name: 'ai', label: 'ИИ-запросы', icon: Sparkles },
-  { path: '/tasks', name: 'tasks', label: 'Мои задачи', icon: ListChecks },
-  { path: '/interface', name: 'interface', label: 'Угадай игру', icon: ScanEye },
-  { path: '/franchises', name: 'franchises', label: 'Франшизы', icon: LibraryBig },
-  { path: '/games', name: 'games', label: 'База игр', icon: Gamepad2 },
-  { path: '/users', name: 'users', label: 'Пользователи', icon: Users },
-  { path: '/editions', name: 'editions', label: 'Тиражи легендарок', icon: Crown },
-  { path: '/history', name: 'history', label: 'Журнал изменений', icon: History },
-  { path: '/legal', name: 'legal', label: 'Документы и обращения', icon: Scale },
-  { path: '/choices', name: 'choices', label: 'Вопросы', icon: Split },
-  { path: '/review', name: 'review', label: 'Модерация', icon: Inbox },
-]
 const login = computed(() => {
   const url = new URL('/login', site)
-  const section = links.find(link => link.name === route.name)
-  const next = section && section.name !== 'dashboard' ? 'admin-' + section.name : 'admin'
+  const next = typeof route.name === 'string' && route.name !== 'dashboard' ? 'admin-' + route.name : 'admin'
   url.searchParams.set('next', next)
   if (
     route.name === 'history' &&
@@ -79,12 +44,6 @@ async function logout() {
     leaving.value = false
   }
 }
-watch(
-  () => route.fullPath,
-  () => {
-    mobile.value = false
-  },
-)
 </script>
 
 <template>
@@ -139,33 +98,7 @@ watch(
           ><LogOut :size="18"
         /></ElButton>
       </header>
-      <component
-        :is="mobile ? ElDrawer : 'aside'"
-        :class="mobile ? 'mobile-nav' : 'rail'"
-        v-bind="
-          mobile ? { modelValue: true, direction: 'ltr', size: 'min(84vw, 280px)', title: 'Навигация' } : {}
-        "
-        @close="mobile = false"
-      >
-        <nav aria-label="Разделы">
-          <a :href="site" class="brand"><img class="logo" src="/gora.svg" alt="Gora digital" /></a>
-          <template v-for="entry in links" :key="entry.name">
-            <small v-if="entry.name === 'users' || entry.name === 'choices'">{{
-              entry.name === 'users' ? 'Сообщество' : 'Сложные выборы'
-            }}</small>
-            <RouterLink
-              :to="entry.path"
-              :class="{ active: route.name === entry.name }"
-              @click="mobile = false"
-            >
-              <component :is="entry.icon" :size="18" />{{ entry.label }}
-              <b v-if="entry.name === 'ai' && unread" aria-label="Новые результаты">{{ unread }}</b>
-              <b v-if="entry.name === 'review' && pending.length">{{ pending.length }}</b>
-            </RouterLink>
-          </template>
-          <span class="version">GORA Admin · v{{ version }}</span>
-        </nav>
-      </component>
+      <AdminNavigation v-model:mobile="mobile" :user-id="user.id" />
       <main class="content">
         <RouterView :key="String(route.name)" />
       </main>
