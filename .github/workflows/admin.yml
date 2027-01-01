@@ -14,7 +14,7 @@ on:
       - '.nvmrc'
       - '.github/workflows/admin.yml'
   pull_request:
-    branches: [master]
+    branches: [develop, master]
   workflow_dispatch:
 
 permissions:
