@@ -1,32 +1,42 @@
 # Таблицы GORA
 
-После миграции 043 в схеме приложения 65 таблиц в 15 группах. В [Управлении сайтом](https://admin.gora.digital/operations?tab=database) выбери «Таблицы БД». Поиск учитывает группу, имя и назначение. Размер включает данные, TOAST и индексы. Число строк берётся из статистики PostgreSQL и может отставать от фактического. Прочерк означает отсутствие оценки.
+Миграция 045 размещает 64 прикладные таблицы в 15 схемах PostgreSQL. В `public` остаются служебная таблица `schema_migrations` и представление `gora_table_catalog`. В SQL-клиенте обнови дерево схем и включи отображение нужных схем. Используй полные имена, например `accounts.users` и `inventory.cosmetic_items`.
 
-Каталог `gora_table_catalog` — обычное представление. Оно показывает только перечисленные в нём таблицы схемы приложения. Для SQL-клиентов группа и назначение записываются в комментарии к таблицам, если у них ещё нет комментария. Имена, схемы и `search_path` остались прежними, поэтому предыдущий выпуск API совместим с обновлением.
+| Схема | Содержимое | Таблиц | Таблицы |
+| --- | --- | ---: | --- |
+| `accounts` | Аккаунты и доступ | 3 | `users`, `sessions`, `email_tokens` |
+| `admin` | Администрирование | 5 | `admin_tasks`, `role_changes`, `access_changes`, `inventory_changes`, `progress_changes` |
+| `legal` | Документы и приватность | 7 | `legal_operator`, `legal_versions`, `legal_reviews`, `legal_drafts`, `legal_receipts`, `legal_tickets`, `privacy_checks` |
+| `progress` | Прогресс и рейтинги | 5 | `activity_results`, `account_events`, `achievement_notifications`, `player_summary`, `leaderboard_build` |
+| `inventory` | Магазин и инвентарь | 6 | `crystal_purchases`, `cosmetic_items`, `collected_designs`, `legendary_editions`, `legendary_returns`, `equipped_level_frames` |
+| `choices` | Сложные выборы | 6 | `choice_questions`, `choice_votes`, `choice_browsers`, `anonymous_choices`, `choice_credits`, `choice_key_check` |
+| `reaction` | Старт Формулы-1 | 3 | `reaction_players`, `reaction_results`, `reaction_summary` |
+| `memory` | Пиксельная память | 2 | `memory_players`, `memory_results` |
+| `ascent` | Восхождение | 3 | `ascent_camps`, `ascent_summits`, `ascent_trials` |
+| `catalog` | Каталог игр | 2 | `game_catalog`, `game_terms` |
+| `interface_quiz` | Угадай игру | 4 | `interface_rounds`, `interface_uploads`, `interface_players`, `interface_answers` |
+| `franchises` | Истории франшиз | 5 | `franchise_entries`, `franchise_images`, `franchise_media`, `franchise_uploads`, `franchise_reads` |
+| `ai` | ИИ-генерации | 2 | `ai_jobs`, `ai_job_events` |
+| `analytics` | Аналитика и экономика | 6 | `site_visits`, `project_launches`, `retention_totals`, `earnings_checkpoints`, `gem_earnings`, `daily_drops` |
+| `operations` | Управление сайтом | 5 | `site_controls`, `control_history`, `deployed_versions`, `health_samples`, `fault_counts` |
+| `public` | Журнал миграций | 1 | `schema_migrations` |
 
 ```sql
-SELECT entity, table_name, purpose, pg_size_pretty(total_bytes) AS size, estimated_rows
-FROM gora_table_catalog
-ORDER BY entity, table_name;
+SELECT schema_name, table_name, purpose, pg_size_pretty(total_bytes) AS size, estimated_rows
+FROM public.gora_table_catalog
+ORDER BY schema_name, table_name;
 ```
 
-| Группа | Количество | Таблицы |
-| --- | ---: | --- |
-| Аккаунты и доступ | 3 | `users`, `sessions`, `email_tokens` |
-| Администрирование | 5 | `admin_tasks`, `role_changes`, `access_changes`, `inventory_changes`, `progress_changes` |
-| Документы и приватность | 7 | `legal_operator`, `legal_versions`, `legal_reviews`, `legal_drafts`, `legal_receipts`, `legal_tickets`, `privacy_checks` |
-| Прогресс и рейтинги | 5 | `activity_results`, `account_events`, `achievement_notifications`, `player_summary`, `leaderboard_build` |
-| Магазин и инвентарь | 6 | `crystal_purchases`, `cosmetic_items`, `collected_designs`, `legendary_editions`, `legendary_returns`, `equipped_level_frames` |
-| Сложные выборы | 6 | `choice_questions`, `choice_votes`, `choice_browsers`, `anonymous_choices`, `choice_credits`, `choice_key_check` |
-| Старт Формулы-1 | 3 | `reaction_players`, `reaction_results`, `reaction_summary` |
-| Пиксельная память | 2 | `memory_players`, `memory_results` |
-| Восхождение | 3 | `ascent_camps`, `ascent_summits`, `ascent_trials` |
-| Каталог игр | 2 | `game_catalog`, `game_terms` |
-| Угадай игру | 4 | `interface_rounds`, `interface_uploads`, `interface_players`, `interface_answers` |
-| Истории франшиз | 5 | `franchise_entries`, `franchise_images`, `franchise_media`, `franchise_uploads`, `franchise_reads` |
-| ИИ-генерации | 2 | `ai_jobs`, `ai_job_events` |
-| Аналитика и экономика | 6 | `site_visits`, `project_launches`, `retention_totals`, `earnings_checkpoints`, `gem_earnings`, `daily_drops` |
-| Управление сайтом | 6 | `site_controls`, `control_history`, `deployed_versions`, `health_samples`, `fault_counts`, `schema_migrations` |
+[Таблицы БД](https://admin.gora.digital/operations?tab=database) читают тот же каталог. Он привязан к объектам PostgreSQL через `regclass`. Размер включает данные, TOAST и индексы. Оценка числа строк обновляется при сборе статистики.
+
+## Переход на схемы
+
+1. Проверь полную резервную копию базы. После разделения дамп только схемы `public` не содержит данных приложения. Для проверки полного дампа используй [check-backup.sh](ops/check-backup.sh).
+2. На работающем сервере сначала установи API 3.36.1 с миграцией 044. Роли приложения требуется право `CREATE` на базу. Имена новых схем должны быть свободны. Проверь заголовок `X-Gora-Version` у `GET /health`. Все процессы, включая старые подключения, должны поддерживать новые схемы. Сторонним обработчикам и ручным скриптам нужны полные имена либо соответствующий `search_path`.
+3. Установи API 3.37.0. Миграция 045 выполняет `ALTER TABLE … SET SCHEMA` в транзакции. Вместе с таблицами переезжают индексы и принадлежащие им последовательности. Четыре прикладных представления и восемь функций также получают свои схемы. Функции используют собственный путь поиска, поэтому триггеры работают и при подключении из SQL-клиента. При конфликте имён или ожидании блокировки дольше двух секунд транзакция откатится.
+4. После переноса код можно вернуть к 3.36.1. Версии 3.36.0 и старше не ищут таблицы в новых схемах. На пустой базе все миграции выполняются за один запуск.
+
+API задаёт путь поиска только на собственных подключениях. Настройки ролей и базы остаются прежними. Тестовые установки используют изолированный префикс случайной схемы.
 
 ## Результаты аудита
 
@@ -57,4 +67,4 @@ ORDER BY entity, table_name;
 
 ### Изменение состава таблиц
 
-В новой миграции обнови представление через `CREATE OR REPLACE VIEW`, комментарии и этот список. Тест в [database.cases.cjs](test/database.cases.cjs) сравнивает каталог с реальной тестовой схемой, проверяет права доступа и отдельно обновляет заполненные таблицы. Применённые миграции не редактируй.
+Создавай таблицы в нужной схеме явно. Для новой схемы сначала расширь путь поиска в [schemas.ts](src/database/schemas.ts). Обнови каталог в новой миграции, комментарии и этот список. Тест в [database.cases.cjs](test/database.cases.cjs) сравнивает каталог с реальной тестовой схемой, проверяет права доступа и отдельно обновляет заполненные таблицы. Применённые миграции не редактируй.

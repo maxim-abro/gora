@@ -23,6 +23,79 @@ test('044 includes only the installation schemas in the connection search path',
   assert.ok(rows.every((r) => r.name === schema || r.name.startsWith(schema + '_')));
 });
 
+test('045 moves the registered relations into real schemas, leaving just the journal at the root', async () => {
+  const { db } = active();
+  const { rows } = await db.pool.query(
+    `SELECT schema_name,table_name,
+            to_regclass(format('%I.%I',schema_name,table_name)) = to_regclass(table_name) AS visible
+       FROM gora_table_catalog`,
+  );
+  assert.equal(rows.length, 65);
+  assert.ok(rows.every((t) => t.visible));
+  assert.deepEqual(
+    rows.filter((t) => t.schema_name === schema).map((t) => t.table_name),
+    ['schema_migrations'],
+  );
+  const examples = {
+    accounts: 'users',
+    admin: 'admin_tasks',
+    legal: 'legal_operator',
+    progress: 'activity_results',
+    inventory: 'crystal_purchases',
+    choices: 'choice_questions',
+    reaction: 'reaction_players',
+    memory: 'memory_players',
+    ascent: 'ascent_camps',
+    catalog: 'game_catalog',
+    interface_quiz: 'interface_rounds',
+    franchises: 'franchise_entries',
+    ai: 'ai_jobs',
+    analytics: 'site_visits',
+    operations: 'site_controls',
+  };
+  for (const [domain, table] of Object.entries(examples)) {
+    assert.equal(rows.find((t) => t.table_name === table)?.schema_name, schema + '_' + domain);
+  }
+  const mismatches = await db.pool.query(
+    `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       JOIN pg_depend d ON d.classid='pg_class'::regclass AND d.objid=c.oid
+       JOIN pg_class parent ON d.refclassid='pg_class'::regclass AND parent.oid=d.refobjid
+      WHERE n.nspname = ANY(current_schemas(false)) AND c.relkind IN ('i','S')
+        AND parent.relkind='r' AND d.deptype IN ('a','i') AND parent.relnamespace <> c.relnamespace`,
+  );
+  assert.deepEqual(mismatches.rows, []);
+});
+
+test('045 triggers also resolve tables for a SQL client outside the API search path', async () => {
+  const c = await active().db.pool.connect();
+  const reaction = schema + '_reaction';
+  try {
+    await c.query('BEGIN');
+    await c.query('SET LOCAL search_path TO ' + schema);
+    assert.equal((await c.query("SELECT to_regclass('users') AS users")).rows[0].users, null);
+    const {
+      rows: [pilot],
+    } = await c.query(
+      `INSERT INTO ${reaction}.reaction_players(browser_hash) VALUES ($1) RETURNING id`,
+      [Buffer.from(randomUUID())],
+    );
+    await c.query(
+      `INSERT INTO ${reaction}.reaction_results (attempt_id,player_id,ms)
+                   VALUES (gen_random_uuid(),$1,233)`,
+      [pilot.id],
+    );
+    await c.query(`UPDATE ${reaction}.reaction_results SET ms=174 WHERE player_id=$1`, [pilot.id]);
+    const result = await c.query(
+      `SELECT starts,best FROM ${reaction}.reaction_summary WHERE player_id=$1`,
+      [pilot.id],
+    );
+    assert.deepEqual(result.rows, [{ starts: 1, best: 174 }]);
+  } finally {
+    await c.query('ROLLBACK');
+    c.release();
+  }
+});
+
 test('table catalog covers the application schema once and only exposes metadata to admins', async () => {
   const path = '/admin/operations/tables';
   await api(path, null, 401);
@@ -32,7 +105,8 @@ test('table catalog covers the application schema once and only exposes metadata
   const tables = await api(path, null, 200, admin, '198.51.100.190');
   const { rows } = await active().db.pool.query(
     `SELECT relname AS name, obj_description(oid, 'pg_class') AS description FROM pg_class
-     WHERE relnamespace=current_schema()::regnamespace AND relkind IN ('r','p')`,
+     WHERE relnamespace IN (SELECT oid FROM pg_namespace WHERE nspname = ANY(current_schemas(false)))
+       AND relkind IN ('r','p')`,
   );
   assert.equal(tables.length, 65);
   assert.equal(new Set(tables.map((t) => t.entity)).size, 15);
