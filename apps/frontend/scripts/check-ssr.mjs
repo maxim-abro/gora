@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import releases from '../shared/releases.json' with { type: 'json' }
 
 const origin = 'https://gora.digital'
 const base = new URL(process.argv[2] || 'http://127.0.0.1:3200')
@@ -23,7 +24,10 @@ const xml = await sitemap.text()
 const paths = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => {
   const { pathname } = new URL(url)
   assert.equal(url, origin + pathname)
-  assert.match(pathname, /^\/(?:(?:games|tests|franchises|leaderboard|shop|legal)(?:\/[a-z0-9-]+)?)?$/)
+  assert.match(
+    pathname,
+    /^\/(?:(?:games|tests|franchises|leaderboard|shop|versions|legal)(?:\/[a-z0-9-]+)?)?$/,
+  )
   return pathname
 })
 assert.equal(new Set(paths).size, paths.length)
@@ -41,6 +45,7 @@ for (const path of [
   '/games/interface',
   '/tests/cinema',
   '/franchises',
+  '/versions',
 ]) {
   assert.ok(paths.includes(path), path + ' missing from sitemap')
 }
@@ -151,6 +156,19 @@ for (const path of [...paths, ...privatePages]) {
   // Check catalog covers, including multi-image artwork.
   for (const [, src] of html.matchAll(/<img\b[^>]* src="(\/art\/[^"]+)"/g)) images.add(src)
   const page = pageSchema(html, path)
+  if (path === '/versions') {
+    const versions = [...html.matchAll(/<li\b[^>]* id="v([\d.]+)"/g)].map(match => match[1])
+    assert.deepEqual(
+      versions,
+      releases.map(entry => entry.version),
+    )
+    assert.ok(html.includes('v' + versions[0]), 'current version')
+  }
+  if (path === '/') {
+    const footer = html.match(/<footer\b[^>]*>(.*?)<\/footer>/s)?.[1] ?? ''
+    assert.match(footer, /<a\b[^>]*href="\/versions"/)
+    assert.ok(footer.includes('v' + releases[0].version), 'version in footer matches latest release')
+  }
   if (path === '/games' || path === '/tests') checkCatalog(html, path)
   if (/^\/(games|tests|franchises)\//.test(path)) {
     const parent = path.split('/')[1]

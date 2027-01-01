@@ -30,6 +30,9 @@ import { accountWallet } from './wallet';
 import { lockProgress, recordMilestones, readProgress } from './milestones';
 import { accuracy, heroes } from './progress';
 
+class FirstReleaseDto {
+  @IsIn(['0.1.1']) version!: '0.1.1';
+}
 class AvatarDto {
   @IsIn(['download']) action!: 'download';
 }
@@ -116,6 +119,13 @@ export class ProgressController {
       };
     });
     return snapshot ?? this.summary(userId);
+  }
+
+  @Post('first-release')
+  @HttpCode(200)
+  @Throttle({ default: { ttl: 60000, limit: 10 } })
+  markFirstRelease(@Current() session: Session, @Body() dto: FirstReleaseDto) {
+    return this.summary(session.user.id, { firstRelease: dto.version });
   }
 
   // Old tabs still report PNG exports. Return normal progress without recording a download.
@@ -220,6 +230,7 @@ export class ProgressController {
     userId: string,
     result?:
       | { activity: string; item: string; score: number }
+      | { firstRelease: '0.1.1' }
       | { routeDay: number }
       | { expedition: ExpeditionDto }
       | { seed: string; sessionKey: Buffer },
@@ -229,7 +240,16 @@ export class ProgressController {
         result && 'expedition' in result
           ? await checkpoint(client, userId, result.expedition)
           : undefined;
-      if (result && 'routeDay' in result) {
+      if (result && 'firstRelease' in result) {
+        await lockProgress(client, userId);
+        // As with the first craft, the unique notification is the durable unlock.
+        await client.query(
+          `INSERT INTO achievement_notifications(user_id,achievement_id) VALUES($1,'origins')
+           ON CONFLICT (user_id,achievement_id) DO UPDATE SET manual=false
+           WHERE achievement_notifications.manual`,
+          [userId],
+        );
+      } else if (result && 'routeDay' in result) {
         await lockProgress(client, userId);
         await client.query(
           'INSERT INTO ascent_summits(user_id, route_day) VALUES ($1,$2) ON CONFLICT DO NOTHING',

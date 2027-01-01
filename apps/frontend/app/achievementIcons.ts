@@ -1,4 +1,5 @@
 import {
+  History,
   Mountain,
   TentTree,
   Castle,
@@ -81,6 +82,7 @@ const icons: Record<string, typeof Trophy> = {
   raid: Swords,
   tests: GraduationCap,
   heroes: Palette,
+  origins: History,
   archivist: BookCheck,
   shelf: Library,
   cabinet: Archive,

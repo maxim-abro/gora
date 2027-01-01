@@ -79,6 +79,7 @@ onMounted(reveal)
 watch([selected, fromInventory], reveal, { flush: 'post' })
 
 function target(item: Achievement) {
+  if (item.project === 'versions') return '/versions'
   if (item.project === 'franchises') return allowed('franchises') ? '/franchises' : undefined
   if (item.frameLevel)
     return item.unlocked && route.name === 'account'
