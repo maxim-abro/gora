@@ -16,6 +16,7 @@ export type { Achievement, Progress } from '@gora/shared'
 type PrivateProgress = Progress & { trail?: TrailCheckpoint; notifications: Notice[]; wallet?: Wallet }
 
 export type Completion =
+  | { type: 'first-release'; version: '0.1.1' }
   | ({ type: 'expedition' } & ExpeditionCompletion)
   | ({ type: 'ascent' } & AscentCompletion)
   | ({ type: 'duel' } & DuelCompletion)

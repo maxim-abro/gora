@@ -20,6 +20,7 @@ export const xpPerCrystal = 5;
 export const earnedCrystals = (activityXp: number) => Math.floor(activityXp / xpPerCrystal);
 export type Stats = {
   articles?: number;
+  firstRelease?: boolean;
   highestLevel?: number | null;
   trained?: boolean;
   trailMaster?: boolean;
@@ -178,6 +179,15 @@ export function progress(s: Stats) {
   const collection = s.collection;
   const designs = collection?.designs ?? 0;
   const achievements: Achievement[] = [
+    badge(
+      'origins',
+      'У истоков',
+      'Найди первый выпуск в истории версий и отметь его как прочитанный.',
+      'versions',
+      Number(!!s.firstRelease),
+      1,
+      10,
+    ),
     badge(
       'archivist',
       'Летописец',
