@@ -23,6 +23,9 @@ export async function migrate(db: Db) {
       .sort()) {
       if ((await c.query('SELECT 1 FROM schema_migrations WHERE name=$1', [file])).rowCount)
         continue;
+      // 019 creates count_private_vote during activation. It must exist before
+      // 045 can move the trigger function on a fresh install as well as an upgrade.
+      if (file === '045_move_domain_tables.sql') await separateParticipants(c);
       await c.query(readFileSync(resolve(folder, file), 'utf8'));
       // Later migrations publish revisions on top of the original editions.
       if (file === '019_legal.sql') await seedLegal(c);
@@ -37,8 +40,6 @@ export async function migrate(db: Db) {
     // Validate the installation before switching processes. A new database also
     // needs the converted counters for the historical rewards backfills.
     keyCheck();
-    if (applied.has('018_analytics.sql') && applied.has('019_legal.sql'))
-      await separateParticipants(c);
     // Both backfills use the current player query, including columns added after 011.
     if (applied.has('010_achievement_notifications.sql')) await seedReadAchievements(c);
     if (applied.has('011_account_events.sql')) await seedLevels(c);

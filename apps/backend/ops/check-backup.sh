@@ -19,6 +19,8 @@ initdb --locale=C --encoding=UTF8 -U postgres -A trust -D "$work/db" >/dev/null
 pg_ctl -D "$work/db" -o "-h '' -p $PGPORT -k $work" -l "$work/server.log" -w start >/dev/null
 pg_restore --exit-on-error --no-owner --no-acl --single-transaction -d postgres "$archive"
 psql -X -v ON_ERROR_STOP=1 <<'SQL'
+-- Works both before and after the domain split. No role defaults are restored.
+SET search_path = public, accounts, ascent, reaction;
 SELECT count(*) AS accounts FROM users;
 SELECT count(*) AS checkpoints FROM ascent_camps;
 SELECT count(*) AS finishes FROM reaction_results;
@@ -30,6 +32,11 @@ BEGIN
   IF EXISTS (SELECT FROM schema_migrations WHERE name='043_table_catalog.sql') THEN
     IF NOT EXISTS (SELECT FROM gora_table_catalog WHERE table_name='users' AND total_bytes IS NOT NULL)
     THEN RAISE EXCEPTION 'Restored table catalog cannot resolve users'; END IF;
+  END IF;
+  IF EXISTS (SELECT FROM schema_migrations WHERE name='045_move_domain_tables.sql') THEN
+    IF NOT EXISTS (SELECT FROM gora_table_catalog WHERE schema_name='accounts' AND table_name='users')
+       OR (SELECT count(DISTINCT schema_name) FROM gora_table_catalog) < 16
+    THEN RAISE EXCEPTION 'Missing domain tables in restored database'; END IF;
   END IF;
   IF to_regclass('reaction_summary') IS NOT NULL THEN
     IF EXISTS (SELECT * FROM reaction_history_summary EXCEPT SELECT * FROM reaction_summary)
