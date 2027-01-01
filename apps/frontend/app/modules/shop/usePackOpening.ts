@@ -27,13 +27,11 @@ export function usePackOpening(
   function priceFor(count: 1 | 5) {
     return Math.max(0, count - freePacks.value) * (catalog.value?.price ?? 0)
   }
-  const received = ref<string[]>([])
-  // The inventory has its own sorting. Preserve receipt order to display each pack together.
-  const drops = computed(() => {
-    if (!received.value.length) return []
-    const byId = new Map(items.value.map(item => [item.id, item]))
-    return received.value.map(id => byId.get(id)).filter((item): item is CosmeticItem => !!item)
-  })
+  // A background inventory refresh collapses duplicates. Keep every item in receipt
+  // order, but use the latest equipped state when the copy is present.
+  const received = shallowRef<CosmeticItem[]>([])
+  const byId = computed(() => new Map(items.value.map(item => [item.id, item])))
+  const drops = computed(() => received.value.map(item => byId.value.get(item.id) ?? item))
   const bundles = computed(() =>
     Array.from({ length: Math.ceil(drops.value.length / 3) }, (_, i) => drops.value.slice(i * 3, i * 3 + 3)),
   )
@@ -58,7 +56,9 @@ export function usePackOpening(
     const result = await api<Inventory>('/progress/shop/open?view=stacks', order.value)
     return () => {
       inventory.value = result
-      received.value = result.received ?? []
+      received.value = (result.received ?? [])
+        .map(id => byId.value.get(id))
+        .filter((item): item is CosmeticItem => !!item)
       revealing.value =
         drops.value.length === 3 * count && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
       order.value = undefined

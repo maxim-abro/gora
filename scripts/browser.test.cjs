@@ -62,6 +62,49 @@ after(async () => {
 })
 const { chromium } = require('playwright')
 
+async function checkBulkOpening(p, t) {
+  const viewport = p.viewportSize()
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  const pause = await p.addStyleTag({
+    content: '.opening-stage .back { animation-play-state: paused !important }',
+  })
+  // Five identical packs force a stacked refresh with only three distinct designs.
+  const rolls = t.mock.method(require('node:crypto'), 'randomInt', () => 0)
+  const refresh = p.waitForResponse('**/progress/inventory?view=stacks')
+  await p.locator('dialog[open]').getByText('Открыть 5 шт.').click()
+  const stage = p.locator('dialog[open] .opening-stage .stage')
+  await stage.waitFor()
+  rolls.mock.restore()
+  assert.equal((await (await refresh).json()).items.length, 3)
+
+  for (const width of [320, 390, viewport.width]) {
+    await p.setViewportSize({ ...viewport, width })
+    const cards = stage.locator('.back')
+    assert.equal(await cards.count(), 5)
+    const gap = await cards.evaluateAll(elements => {
+      const animations = elements.map(card => card.getAnimations()[0])
+      const end = Math.max(...animations.map(a => a.effect.getComputedTiming().endTime))
+      let minimum = Infinity
+      for (let frame = 0; frame < 24; frame++) {
+        for (const animation of animations) animation.currentTime = (end * frame) / 24
+        const rects = elements.map(card => card.getBoundingClientRect())
+        for (let i = 1; i < rects.length; i++) {
+          minimum = Math.min(minimum, rects[i].left - rects[i - 1].right)
+        }
+      }
+      return minimum
+    })
+    assert.ok(gap > 0, `Card gap at ${width}px was ${gap}px`)
+  }
+  await pause.evaluate(style => style.remove())
+  await p.getByText('Открыто 5 паков.', { exact: false }).waitFor()
+  const sizes = await p
+    .locator('dialog[open] .bundle')
+    .evaluateAll(groups => groups.map(group => group.querySelectorAll('.reveal').length))
+  assert.deepEqual(sizes, [3, 3, 3, 3, 3])
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+}
+
 test('navigation and scoped admin metrics', async t => {
   const { Availability } = require(process.cwd() + '/apps/backend/dist/operations/availability')
   const controls = app.get(Availability)
@@ -197,9 +240,7 @@ test('navigation and scoped admin metrics', async t => {
     await p.getByText('Посмотреть пак').click()
     await p.locator('dialog[open] .gifts').filter({ hasText: 'Бесплатных паков · 13' }).waitFor()
     assert.equal(await p.locator('dialog[open] .cost').filter({ hasText: 'Бесплатно' }).count(), 2)
-    await p.locator('dialog[open]').getByText('Открыть 5 шт.').click()
-    await p.getByText('Открыто 5 паков.', { exact: false }).waitFor()
-    assert.equal(await p.locator('dialog[open] .reveal').count(), 15)
+    await checkBulkOpening(p, t)
     await p.getByText('Открыть ещё').click()
     await p.getByText('Пак открыт.', { exact: false }).waitFor()
     assert.equal(await p.locator('dialog[open] .reveal').count(), 3)
