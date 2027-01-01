@@ -17,6 +17,28 @@ require('node:test').beforeEach(() => {
   ({ db, app } = active());
 });
 
+test('first release acknowledgement grants one badge and 10 XP even across concurrent tabs', async () => {
+  const path = '/first-release';
+  const first = { version: '0.1.1' };
+  const ip = '192.0.2.228';
+  await api('/progress' + path, first, 401, null, ip);
+  const player = await playerForProgress('history-reader@example.org', ip);
+  const before = await player.request();
+  assert.ok(!earned(before).includes('origins'));
+  await player.request(path, { version: '0.55.0' }, 400);
+  await player.request(path, { ...first, xp: 999 }, 400);
+  const results = await Promise.all([player.request(path, first), player.request(path, first)]);
+  for (const result of [...results, await player.request(path, first), await player.request()]) {
+    assert.equal(result.xp, before.xp + 10);
+    assert.ok(earned(result).includes('origins'));
+  }
+  const notices = await db.pool.query(
+    "SELECT 1 FROM achievement_notifications WHERE user_id=$1 AND achievement_id='origins'",
+    [player.id],
+  );
+  assert.equal(notices.rowCount, 1);
+});
+
 test('level boundaries keep excess XP and have no level cap', () => {
   const { levelAt } = require('../dist/progress/progress');
   let floor = 0;
