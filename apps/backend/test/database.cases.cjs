@@ -10,6 +10,19 @@ const {
   hudAdmin,
 } = require('./fixture.cjs');
 
+const { applicationSchemas } = require('../dist/database/schemas');
+
+test('044 includes only the installation schemas in the connection search path', async () => {
+  const { db } = active();
+  const { rows } = await db.pool.query('SELECT unnest(current_schemas(false)) AS name');
+  assert.deepEqual(
+    rows.map((r) => r.name),
+    applicationSchemas(schema),
+  );
+  assert.equal(rows.length, 16);
+  assert.ok(rows.every((r) => r.name === schema || r.name.startsWith(schema + '_')));
+});
+
 test('table catalog covers the application schema once and only exposes metadata to admins', async () => {
   const path = '/admin/operations/tables';
   await api(path, null, 401);

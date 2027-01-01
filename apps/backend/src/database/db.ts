@@ -1,6 +1,7 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { Pool, PoolClient, PoolConfig } from 'pg';
 import { required, secret } from '../config';
+import { applicationSchemas } from './schemas';
 
 export function connection(): PoolConfig {
   const host = required('PGHOST');
@@ -9,8 +10,11 @@ export function connection(): PoolConfig {
   if (mode === 'off' && (!local || process.env.NODE_ENV === 'production'))
     throw new Error('TLS required');
   if (mode === 'loopback' && !local) throw new Error('Local TLS requires loopback');
+  const root = process.env.NODE_ENV === 'test' ? process.env.GORA_TEST_SCHEMA : undefined;
+  const path = applicationSchemas(root).join(',');
   return {
     host,
+    options: [process.env.PGOPTIONS, '-c search_path=' + path].filter(Boolean).join(' '),
     port: Number(process.env.PGPORT || 5432),
     user: required('PGUSER'),
     database: required('PGDATABASE'),

@@ -8,6 +8,7 @@ import 'reflect-metadata';
 import {
   Controller,
   Get,
+  Header,
   Module,
   ValidationPipe,
   ServiceUnavailableException,
@@ -43,6 +44,7 @@ import { webOrigins } from './auth/browser';
 class HealthController {
   constructor(private readonly db: Db) {}
   @Get('health')
+  @Header('X-Gora-Version', apiVersion)
   async health() {
     try {
       await this.db.pool.query('SELECT 1 FROM users LIMIT 0');

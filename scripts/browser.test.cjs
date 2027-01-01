@@ -3,6 +3,7 @@ const assert = require('node:assert/strict')
 const { randomBytes } = require('node:crypto')
 const { createApp } = require(process.cwd() + '/apps/backend/dist/app')
 const { Db } = require(process.cwd() + '/apps/backend/dist/database/db')
+const { applicationSchemas } = require(process.cwd() + '/apps/backend/dist/database/schemas')
 const { Mailer } = require(process.cwd() + '/apps/backend/dist/auth/mail')
 const { migrate } = require(process.cwd() + '/apps/backend/dist/migrate')
 
@@ -30,7 +31,7 @@ before(async () => {
     PGPASSWORD: process.env.TEST_PGPASSWORD || 'postgres',
     PGDATABASE: process.env.TEST_PGDATABASE,
     PG_TLS: 'off',
-    PGOPTIONS: '-c search_path=' + schema,
+    GORA_TEST_SCHEMA: schema,
     SMTP_USER: 'robot@example.org',
     SMTP_PASSWORD: 'unused',
     SMTP_HOST: '127.0.0.1',
@@ -55,7 +56,7 @@ before(async () => {
 after(async () => {
   await app?.close()
   if (db) {
-    await db.pool.query('DROP SCHEMA IF EXISTS ' + schema + ' CASCADE')
+    await db.pool.query('DROP SCHEMA IF EXISTS ' + applicationSchemas(schema).join(',') + ' CASCADE')
     await db.onModuleDestroy()
   }
 })
