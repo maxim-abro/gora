@@ -356,7 +356,12 @@ function count(key: string, copies: unknown[]) {
                 : 'Пак открыт. Вещи уже в инвентаре.'
             }}
           </p>
-          <section v-for="(bundle, index) in bundles" :key="index" class="bundle">
+          <section
+            v-for="(bundle, index) in bundles"
+            :key="index"
+            class="bundle"
+            :class="{ batch: bundles.length > 1 }"
+          >
             <h3 v-if="bundles.length > 1" class="mt-4 font-bold">Пак {{ index + 1 }}</h3>
             <div class="trio">
               <article v-for="item in bundle" :key="item.id" class="owned reveal">
@@ -979,8 +984,17 @@ select,
   .pack-hero:has(button:hover) .featured-pack {
     transform: translateY(-0.4rem) rotate(-3deg) scale(1.04);
   }
-  .reveal {
-    animation: flip 0.38s ease-out both;
+  .batch .trio {
+    animation: show-bundle 0.24s ease-out backwards;
+  }
+  @keyframes show-bundle {
+    from {
+      opacity: 0;
+      transform: translateY(0.4rem);
+    }
+  }
+  .bundle:not(.batch) .reveal {
+    animation: flip 0.38s ease-out backwards;
   }
   .reveal:nth-child(2) {
     animation-delay: 0.09s;
