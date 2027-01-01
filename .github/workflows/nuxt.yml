@@ -16,7 +16,7 @@ on:
       - '!.github/deploy/check-api-install.sh'
       - '.github/workflows/nuxt.yml'
   pull_request:
-    branches: [master]
+    branches: [develop, master]
   workflow_dispatch:
 
 permissions:

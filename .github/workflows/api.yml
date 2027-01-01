@@ -14,7 +14,7 @@ on:
       - '.github/workflows/api.yml'
       - '.github/deploy/check-api-install.sh'
   pull_request:
-    branches: [master]
+    branches: [develop, master]
   workflow_dispatch:
 
 permissions:

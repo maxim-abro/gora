@@ -1,9 +1,9 @@
 name: GORA integration
 on:
   push:
-    branches: [master]
+    branches: [develop, master]
   pull_request:
-    branches: [master]
+    branches: [develop, master]
   workflow_dispatch:
 
 permissions:
@@ -25,6 +25,13 @@ jobs:
           --health-cmd "pg_isready -U postgres -d gora_test"
           --health-interval 3s --health-timeout 3s --health-retries 15
     steps:
+      - name: Require a release or hotfix PR for production
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        run: |
+          case "$GITHUB_HEAD_REF" in
+            release/?*|hotfix/?*) ;;
+            *) echo "::error::Send normal changes to develop. Only release/* and hotfix/* target master."; exit 1 ;;
+          esac
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
