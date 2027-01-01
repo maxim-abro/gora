@@ -1,2 +1,0 @@
-//# allFunctionsCalledOnLoad
-import{Ft as e,en as t,gt as n,n as r}from"#entry";import{t as i}from"./DWfpjtFn.js";var a=r({},[[`render`,function(r,a){return t(),e(i,{key:(r._.provides[n]||r.$route).query.tab===`craft`?`craft`:`wardrobe`,wardrobe:``})}]]);export{a as default};

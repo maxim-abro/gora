@@ -3,7 +3,7 @@ import { c as createHooks, b as baseURL } from '../routes/renderer.mjs';
 import { defineProdDiagnostics } from 'nostics';
 import { ansiFormatter } from 'nostics/formatters/ansi';
 import { RouterView, useRoute as useRoute$1, parseQuery as parseQuery$1, START_LOCATION, stringifyQuery as stringifyQuery$1, createMemoryHistory, createRouter, isNavigationFailure, NavigationFailureType } from 'vue-router';
-import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Rocket, Flag, Timer, ListOrdered, Gauge, Zap, FlaskConical, Target, Hand, Tv, CassetteTape, Sunrise, RadioTower, Castle, TentTree, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, Palette, GraduationCap, Swords, Clapperboard, Leaf, Hammer, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck, Mountain } from '@lucide/vue';
+import { ChevronsUp, MessageSquarePlus, CircleCheck, CircleX, Pickaxe, Film, Tickets, Popcorn, Gamepad2, Sparkles, Layers, ScanEye, Rocket, Flag, Timer, ListOrdered, Gauge, Zap, FlaskConical, Target, Hand, Tv, CassetteTape, Sunrise, RadioTower, Castle, TentTree, WandSparkles, Mail, TreePine, Gift, Trophy, Trees, Sun, MoonStar, Snowflake, BookCheck, SwatchBook, Blend, Globe, Crown, Gem, Landmark, Archive, Library, History, Palette, GraduationCap, Swords, Clapperboard, Leaf, Hammer, HandCoins, PenLine, MessagesSquare, Footprints, Backpack, ShoppingBag, ShieldCheck, Mountain } from '@lucide/vue';
 import { FlatMetaPlugin } from 'unhead/plugins';
 import { walkResolver, hasOwn } from 'unhead/utils';
 import { a as projects, b as projectPath, o as origin, c as catalogProjects, p as publicPaths, s as sections, l as legalTitles, d as authPages } from '../_/site.mjs';
@@ -211,6 +211,10 @@ const pages = {
   "/franchises": {
     title: "\u0418\u0441\u0442\u043E\u0440\u0438\u0438 \u0444\u0440\u0430\u043D\u0448\u0438\u0437 \u2014 \u0438\u0433\u0440\u044B \u0438 \u0444\u0438\u043B\u044C\u043C\u044B \u043F\u043E \u0433\u043E\u0434\u0430\u043C",
     description: "\u0412\u044B\u0431\u0435\u0440\u0438 \u0441\u0435\u0440\u0438\u044E \u0438 \u043E\u0442\u043A\u0440\u043E\u0439 \u0435\u0451 \u0445\u0440\u043E\u043D\u043E\u043B\u043E\u0433\u0438\u044E. \u041E\u0431\u043B\u043E\u0436\u043A\u0438, \u0438\u0441\u0442\u043E\u0440\u0438\u0438 \u0441\u043E\u0437\u0434\u0430\u043D\u0438\u044F \u0438 \u0444\u0430\u043A\u0442\u044B \u043E\u0431 \u0438\u0433\u0440\u0430\u0445 \u0438 \u0444\u0438\u043B\u044C\u043C\u0430\u0445 \u043E\u0442 \u043F\u0435\u0440\u0432\u043E\u0439 \u0447\u0430\u0441\u0442\u0438 \u0434\u043E \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0439."
+  },
+  "/versions": {
+    title: "\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0432\u0435\u0440\u0441\u0438\u0439 GORA",
+    description: "\u0412\u0441\u0435 \u0432\u044B\u043F\u0443\u0441\u043A\u0438 GORA \u043E\u0442 \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0433\u043E \u0434\u043E \u0441\u0430\u043C\u043E\u0433\u043E \u043F\u0435\u0440\u0432\u043E\u0433\u043E. \u0423\u0437\u043D\u0430\u0439, \u043A\u043E\u0433\u0434\u0430 \u043F\u043E\u044F\u0432\u0438\u043B\u0438\u0441\u044C \u043B\u044E\u0431\u0438\u043C\u044B\u0435 \u0438\u0433\u0440\u044B, \u043A\u0430\u043A \u043C\u0435\u043D\u044F\u043B\u0438\u0441\u044C \u043D\u0430\u0433\u0440\u0430\u0434\u044B \u0438 \u043A\u0430\u043A\u0438\u0435 \u043E\u0448\u0438\u0431\u043A\u0438 \u0443\u0436\u0435 \u0438\u0441\u043F\u0440\u0430\u0432\u0438\u043B\u0438."
   },
   "/favorites": {
     title: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u044B\u0435 \u0438\u0433\u0440\u044B \u0438 \u0442\u0435\u0441\u0442\u044B",
@@ -748,6 +752,13 @@ var router_options_default = { scrollBehavior(to, from, saved) {
 	const scrollToTop = to.meta.scrollToTop;
 	if ((typeof scrollToTop === "function" ? scrollToTop(to, from) : scrollToTop) === false) return false;
 	if (saved) return saved;
+	if (to.path === "/versions" && /^#v\d+\.\d+\.\d+$/.test(to.hash)) {
+		const entry = (void 0).getElementById(to.hash.slice(1));
+		if (entry) {
+			entry.scrollIntoView({ behavior: "instant" });
+			return false;
+		}
+	}
 	if (to.name === from.name && to.fullPath !== from.fullPath) return false;
 	return {
 		top: 0,
@@ -1187,7 +1198,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "players-publicId",
 		path: "/players/:publicId()",
-		component: memoizeRouteComponent(() => import('../build/_publicId_-Bel2EYrI.mjs'))
+		component: memoizeRouteComponent(() => import('../build/_publicId_-FlQ47in5.mjs'))
 	},
 	{
 		name: "tests-project",
@@ -1202,7 +1213,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$7 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/account-Bh2A8llr.mjs'))
+		component: memoizeRouteComponent(() => import('../build/account-CUjMpA5e.mjs'))
 	},
 	{
 		name: "admin",
@@ -1217,7 +1228,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$5 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/change-password-BPVADWdr.mjs'))
+		component: memoizeRouteComponent(() => import('../build/change-password-DrdHrZ6Y.mjs'))
 	},
 	{
 		name: "favorites",
@@ -1231,7 +1242,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$4 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/forgot-password-DrYHPTQ_.mjs'))
+		component: memoizeRouteComponent(() => import('../build/forgot-password-C84xjnG-.mjs'))
 	},
 	{
 		name: "franchises",
@@ -1246,7 +1257,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 	{
 		name: "inventory",
 		path: "/inventory",
-		component: memoizeRouteComponent(() => import('../build/inventory-BfRpmYbV.mjs'))
+		component: memoizeRouteComponent(() => import('../build/inventory-BBcPtgnF.mjs'))
 	},
 	{
 		name: "leaderboard",
@@ -1260,7 +1271,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$3 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/login-ip-gqaPi.mjs'))
+		component: memoizeRouteComponent(() => import('../build/login-CcCW3GNv.mjs'))
 	},
 	{
 		name: "privacy-settings",
@@ -1274,7 +1285,7 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$2 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/register-B3lLtvaW.mjs'))
+		component: memoizeRouteComponent(() => import('../build/register-CC2kKlyN.mjs'))
 	},
 	{
 		name: "reset-password",
@@ -1283,12 +1294,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta$1 || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/reset-password-DutnrvXp.mjs'))
+		component: memoizeRouteComponent(() => import('../build/reset-password-BP-bswRK.mjs'))
 	},
 	{
 		name: "shop",
 		path: "/shop",
-		component: memoizeRouteComponent(() => import('../build/shop-RqI2WXnh.mjs'))
+		component: memoizeRouteComponent(() => import('../build/shop-CU6k5368.mjs'))
 	},
 	{
 		name: "tests",
@@ -1302,7 +1313,12 @@ var virtual_nuxt__23build_2Froutes_default = [
 			...__nuxt_page_meta || {},
 			"groups": ["auth"]
 		},
-		component: memoizeRouteComponent(() => import('../build/verify-email-DT2UnTJG.mjs'))
+		component: memoizeRouteComponent(() => import('../build/verify-email-BhAnRhS1.mjs'))
+	},
+	{
+		name: "versions",
+		path: "/versions",
+		component: memoizeRouteComponent(() => import('../build/versions-Dd03CR58.mjs'))
 	},
 	{
 		name: "index",
@@ -1772,6 +1788,7 @@ var icons = {
 	raid: Swords,
 	tests: GraduationCap,
 	heroes: Palette,
+	origins: History,
 	archivist: BookCheck,
 	shelf: Library,
 	cabinet: Archive,
@@ -2401,7 +2418,7 @@ var ServerPlaceholder = defineComponent({
 	}
 });
 // \0/virtual:nuxt-component:lazy:StatusScene:3biPdz0pLA:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-tiWeVSrV.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_3biPdz0pLA_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-CLholhND.mjs').then((c) => c.default || c));
 // ../../node_modules/nuxt/dist/app/composables/layout.js
 function resolveLayoutName(route, name) {
 	return unref(name) ?? route?.meta.layout ?? getRouteRules({ path: route?.path ?? "/" }).appLayout ?? "default";
@@ -2409,7 +2426,7 @@ function resolveLayoutName(route, name) {
 // virtual:nuxt:%23build%2Flayouts.mjs
 var virtual_nuxt__23build_2Flayouts_default = {
 	auth: defineAsyncComponent(() => import('../build/auth-BU9bYfMM.mjs').then((m) => m.default || m)),
-	default: defineAsyncComponent(() => import('../build/default-BACN9nF6.mjs').then((m) => m.default || m))
+	default: defineAsyncComponent(() => import('../build/default-tBchDI6u.mjs').then((m) => m.default || m))
 };
 // ../../node_modules/nuxt/dist/app/components/nuxt-layout.js
 var LayoutLoader = defineComponent({
@@ -2734,7 +2751,7 @@ app_vue_vue_type_script_setup_true_lang_default.setup = (props, ctx) => {
 };
 var app_default = app_vue_vue_type_script_setup_true_lang_default;
 // \0/virtual:nuxt-component:lazy:StatusScene:f8J1XtIsP5:WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ
-var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-tiWeVSrV.mjs').then((c) => c.default || c));
+var virtual_nuxt_component_lazy_StatusScene_f8J1XtIsP5_WyJsYXp5IiwiU3RhdHVzU2NlbmUiLCIuL2FwcC9jb21wb25lbnRzL1N0YXR1c1NjZW5lLnZ1ZSIsImRlZmF1bHQiLGZhbHNlXQ_default = defineAsyncComponent(() => import('../build/StatusScene-CLholhND.mjs').then((c) => c.default || c));
 // app/error.vue?vue&type=script&setup=true&lang.ts
 var error_vue_vue_type_script_setup_true_lang_default = /*@__PURE__*/ defineComponent({
 	__name: "error",

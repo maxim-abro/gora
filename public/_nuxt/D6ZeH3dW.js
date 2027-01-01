@@ -1,0 +1,2 @@
+//# allFunctionsCalledOnLoad
+import{It as e,_t as t,n,tn as r}from"#entry";import{t as i}from"./DOF8MwSF.js";var a=n({},[[`render`,function(n,a){return r(),e(i,{key:(n._.provides[t]||n.$route).query.tab===`craft`?`craft`:`wardrobe`,wardrobe:``})}]]);export{a as default};

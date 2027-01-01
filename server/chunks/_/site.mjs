@@ -111,6 +111,7 @@ const publicPaths = [
   "/leaderboard",
   "/shop",
   "/franchises",
+  "/versions",
   ...projects.map(projectPath)
 ];
 
